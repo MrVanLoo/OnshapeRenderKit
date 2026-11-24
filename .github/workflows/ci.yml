@@ -1,0 +1,11 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "Codegen check and test suites are added in Phase 1."

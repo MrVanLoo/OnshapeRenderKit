@@ -1,0 +1,15 @@
+.DS_Store
+assets-cache/
+node_modules/
+dist/
+dist-single/
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+*.blend1
+.claude/settings.local.json
+# Large GLBs stay in the cache, not git
+fixtures/glb/*_fine_*.glb
