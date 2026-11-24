@@ -7,7 +7,7 @@ Updated 2026-11-24.
 - Scheduled task `renderkit-resume-build` resumes work after the usage limit resets.
 
 ## Next
-1. Repo skeleton (plan.md "Repo layout"), git init, first local commit.
+1. (done) Repo skeleton, git init, first local commit 9b7b84f.
 2. Phase 1 shared core: schema, materials.json, codegen, resolver spec + vectors, presets, asset manifest, TS + Python resolvers, CI.
 
 ## Needs Bill
