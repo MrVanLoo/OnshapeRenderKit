@@ -1,0 +1,142 @@
+# Render Kit: make a realistic picture of your CAD model
+
+You'll turn your Onshape model into a photo-quality image, right in your browser. Four steps:
+
+1. **Tag** your parts with materials in Onshape.
+2. **Export** a GLB file.
+3. **Render** it in the Render Booth.
+4. **Submit** your files on Schoology.
+
+You need a school MacBook with Safari or Chrome. Plug it in: rendering works the computer hard.
+
+---
+
+## 1. Tag your parts with Render Material
+
+Render Material tells the renderer what each part is made of, like anodized aluminum, birch
+plywood, or clear acrylic.
+
+> TODO (spike S10): how to add the Render Kit features to your toolbar. Mr. Van Loo will show
+> you the first time.
+
+1. In your Part Studio, click **Render Material** in the toolbar.
+2. **Parts:** click every part that gets this material. You can pick many at once.
+3. **Material:** choose one, like *Aluminum, anodized* or *Plywood, birch*.
+4. **Color:** pick a color if the material has them. *Light* parts also get **Brightness**.
+5. Leave **Set Onshape material** checked. That also fixes your part's mass properties.
+6. Click the green check.
+
+The feature list names it for you, like `Render: Aluminum, anodized red (3 parts)`.
+
+Tips:
+
+- Add one Render Material per material. A later one wins if a part is tagged twice.
+- Add **Render Check** at the bottom of the feature list. It counts untagged parts and turns
+  them red while its dialog is open.
+- Don't recolor a tagged part by hand. Change its Render Material instead.
+- No time to tag? The booth still works. Untagged parts show as plastic in their own color,
+  and you can change them in the booth (step 3).
+
+## 2. Export a GLB from Onshape
+
+Exporting from the Onshape website is free and doesn't use up the school's Onshape allowance.
+
+1. Right-click your Part Studio or Assembly tab and choose **Export**.
+2. **Format:** GLB (glTF binary).
+3. **Resolution:** **Medium**.
+4. **Y axis up:** TODO (spike S1). Mr. Van Loo will confirm whether to check "Export models
+   oriented Y axis up" once it's been tested.
+5. Click **Export** and save the `.glb` file.
+
+Name it `Lastname-Project.glb`, for example `Rivera-Gearbox.glb`.
+
+If the booth says your model has more than 2 million triangles, export again at **Coarse**.
+
+## 3. Render in the Render Booth
+
+Open the booth at **TODO: billvanloo.com booth link**. (GitHub Pages is blocked at school, so
+use this link, not a github.io one.) The booth runs on your laptop. Your files never leave it.
+
+### Load your model
+
+Drag your `.glb` into the window, or click **Open GLB or setup…**.
+
+### Check the parts list
+
+**Parts and materials** lists every part. The **Why** column says how the booth chose its
+material:
+
+| Why says | Means |
+| --- | --- |
+| render tag / palette match | Your Render Material worked |
+| fallback | Untagged: plain plastic in the part's color |
+| your override | You changed it in the booth |
+
+### Change a material (override)
+
+In a part's **Override** column, pick a material, then a color or brightness. **All this color**
+applies it to every part with the same color. **Reset** undoes it.
+
+### Scene
+
+- **Environment:** the lighting. Try *Studio, soft white sweep* first. Use *Studio, night* if
+  your model has Light parts.
+- **Rotate environment** moves the lights and reflections around.
+- **Backdrop sweep** is the curved floor behind your model. You can change its color.
+
+### Camera
+
+- Click a view: **Hero**, **Front**, **Isometric**, and more.
+- Drag the image to orbit. Scroll to zoom out or in.
+- **Focal length:** higher numbers flatten the look, like a zoom lens.
+
+### Depth of field (blurry background)
+
+1. Check **Depth of field**. The aperture starts at **f/2.8**.
+2. **Click the spot on your model** you want sharp. The booth focuses there.
+3. Lower f-numbers blur more. f/5.6 and up looks almost all sharp.
+
+### Transparent PNG (for slides and posters)
+
+Set **Background** to **Transparent (PNG)**. Keep **Keep the ground shadow** checked so your
+model doesn't float. The checkerboard shows where the PNG will be see-through.
+
+### Render and save the picture
+
+1. Pick an **Output** size (Slide 16:9 is a good start).
+2. Pick a quality: **Draft** to test, **Good** for most work, **Final** for your best shot.
+3. Click **Render** and wait for the bar to fill.
+4. Click **Save PNG**.
+
+### Save your setup file
+
+Click **Save setup**. You get a file named `setup-<date>.renderbooth.json`. It remembers your
+materials, camera, and scene.
+
+**Rename it to match your GLB**: `Rivera-Gearbox.glb` goes with
+`Rivera-Gearbox.renderbooth.json`. That's how Mr. Van Loo's renderer finds your settings.
+
+### Changed your design? Reapply your setup
+
+1. Export a new GLB (same settings as before).
+2. Click **Open GLB or setup…** and pick **both** the new `.glb` and your `.renderbooth.json`
+   (hold ⌘ to pick two). Or drag both in together.
+3. Your materials and camera come back. The booth tells you about any overrides whose part is
+   gone.
+
+## 4. Submit on Schoology
+
+Upload **both** files to the Schoology assignment:
+
+- `Lastname-Project.glb`
+- `Lastname-Project.renderbooth.json`
+
+Same name, two endings. Add your PNG too if the assignment asks for it.
+
+---
+
+**Stuck?**
+
+- Booth is blank or says WebGL failed: try the other browser (Safari or Chrome).
+- Rendering is very slow: use Draft, a smaller Output, or export your model at Coarse.
+- Parts look wrong or upside down: tell Mr. Van Loo, and include your GLB.

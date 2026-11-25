@@ -17,3 +17,5 @@ test-results/
 playwright-report/
 # Agent worktrees
 .claude/worktrees/
+# Release zips from scripts/release-booth.sh
+out/
