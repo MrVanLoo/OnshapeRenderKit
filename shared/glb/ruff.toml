@@ -1,0 +1,6 @@
+# Same settings as render-queue/pyproject.toml, for the stdlib-only GLB tools.
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "I", "UP", "B"]
