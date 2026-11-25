@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { encodeUltraHdr, readHdr } from './scripts/ultrahdr.js';
 import { boothWood } from './scripts/wood-plugin.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -14,12 +15,19 @@ const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')) as { ve
 // HDRIs. fetch_assets.py writes them to assets-cache/booth/<asset id>.<format>. They're embedded
 // in the bundle because CSP connect-src 'none' blocks fetch() of any URL, same-origin included.
 // Missing files are fine: the booth falls back to a neutral environment.
+//
+// By default each .hdr is re-encoded as an Ultra HDR JPEG (scripts/ultrahdr.ts), about a sixth
+// of the size. BOOTH_HDRI_FORMAT=hdr embeds the .hdr files as they are, the fallback if Ultra HDR
+// ever decodes wrong in a browser.
 // ---------------------------------------------------------------------------------------------
 const HDRI_ID = 'virtual:booth-hdri';
 
 function boothAssets(): Plugin {
   const dir = process.env.BOOTH_ASSETS_DIR ? resolve(process.env.BOOTH_ASSETS_DIR) : join(repo, 'assets-cache', 'booth');
   const embed = process.env.BOOTH_EMBED_HDRI !== '0';
+  const encoding = process.env.BOOTH_HDRI_FORMAT ?? 'ultrahdr';
+  if (encoding !== 'ultrahdr' && encoding !== 'hdr') throw new Error(`BOOTH_HDRI_FORMAT must be "ultrahdr" or "hdr", not "${encoding}"`);
+  const quality = Number(process.env.BOOTH_UHDR_QUALITY ?? 95);
   return {
     name: 'renderkit-booth-assets',
     resolveId: (id) => (id === HDRI_ID ? `\0${HDRI_ID}` : null),
@@ -37,10 +45,16 @@ function boothAssets(): Plugin {
         // Only watch files that exist: in dev a watched file becomes an import of this module.
         if (embed && existsSync(file)) {
           this.addWatchFile(file);
-          out[assetId] = { format, base64: readFileSync(file).toString('base64') };
+          const raw = readFileSync(file);
+          if (format === 'hdr' && encoding === 'ultrahdr') {
+            const { bytes } = encodeUltraHdr(readHdr(raw), { sdrQuality: quality, gainQuality: quality });
+            out[assetId] = { format: 'ultrahdr', base64: Buffer.from(bytes).toString('base64') };
+          } else {
+            out[assetId] = { format, base64: raw.toString('base64') };
+          }
         }
       }
-      const found = Object.keys(out);
+      const found = Object.entries(out).map(([id, a]) => `${id} (${a.format}, ${((a.base64.length * 3) / 4 / 1e6).toFixed(2)} MB)`);
       this.info?.(`HDRIs embedded: ${found.length ? found.join(', ') : 'none (neutral fallback)'}`);
       return `export const HDRI_ASSETS = ${JSON.stringify(out)};`;
     },

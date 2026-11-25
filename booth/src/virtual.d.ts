@@ -1,5 +1,8 @@
 declare module 'virtual:booth-hdri' {
-  /** HDRIs embedded at build time from assets-cache/booth/, keyed by manifest asset id. */
+  /**
+   * HDRIs embedded at build time from assets-cache/booth/, keyed by manifest asset id. `format` is
+   * "ultrahdr" (re-encoded by scripts/ultrahdr.ts, the default) or "hdr" (BOOTH_HDRI_FORMAT=hdr).
+   */
   export const HDRI_ASSETS: Readonly<Record<string, { readonly format: string; readonly base64: string } | undefined>>;
 }
 
