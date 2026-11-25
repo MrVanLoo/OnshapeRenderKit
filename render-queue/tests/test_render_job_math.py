@@ -100,3 +100,15 @@ def test_sweep_profile_is_continuous_and_rises() -> None:
     assert pts[0][1] == 0 and pts[-1][1] == pytest.approx(30.0)
     zs = [z for _, z in pts]
     assert zs == sorted(zs)
+
+
+def test_part_groups_joins_per_face_meshes_under_one_part() -> None:
+    parents: dict[str, str | None] = {
+        "Wheel/face0": "Wheel",
+        "Wheel/face1": "Wheel",
+        "Screw/face0": "Screw",  # a single mesh: nothing to join
+        "Cube A": "RK_Root",  # top-level meshes under the normalizer's root stay separate
+        "Cube B": "RK_Root",
+        "Loose": None,
+    }
+    assert rj.part_groups(parents, {"RK_Root"}) == {"Wheel": ["Wheel/face0", "Wheel/face1"]}

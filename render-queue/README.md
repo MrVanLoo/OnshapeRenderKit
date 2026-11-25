@@ -96,7 +96,10 @@ S1), builds Principled BSDF materials (emission for Light), a sweep backdrop or 
 the HDRI world (neutral gray if the HDRI isn't in `assets-cache/`), cameras from the framing math
 in `shared/presets/PRESETS.md`, then renders with Cycles on Metal (CPU fallback), OpenImageDenoise,
 and AgX. Turntables spin the model, not the camera, stop one step short of 360°, and use
-persistent data.
+persistent data. `blender_info.json` records per-view and per-frame seconds, scene-build timings,
+and the process's peak RSS. Two optional job keys exist only for spike S9 (`spikes/s9/`):
+`joinPerPart` (a provisional join of per-face meshes per part) and `sustain` (render the first view
+back to back for N seconds); the scene stage never writes them.
 
 Render-time estimates use `[estimate]` in config.toml. They are placeholders until spike S9.
 

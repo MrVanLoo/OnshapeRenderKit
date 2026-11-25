@@ -8,6 +8,11 @@ Progress lines start with RENDERQ_MARK so the orchestrator can apply a timeout p
 
 Views and turntable frames whose PNG already exists are skipped, so a rerun resumes. The
 orchestrator clears the render folder when the job's settings change.
+
+Two optional job keys exist for spike S9 (spikes/s9/); the queue's scene stage doesn't write them:
+"joinPerPart": true joins each part's per-face meshes into one object, and
+"sustain": {"seconds": N} renders the first view again and again for N seconds, recording each
+render's time, to measure thermal slowdown.
 """
 
 from __future__ import annotations
@@ -19,6 +24,11 @@ import re
 import sys
 import time
 from typing import Any
+
+try:  # Unix only; used for the peak-memory figure in blender_info.json.
+    import resource
+except ImportError:  # pragma: no cover - Windows
+    resource = None  # type: ignore[assignment]
 
 try:  # Lets pytest import the pure math below without Blender.
     import bpy
@@ -106,6 +116,21 @@ def nearest_key(key: str, keys: list[str], tolerance: int = 2) -> str | None:
 def turntable_angles(frames: int) -> list[float]:
     """One full turn that stops one step short of 360 degrees, so the loop doesn't stutter."""
     return [360.0 * i / frames for i in range(frames)]
+
+
+def part_groups(parents: dict[str, str | None], skip: set[str]) -> dict[str, list[str]]:
+    """Group mesh objects into parts by their parent: {parent: [mesh, ...]} for parents holding
+    two or more meshes. Meshes whose parent is None or in `skip` (the normalizer's root) stay alone.
+
+    Provisional join rule for spike S9: a part is a non-mesh node whose children are its per-face
+    meshes. TODO(S1): replace with the rule shared/glb/GLB.md sets for Onshape GLBs.
+    """
+    groups: dict[str, list[str]] = {}
+    for name, parent in parents.items():
+        if parent is None or parent in skip:
+            continue
+        groups.setdefault(parent, []).append(name)
+    return {p: sorted(ms) for p, ms in groups.items() if len(ms) >= 2}
 
 
 def sweep_profile(radius: float, segments: int = 16) -> list[tuple[float, float]]:
@@ -290,6 +315,25 @@ def import_and_normalize(glb: str) -> tuple[Any, list[Any], dict[str, Any]]:
     return root, meshes, info
 
 
+def join_per_part(root: Any, meshes: list[Any]) -> tuple[list[Any], int]:
+    """Join each part's per-face meshes (part_groups) into one object. Returns the surviving mesh
+    objects and the number of parts joined."""
+    by_name = {o.name: o for o in meshes}
+    parents = {o.name: (o.parent.name if o.parent is not None and o.parent.type != "MESH" else None) for o in meshes}
+    groups = part_groups(parents, {root.name})
+    joined: set[str] = set()
+    for names in groups.values():
+        objs = [by_name[n] for n in names]
+        target = objs[0]
+        with bpy.context.temp_override(
+            active_object=target, object=target, selected_objects=objs, selected_editable_objects=objs
+        ):
+            bpy.ops.object.join()
+        joined.update(names[1:])
+    survivors = [o for n, o in by_name.items() if n not in joined]
+    return survivors, len(groups)
+
+
 def build_backdrop(env: dict[str, Any], radius: float) -> Any | None:
     backdrop = env["backdrop"]
     if not backdrop["enabled"]:
@@ -430,6 +474,37 @@ def render_to(path: str) -> float:
     return time.monotonic() - t0
 
 
+def peak_rss_mb() -> float | None:
+    """Peak resident memory of this Blender process (ru_maxrss is bytes on macOS, KiB on Linux)."""
+    if resource is None:
+        return None
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return round(rss / (1024 * 1024) if sys.platform == "darwin" else rss / 1024, 1)
+
+
+def sustain(cam: Any, backdrop: Any | None, norm: dict[str, Any], job: dict[str, Any], out_dir: str) -> dict[str, Any]:
+    """Spike S9: render the first view back to back until `seconds` pass (or `maxRenders` renders)."""
+    cfg = job["sustain"]
+    seconds = float(cfg["seconds"])
+    max_renders = int(cfg.get("maxRenders") or 0)
+    view = job["views"][0]
+    w, h = int(job["render"]["width"]), int(job["render"]["height"])
+    if backdrop is not None:
+        backdrop.rotation_euler = (0.0, 0.0, math.radians(view["azimuthDeg"]))
+    place_camera(cam, norm["center"], norm["radius"], view, w, h)
+    tmp = os.path.join(out_dir, "sustain.part.png")
+    renders: list[dict[str, float]] = []
+    start = time.monotonic()
+    while time.monotonic() - start < seconds and (not max_renders or len(renders) < max_renders):
+        at = time.monotonic() - start
+        secs = render_to(tmp)
+        renders.append({"at": round(at, 2), "seconds": round(secs, 3)})
+        mark("sustain-done", len(renders), f"{secs:.2f}")
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    return {"view": view["id"], "seconds": seconds, "renders": renders}
+
+
 def main(job_path: str) -> int:
     with open(job_path, encoding="utf-8") as f:
         job = json.load(f)
@@ -441,13 +516,25 @@ def main(job_path: str) -> int:
     scene = bpy.context.scene
     for obj in list(bpy.data.objects):  # factory startup's cube, camera, and light
         bpy.data.objects.remove(obj, do_unlink=True)
+    timings: dict[str, float] = {}
     root, meshes, norm = import_and_normalize(job["glb"])
     info["normalize"] = norm
+    timings["import"] = round(time.monotonic() - t0, 2)
+    if job.get("joinPerPart"):
+        t = time.monotonic()
+        meshes, info["joinedParts"] = join_per_part(root, meshes)
+        info["meshesAfterJoin"] = len(meshes)
+        timings["join"] = round(time.monotonic() - t, 2)
+    t = time.monotonic()
     info["materialCounts"] = apply_materials(meshes, job["materials"])
+    timings["materials"] = round(time.monotonic() - t, 2)
+    t = time.monotonic()
     backdrop = build_backdrop(job["environment"], norm["radius"])
     info["world"] = build_world(job["environment"])
     info["viewTransform"] = setup_look(job["look"])
     info["device"] = setup_cycles(job["render"])
+    timings["build"] = round(time.monotonic() - t, 2)
+    info["sceneTimings"] = timings
 
     cam_data = bpy.data.cameras.new("RK_Camera")
     cam = bpy.data.objects.new("RK_Camera", cam_data)
@@ -503,6 +590,10 @@ def main(job_path: str) -> int:
         root.rotation_euler = (0.0, 0.0, 0.0)
         info["turntable"] = {"frames": int(tt["frames"]), "frameSeconds": frame_secs}
 
+    if job.get("sustain") and job["views"]:
+        info["sustain"] = sustain(cam, backdrop, norm, job, out_dir)
+
+    info["peakRssMB"] = peak_rss_mb()
     info["totalSeconds"] = round(time.monotonic() - t0, 2)
     with open(os.path.join(out_dir, "blender_info.json"), "w", encoding="utf-8") as f:
         json.dump(info, f, indent=2)
