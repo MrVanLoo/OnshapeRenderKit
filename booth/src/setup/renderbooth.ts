@@ -11,6 +11,16 @@ import type { BackgroundMode } from '../render/transparent';
 export const FORMAT = 'renderbooth';
 export const SCHEMA_VERSION = 1;
 
+/**
+ * The name the booth gives a saved setup file. With a model loaded it is the GLB's own name
+ * (`Rivera-Gearbox.glb` → `Rivera-Gearbox.renderbooth.json`), so the render queue pairs the two
+ * without the student renaming anything. With no model loaded it falls back to a dated name.
+ */
+export function setupFileName(glbName: string | null, stamp: string): string {
+  const stem = glbName?.replace(/\.(glb|gltf)$/i, '').trim();
+  return stem ? `${stem}.renderbooth.json` : `setup-${stamp}.renderbooth.json`;
+}
+
 export interface CameraState {
   readonly view: string;
   readonly azimuthDeg: number;

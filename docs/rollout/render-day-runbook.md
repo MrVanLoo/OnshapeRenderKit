@@ -35,7 +35,8 @@ Students submit `Lastname-Project.glb` plus `Lastname-Project.renderbooth.json`
 1. Download the assignment's submissions into one folder, for example
    `~/Downloads/period3-renders/`.
 2. Unzip it if Schoology gives you a zip.
-3. Spot-check names: each `.glb` needs a `.renderbooth.json` with the **same stem**.
+3. Spot-check names: each `.glb` needs a `.renderbooth.json` with the **same stem**. The booth
+   names the setup file after the loaded GLB, so students don't rename anything.
 
 > TODO: confirm how Schoology's bulk download lays out files (one folder per student, or all in
 > one folder with renamed files) on the first real assignment, and adjust this step.
@@ -43,6 +44,8 @@ Students submit `Lastname-Project.glb` plus `Lastname-Project.renderbooth.json`
 How the queue pairs a sidecar with a GLB (`find_sidecar` in `render-queue/src/renderq/cli.py`):
 
 - `Name.renderbooth.json` or `Name.glb.renderbooth.json` next to `Name.glb`, or
+- a browser duplicate such as `Name (1).renderbooth.json` (or `Name (1).glb`), when exactly one
+  setup file matches that way, or
 - if a folder holds exactly one GLB, the one `*.renderbooth.json` in that folder.
 
 A GLB without a sidecar still renders with the default materials, camera, and environment.

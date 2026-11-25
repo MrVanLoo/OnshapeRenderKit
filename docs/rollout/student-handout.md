@@ -110,11 +110,9 @@ model doesn't float. The checkerboard shows where the PNG will be see-through.
 
 ### Save your setup file
 
-Click **Save setup**. You get a file named `setup-<date>.renderbooth.json`. It remembers your
-materials, camera, and scene.
-
-**Rename it to match your GLB**: `Rivera-Gearbox.glb` goes with
-`Rivera-Gearbox.renderbooth.json`. That's how Mr. Van Loo's renderer finds your settings.
+Click **Save setup**. The file is named after your GLB: `Rivera-Gearbox.glb` gives you
+`Rivera-Gearbox.renderbooth.json`. It remembers your materials, camera, and scene. Don't rename
+either file. Matching names are how Mr. Van Loo's renderer finds your settings.
 
 ### Changed your design? Reapply your setup
 
