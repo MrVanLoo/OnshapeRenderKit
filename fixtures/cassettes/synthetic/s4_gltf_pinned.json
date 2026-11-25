@@ -1,0 +1,47 @@
+{
+  "synthetic": true,
+  "notice": "SYNTHETIC: hand-written for renderq unit tests, NOT recorded from Onshape. Response shapes are guesses until spike S4 records real cassettes. All ids are fake.",
+  "description": "Spike S4 sync glTF method on a workspace link: pin the microversion, then the export answers 307 to a signed off-host URL. The download body is empty here; the test swaps in a small GLB.",
+  "interactions": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://cad.onshape.com/api/documents/d/0123456789abcdef01234567/w/2222222222222222bbbbbbbb/currentmicroversion"
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "microversion": "4444444444444444dddddddd"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://cad.onshape.com/api/partstudios/d/0123456789abcdef01234567/m/4444444444444444dddddddd/e/eeeeeeeeeeeeeeee00000001/gltf",
+        "query": {
+          "outputFaceAppearances": "true"
+        }
+      },
+      "response": {
+        "status": 307,
+        "headers": {
+          "Location": "https://downloads.example.invalid/exports/rk01.glb?X-Signature=SECRET-SIGNATURE&Expires=1"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://downloads.example.invalid/exports/rk01.glb"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "model/gltf-binary"
+        },
+        "base64": ""
+      }
+    }
+  ]
+}

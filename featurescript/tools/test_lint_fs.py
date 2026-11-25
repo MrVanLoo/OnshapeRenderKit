@@ -36,6 +36,7 @@ def test_repo_has_the_expected_files() -> None:
         "RenderCheck.fs",
         "CalibrationScene.fs",
         "SwatchBoard.fs",
+        "S5Probe.fs",
     } <= names
 
 
@@ -120,3 +121,15 @@ def test_main_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
     bad.write_text(HEADER + "const a = (;\n", encoding="utf-8")
     assert lint_fs.main([str(bad)]) == 1
     assert "Bad.fs:3" in capsys.readouterr().out
+
+
+def test_eval_lambda_needs_no_header(tmp_path: Path) -> None:
+    text = "// rk-eval-lambda: test\nfunction(context is Context, queries is map)\n{\n    return PropertyType.NAME;\n}\n"
+    assert lint_text(tmp_path, text) == []
+
+
+def test_eval_lambda_rejects_header_and_non_function(tmp_path: Path) -> None:
+    text = f"// rk-eval-lambda: test\n{HEADER}const x = 1;\n"
+    messages = lint_text(tmp_path, text)
+    assert any("must start with `function(" in m for m in messages)
+    assert any("can't have a FeatureScript header" in m for m in messages)

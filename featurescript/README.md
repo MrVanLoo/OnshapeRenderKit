@@ -11,6 +11,7 @@ Onshape, so everything here is a draft until Bill pastes it into a Feature Studi
 | `src/RenderRequest.fs` | **Render Request** feature: render settings stored with `setVariable` |
 | `dev/CalibrationScene.fs` | **RK Calibration Scene**, a dev-only fixture builder (RK-02) |
 | `dev/SwatchBoard.fs` | **RK Swatch Board**, a dev-only fixture builder (RK-02 full sampler) |
+| `dev/S5Probe.fs` | Spike S5's evaluation lambda. Never pasted: `spikes/s5/run_s5.py` POSTs it through `OnshapeClient` (`docs/spikes/S5.md`). Starts with `// rk-eval-lambda`, so the lint expects no header or imports |
 | `tools/lint_fs.py` | Static checks: headers, brackets, enum values, imports, preset ids. Not a substitute for Onshape |
 
 Every guess about the std library is marked `// VERIFY:`. Run `grep -rn "VERIFY" featurescript/src featurescript/dev`

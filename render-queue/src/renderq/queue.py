@@ -81,13 +81,13 @@ class JobQueue:
             outbox=r["outbox"],
         )
 
-    def add(self, spec: JobSpec, created_at: str | None = None) -> Job:
+    def add(self, spec: JobSpec, created_at: str | None = None, status: JobStatus = JobStatus.QUEUED) -> Job:
         ts = created_at or now_iso()
         with self._conn() as c:
             cur = c.execute(
                 "INSERT INTO jobs (created_at, updated_at, status, kind, student, class_name, spec)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (ts, ts, JobStatus.QUEUED.value, spec.kind, spec.student, spec.class_name, spec.model_dump_json()),
+                (ts, ts, status.value, spec.kind, spec.student, spec.class_name, spec.model_dump_json()),
             )
             job_id = cur.lastrowid
         assert job_id is not None
@@ -149,6 +149,8 @@ class JobQueue:
         job = self.get(job_id)
         if job.status == JobStatus.RUNNING:
             raise ValueError(f"job {job_id} is running")
+        if job.status == JobStatus.NEEDS_FETCH:
+            raise ValueError(f"job {job_id} is an Onshape link waiting for the Phase 5b fetch")
         self.update(job_id, status=JobStatus.QUEUED, clear_error=True)
         return self.get(job_id)
 

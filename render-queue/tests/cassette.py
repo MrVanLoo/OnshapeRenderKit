@@ -11,6 +11,9 @@ Format (fixtures/cassettes/<dir>/<name>.json)::
       ]
     }
 
+Recorded cassettes (renderq.onshape.recorder) may replace a large or binary body with
+``"omitted": {"bytes": n, "sha256": "..."}``; it replays as an empty body.
+
 Interactions are matched in order. A request that doesn't match the next interaction, or a
 cassette with interactions left over, fails the test. Recorded cassettes must have keys scrubbed.
 """
@@ -32,8 +35,9 @@ class CassetteMismatch(AssertionError):
 
 
 class Cassette:
-    def __init__(self, name: str) -> None:
-        self.path = CASSETTES / f"{name}.json"
+    def __init__(self, name: str | Path) -> None:
+        """A name under fixtures/cassettes/ (no .json), or a path to any cassette file."""
+        self.path = name if isinstance(name, Path) else CASSETTES / f"{name}.json"
         self.data: dict[str, Any] = json.loads(self.path.read_text(encoding="utf-8"))
         self.interactions: list[dict[str, Any]] = self.data["interactions"]
         self.index = 0
@@ -56,6 +60,8 @@ class Cassette:
         if "json" in resp:
             content = json.dumps(resp["json"]).encode()
             headers.setdefault("Content-Type", "application/json")
+        elif "omitted" in resp:
+            content = b""  # a recorded body too big or too binary for git (renderq.onshape.recorder)
         elif "base64" in resp:
             content = base64.b64decode(resp["base64"])
         else:

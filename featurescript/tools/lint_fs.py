@@ -7,7 +7,9 @@ substitute for Onshape: it doesn't parse FeatureScript, type-check, or know the 
 Checks, per .fs file under featurescript/src and featurescript/dev:
 
   header     first line is `FeatureScript <V>;` and the std import uses version "<V>.0", where V is
-             FS_STD_VERSION in shared/codegen/gen.py (docs/adr/0002 pins it)
+             FS_STD_VERSION in shared/codegen/gen.py (docs/adr/0002 pins it). An evaluation lambda
+             (first line `// rk-eval-lambda: ...`, POSTed to the FeatureScript endpoint, such as
+             dev/S5Probe.fs) instead has no header or imports and starts with `function(`
   brackets   (), {}, [] balance, ignoring strings and comments
   imports    every non-std import is preceded by `// rk-import: <path>` naming a file under
              featurescript/src that exists
@@ -130,6 +132,24 @@ def check_header(src: Source, version: str) -> list[Problem]:
     return problems
 
 
+EVAL_LAMBDA = "// rk-eval-lambda"
+
+
+def is_eval_lambda(src: Source) -> bool:
+    return src.text.startswith(EVAL_LAMBDA)
+
+
+def check_eval_lambda(src: Source) -> list[Problem]:
+    problems: list[Problem] = []
+    code = src.code.lstrip()
+    if not re.match(r"function\s*\(\s*context\s+is\s+Context\b", code):
+        problems.append(Problem(src.path, 1, "an rk-eval-lambda must start with `function(context is Context, ...)`"))
+    for i, line in enumerate(src.text.split("\n"), 1):
+        if re.match(r"^\s*(export\s+)?import\s*\(", line) or line.startswith("FeatureScript "):
+            problems.append(Problem(src.path, i, "an rk-eval-lambda can't have a FeatureScript header or imports"))
+    return problems
+
+
 def check_brackets(src: Source) -> list[Problem]:
     pairs = {")": "(", "]": "[", "}": "{"}
     stack: list[tuple[str, int]] = []
@@ -241,7 +261,7 @@ def lint(files: list[Path], context_files: list[Path] | None = None) -> list[Pro
 
     problems: list[Problem] = []
     for src in targets:
-        problems += check_header(src, version)
+        problems += check_eval_lambda(src) if is_eval_lambda(src) else check_header(src, version)
         problems += check_brackets(src)
         problems += check_imports(src)
         problems += check_enums(src, enums)

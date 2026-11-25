@@ -6,6 +6,7 @@ import re
 import shutil
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlparse
 
 import keyring.errors
 import typer
@@ -13,7 +14,7 @@ import typer
 from renderq.config import Config, Paths, load_config
 from renderq.doctor import FAIL, run_doctor
 from renderq.estimate import RunEstimate, estimate_job, fmt_duration, needs_confirm
-from renderq.models import BACKGROUNDS, JobSpec, JobStatus, Sidecar
+from renderq.models import BACKGROUNDS, JobSpec, JobStatus, LinkRef, Sidecar
 from renderq.onshape import make_client, make_ledger
 from renderq.onshape.client import plan_link_job
 from renderq.onshape.keys import ApiKeys, delete_keys, store_keys
@@ -223,10 +224,92 @@ def add_glb(
         typer.echo(f"queued job {job.id}: {glb.name} for {spec.student}{side}")
 
 
+def link_spec(ref: DocRef, presets: Presets, *, student: str | None, class_name: str | None) -> JobSpec:
+    """A link job's spec. Views and look are the presets' defaults until the Phase 5b fetch reads
+    the Render Request, which replaces them."""
+    return JobSpec(
+        source=ref.url,
+        kind="link",
+        link=LinkRef(did=ref.did, wvm=ref.wvm, wvmid=ref.wvmid, eid=ref.eid, host=ref.host, kind=ref.kind.value),
+        student=student or "unnamed",
+        class_name=class_name or "unsorted",
+        views=list(DEFAULT_VIEWS),
+        environment=presets.default_environment,
+        output=presets.default_output,
+        quality="good",
+    )
+
+
+_CAD_HOSTS = {"cad.onshape.com", "onshape.com", "www.onshape.com"}
+
+
+def check_link_host(ref: DocRef, base_url: str) -> None:
+    """Calls go to `[api] base_url`, never to the link's host, so an enterprise link needs a matching base_url."""
+    if ref.host is None:
+        return
+    api_host = (urlparse(base_url).hostname or "").lower()
+    same = ref.host == api_host or (ref.host in _CAD_HOSTS and api_host in _CAD_HOSTS)
+    if not same:
+        raise ValueError(
+            f"the link is on {ref.host}, but API calls go to {base_url}. "
+            f'For that Onshape, set base_url = "https://{ref.host}" under [api] in config.toml'
+        )
+
+
+def queue_links(
+    ctx: Ctx,
+    links: list[tuple[DocRef, str | None]],
+    *,
+    class_name: str | None,
+    dry_run: bool,
+    deliver: bool,
+    show_calls: bool,
+) -> None:
+    """Estimate the calls the Phase 5b fetch will spend, then queue the links. Makes no calls."""
+    for ref, _ in links:
+        check_link_host(ref, ctx.config.api.base_url)
+    client = make_client(ctx.paths, ctx.config, dry_run=True)
+    est = client.rehearse(call for ref, _ in links for call in plan_link_job(ref, deliver=deliver))
+    if show_calls:
+        typer.echo("Planned calls for the Phase 5b fetch (placeholder until spike S4):")
+        for c in client.planned:
+            typer.echo(f"  {c.hops}  {c.method:<5} {c.endpoint}  ({c.note})")
+    per_job = est.planned / len(links)
+    typer.echo(f"{len(links)} link(s), about {per_job:g} API calls each (placeholder until spike S4)")
+    typer.echo(f"Estimated calls: {est.planned}. Budget: {est.used} of {est.cap} used, {est.remaining} left.")
+    if not est.fits:
+        raise fail("That would pass the cap. Nothing queued.")
+    if dry_run:
+        typer.echo("Dry run: nothing queued.")
+        return
+    waiting = {j.spec.source: j.id for j in ctx.queue.jobs(JobStatus.NEEDS_FETCH)}
+    for ref, student in links:
+        if ref.url in waiting:
+            typer.echo(f"already queued as job {waiting[ref.url]}: {ref.url}")
+            continue
+        job = ctx.queue.add(
+            link_spec(ref, ctx.presets, student=student, class_name=class_name), status=JobStatus.NEEDS_FETCH
+        )
+        waiting[ref.url] = job.id
+        typer.echo(f"queued job {job.id}: {ref.describe()} for {job.spec.student} [{job.status.value}]")
+    typer.echo("No API calls were made. Phase 5b fetches these links and asks before spending calls.")
+
+
 @app.command()
-def add(url: Annotated[str, typer.Argument(help="Onshape Part Studio or assembly link")]) -> None:
-    """Queue an Onshape link (link road)."""
-    typer.echo("The link road arrives in Phase 5b. Export a GLB from Onshape and use `renderq add-glb`.")
+def add(
+    url: Annotated[str, typer.Argument(help="Onshape Part Studio or assembly link")],
+    student: Annotated[str | None, typer.Option("--student", help="Student name for the outbox")] = None,
+    class_name: Annotated[str | None, typer.Option("--class", help="Class name for the outbox")] = None,
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Print the API-call estimate and stop")] = False,
+    deliver: Annotated[bool, typer.Option("--deliver", help="Include Onshape delivery uploads (S6)")] = False,
+) -> None:
+    """Queue an Onshape link (link road). Zero API calls now: it waits as "needs fetch (Phase 5b)"."""
+    ctx = Ctx()
+    try:
+        ref = parse_link(url)
+        queue_links(ctx, [(ref, student)], class_name=class_name, dry_run=dry_run, deliver=deliver, show_calls=True)
+    except ValueError as e:
+        raise fail(str(e)) from e
 
 
 def read_batch(file: Path) -> list[tuple[DocRef, str | None]]:
@@ -247,9 +330,10 @@ def read_batch(file: Path) -> list[tuple[DocRef, str | None]]:
 @app.command("add-batch")
 def add_batch(
     file: Annotated[Path, typer.Argument(help="Text file: one link per line, optional student name")],
+    class_name: Annotated[str | None, typer.Option("--class", help="Class name for the outbox")] = None,
     dry_run: Annotated[bool, typer.Option("--dry-run", help="Print the API-call estimate and stop")] = False,
     deliver: Annotated[bool, typer.Option("--deliver", help="Include Onshape delivery uploads (S6)")] = False,
-    yes: Annotated[bool, typer.Option("--yes", "-y", help="Don't ask before spending calls")] = False,
+    yes: Annotated[bool, typer.Option("--yes", "-y", hidden=True, help="Kept for scripts; nothing is asked")] = False,
 ) -> None:
     """Queue many Onshape links after an API-call estimate. Makes no calls itself."""
     ctx = Ctx()
@@ -259,19 +343,10 @@ def add_batch(
         raise fail(f"{file}: {e}") from e
     if not links:
         raise fail(f"no links in {file}")
-    client = make_client(ctx.paths, ctx.config, dry_run=True)
-    planned = [call for ref, _ in links for call in plan_link_job(ref, deliver=deliver)]
-    est = client.estimate(planned)
-    per_job = est.planned / len(links)
-    typer.echo(f"{len(links)} link(s), about {per_job:g} API calls each (placeholder until spike S4)")
-    typer.echo(f"Estimated calls: {est.planned}. Budget: {est.used} of {est.cap} used, {est.remaining} left.")
-    if not est.fits:
-        raise fail("That would pass the cap. Nothing queued.")
-    if dry_run:
-        return
-    if not yes and not typer.confirm(f"Spend about {est.planned} calls?", default=False):
-        raise typer.Exit(1)
-    typer.echo("The link road arrives in Phase 5b. Nothing was queued and no calls were made.")
+    try:
+        queue_links(ctx, links, class_name=class_name, dry_run=dry_run, deliver=deliver, show_calls=False)
+    except ValueError as e:
+        raise fail(f"{file}: {e}") from e
 
 
 # -- run --------------------------------------------------------------------------------------
@@ -337,7 +412,8 @@ def status(all_jobs: Annotated[bool, typer.Option("--all", help="Include finishe
         typer.echo("no jobs" if all_jobs else "no open jobs (use --all to see finished ones)")
         return
     for j in jobs:
-        line = f"{j.id:>5}  {j.status.value:<7} {j.last_stage or '-':<8} {j.spec.student}  {Path(j.spec.source).name}"
+        name = j.spec.source if j.spec.kind == "link" else Path(j.spec.source).name
+        line = f"{j.id:>5}  {j.status.value:<7} {j.last_stage or '-':<8} {j.spec.student}  {name}"
         if j.spec.turntable:
             line += "  +turntable"
         typer.echo(line)

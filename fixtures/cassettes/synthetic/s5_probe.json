@@ -1,0 +1,906 @@
+{
+  "synthetic": true,
+  "notice": "SYNTHETIC: hand-written for renderq unit tests, NOT recorded from Onshape. Response shapes are guesses until spike S5 records real cassettes. All ids, names and values are fake.",
+  "description": "Spike S5 probe (featurescript/dev/S5Probe.fs) against a workspace: two parts, one tagged, and a Render Request map. Mixes the btType and typeName forms on purpose.",
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://cad.onshape.com/api/partstudios/d/0123456789abcdef01234567/w/2222222222222222bbbbbbbb/e/eeeeeeeeeeeeeeee00000001/featurescript"
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "result": {
+            "btType": "BTFSValueMap-1062",
+            "message": {
+              "value": [
+                {
+                  "btType": "BTFSValueMapEntry-2077",
+                  "message": {
+                    "key": {
+                      "btType": "BTFSValueString-1422",
+                      "message": {
+                        "value": "probeVersion"
+                      }
+                    },
+                    "value": {
+                      "btType": "BTFSValueNumber-772",
+                      "message": {
+                        "value": 1
+                      }
+                    }
+                  }
+                },
+                {
+                  "btType": "BTFSValueMapEntry-2077",
+                  "message": {
+                    "key": {
+                      "btType": "BTFSValueString-1422",
+                      "message": {
+                        "value": "partCount"
+                      }
+                    },
+                    "value": {
+                      "btType": "BTFSValueNumber-772",
+                      "message": {
+                        "value": 2
+                      }
+                    }
+                  }
+                },
+                {
+                  "btType": "BTFSValueMapEntry-2077",
+                  "message": {
+                    "key": {
+                      "btType": "BTFSValueString-1422",
+                      "message": {
+                        "value": "parts"
+                      }
+                    },
+                    "value": {
+                      "btType": "BTFSValueArray-1499",
+                      "message": {
+                        "value": [
+                          {
+                            "btType": "BTFSValueMap-1062",
+                            "message": {
+                              "value": [
+                                {
+                                  "btType": "BTFSValueMapEntry-2077",
+                                  "message": {
+                                    "key": {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "id"
+                                      }
+                                    },
+                                    "value": {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "JHD"
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "btType": "BTFSValueMapEntry-2077",
+                                  "message": {
+                                    "key": {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "name"
+                                      }
+                                    },
+                                    "value": {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "Bracket"
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "btType": "BTFSValueMapEntry-2077",
+                                  "message": {
+                                    "key": {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "renderKit"
+                                      }
+                                    },
+                                    "value": {
+                                      "btType": "BTFSValueArray-1499",
+                                      "message": {
+                                        "value": [
+                                          {
+                                            "btType": "BTFSValueMap-1062",
+                                            "message": {
+                                              "value": [
+                                                {
+                                                  "btType": "BTFSValueMapEntry-2077",
+                                                  "message": {
+                                                    "key": {
+                                                      "btType": "BTFSValueString-1422",
+                                                      "message": {
+                                                        "value": "schemaVersion"
+                                                      }
+                                                    },
+                                                    "value": {
+                                                      "btType": "BTFSValueNumber-772",
+                                                      "message": {
+                                                        "value": 1
+                                                      }
+                                                    }
+                                                  }
+                                                },
+                                                {
+                                                  "btType": "BTFSValueMapEntry-2077",
+                                                  "message": {
+                                                    "key": {
+                                                      "btType": "BTFSValueString-1422",
+                                                      "message": {
+                                                        "value": "family"
+                                                      }
+                                                    },
+                                                    "value": {
+                                                      "btType": "BTFSValueString-1422",
+                                                      "message": {
+                                                        "value": "al_anodized"
+                                                      }
+                                                    }
+                                                  }
+                                                },
+                                                {
+                                                  "btType": "BTFSValueMapEntry-2077",
+                                                  "message": {
+                                                    "key": {
+                                                      "btType": "BTFSValueString-1422",
+                                                      "message": {
+                                                        "value": "tint"
+                                                      }
+                                                    },
+                                                    "value": {
+                                                      "btType": "BTFSValueString-1422",
+                                                      "message": {
+                                                        "value": "red"
+                                                      }
+                                                    }
+                                                  }
+                                                },
+                                                {
+                                                  "btType": "BTFSValueMapEntry-2077",
+                                                  "message": {
+                                                    "key": {
+                                                      "btType": "BTFSValueString-1422",
+                                                      "message": {
+                                                        "value": "level"
+                                                      }
+                                                    },
+                                                    "value": {
+                                                      "btType": "BTFSValueUndefined-2003",
+                                                      "message": {}
+                                                    }
+                                                  }
+                                                },
+                                                {
+                                                  "btType": "BTFSValueMapEntry-2077",
+                                                  "message": {
+                                                    "key": {
+                                                      "btType": "BTFSValueString-1422",
+                                                      "message": {
+                                                        "value": "key"
+                                                      }
+                                                    },
+                                                    "value": {
+                                                      "btType": "BTFSValueString-1422",
+                                                      "message": {
+                                                        "value": "al_anodized.red"
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "btType": "BTFSValueMapEntry-2077",
+                                  "message": {
+                                    "key": {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "material"
+                                      }
+                                    },
+                                    "value": {
+                                      "btType": "BTFSValueMap-1062",
+                                      "message": {
+                                        "value": [
+                                          {
+                                            "btType": "BTFSValueMapEntry-2077",
+                                            "message": {
+                                              "key": {
+                                                "btType": "BTFSValueString-1422",
+                                                "message": {
+                                                  "value": "name"
+                                                }
+                                              },
+                                              "value": {
+                                                "btType": "BTFSValueString-1422",
+                                                "message": {
+                                                  "value": "Aluminum - 6061"
+                                                }
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "btType": "BTFSValueMapEntry-2077",
+                                            "message": {
+                                              "key": {
+                                                "btType": "BTFSValueString-1422",
+                                                "message": {
+                                                  "value": "densityGPerCm3"
+                                                }
+                                              },
+                                              "value": {
+                                                "btType": "BTFSValueNumber-772",
+                                                "message": {
+                                                  "value": 2.7
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "btType": "BTFSValueMapEntry-2077",
+                                  "message": {
+                                    "key": {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "color"
+                                      }
+                                    },
+                                    "value": {
+                                      "btType": "BTFSValueMap-1062",
+                                      "message": {
+                                        "value": [
+                                          {
+                                            "btType": "BTFSValueMapEntry-2077",
+                                            "message": {
+                                              "key": {
+                                                "btType": "BTFSValueString-1422",
+                                                "message": {
+                                                  "value": "red"
+                                                }
+                                              },
+                                              "value": {
+                                                "btType": "BTFSValueNumber-772",
+                                                "message": {
+                                                  "value": 0.6588235294117647
+                                                }
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "btType": "BTFSValueMapEntry-2077",
+                                            "message": {
+                                              "key": {
+                                                "btType": "BTFSValueString-1422",
+                                                "message": {
+                                                  "value": "green"
+                                                }
+                                              },
+                                              "value": {
+                                                "btType": "BTFSValueNumber-772",
+                                                "message": {
+                                                  "value": 0.13333333333333333
+                                                }
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "btType": "BTFSValueMapEntry-2077",
+                                            "message": {
+                                              "key": {
+                                                "btType": "BTFSValueString-1422",
+                                                "message": {
+                                                  "value": "blue"
+                                                }
+                                              },
+                                              "value": {
+                                                "btType": "BTFSValueNumber-772",
+                                                "message": {
+                                                  "value": 0.1607843137254902
+                                                }
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "btType": "BTFSValueMapEntry-2077",
+                                            "message": {
+                                              "key": {
+                                                "btType": "BTFSValueString-1422",
+                                                "message": {
+                                                  "value": "alpha"
+                                                }
+                                              },
+                                              "value": {
+                                                "btType": "BTFSValueNumber-772",
+                                                "message": {
+                                                  "value": 1.0
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "btType": "BTFSValueMapEntry-2077",
+                                  "message": {
+                                    "key": {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "box"
+                                      }
+                                    },
+                                    "value": {
+                                      "btType": "BTFSValueMap-1062",
+                                      "message": {
+                                        "value": [
+                                          {
+                                            "btType": "BTFSValueMapEntry-2077",
+                                            "message": {
+                                              "key": {
+                                                "btType": "BTFSValueString-1422",
+                                                "message": {
+                                                  "value": "min"
+                                                }
+                                              },
+                                              "value": {
+                                                "btType": "BTFSValueArray-1499",
+                                                "message": {
+                                                  "value": [
+                                                    {
+                                                      "btType": "BTFSValueNumber-772",
+                                                      "message": {
+                                                        "value": 0
+                                                      }
+                                                    },
+                                                    {
+                                                      "btType": "BTFSValueNumber-772",
+                                                      "message": {
+                                                        "value": 0
+                                                      }
+                                                    },
+                                                    {
+                                                      "btType": "BTFSValueNumber-772",
+                                                      "message": {
+                                                        "value": 0
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "btType": "BTFSValueMapEntry-2077",
+                                            "message": {
+                                              "key": {
+                                                "btType": "BTFSValueString-1422",
+                                                "message": {
+                                                  "value": "max"
+                                                }
+                                              },
+                                              "value": {
+                                                "btType": "BTFSValueArray-1499",
+                                                "message": {
+                                                  "value": [
+                                                    {
+                                                      "btType": "BTFSValueNumber-772",
+                                                      "message": {
+                                                        "value": 0.06
+                                                      }
+                                                    },
+                                                    {
+                                                      "btType": "BTFSValueNumber-772",
+                                                      "message": {
+                                                        "value": 0.04
+                                                      }
+                                                    },
+                                                    {
+                                                      "btType": "BTFSValueNumber-772",
+                                                      "message": {
+                                                        "value": 0.005
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "typeName": "BTFSValueMap",
+                            "message": {
+                              "value": [
+                                {
+                                  "typeName": "BTFSValueMapEntry",
+                                  "message": {
+                                    "key": {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "id"
+                                      }
+                                    },
+                                    "value": {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "JID"
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "typeName": "BTFSValueMapEntry",
+                                  "message": {
+                                    "key": {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "name"
+                                      }
+                                    },
+                                    "value": {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "Untagged block"
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "typeName": "BTFSValueMapEntry",
+                                  "message": {
+                                    "key": {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "renderKit"
+                                      }
+                                    },
+                                    "value": {
+                                      "btType": "BTFSValueArray-1499",
+                                      "message": {
+                                        "value": []
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "typeName": "BTFSValueMapEntry",
+                                  "message": {
+                                    "key": {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "material"
+                                      }
+                                    },
+                                    "value": {
+                                      "btType": "BTFSValueUndefined-2003",
+                                      "message": {}
+                                    }
+                                  }
+                                },
+                                {
+                                  "typeName": "BTFSValueMapEntry",
+                                  "message": {
+                                    "key": {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "color"
+                                      }
+                                    },
+                                    "value": {
+                                      "btType": "BTFSValueMap-1062",
+                                      "message": {
+                                        "value": [
+                                          {
+                                            "btType": "BTFSValueMapEntry-2077",
+                                            "message": {
+                                              "key": {
+                                                "btType": "BTFSValueString-1422",
+                                                "message": {
+                                                  "value": "red"
+                                                }
+                                              },
+                                              "value": {
+                                                "btType": "BTFSValueNumber-772",
+                                                "message": {
+                                                  "value": 0.6470588235
+                                                }
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "btType": "BTFSValueMapEntry-2077",
+                                            "message": {
+                                              "key": {
+                                                "btType": "BTFSValueString-1422",
+                                                "message": {
+                                                  "value": "green"
+                                                }
+                                              },
+                                              "value": {
+                                                "btType": "BTFSValueNumber-772",
+                                                "message": {
+                                                  "value": 0.6470588235
+                                                }
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "btType": "BTFSValueMapEntry-2077",
+                                            "message": {
+                                              "key": {
+                                                "btType": "BTFSValueString-1422",
+                                                "message": {
+                                                  "value": "blue"
+                                                }
+                                              },
+                                              "value": {
+                                                "btType": "BTFSValueNumber-772",
+                                                "message": {
+                                                  "value": 0.6470588235
+                                                }
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "btType": "BTFSValueMapEntry-2077",
+                                            "message": {
+                                              "key": {
+                                                "btType": "BTFSValueString-1422",
+                                                "message": {
+                                                  "value": "alpha"
+                                                }
+                                              },
+                                              "value": {
+                                                "btType": "BTFSValueNumber-772",
+                                                "message": {
+                                                  "value": 1.0
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "typeName": "BTFSValueMapEntry",
+                                  "message": {
+                                    "key": {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "box"
+                                      }
+                                    },
+                                    "value": {
+                                      "btType": "BTFSValueMap-1062",
+                                      "message": {
+                                        "value": [
+                                          {
+                                            "btType": "BTFSValueMapEntry-2077",
+                                            "message": {
+                                              "key": {
+                                                "btType": "BTFSValueString-1422",
+                                                "message": {
+                                                  "value": "min"
+                                                }
+                                              },
+                                              "value": {
+                                                "btType": "BTFSValueArray-1499",
+                                                "message": {
+                                                  "value": [
+                                                    {
+                                                      "btType": "BTFSValueNumber-772",
+                                                      "message": {
+                                                        "value": 0.07
+                                                      }
+                                                    },
+                                                    {
+                                                      "btType": "BTFSValueNumber-772",
+                                                      "message": {
+                                                        "value": 0
+                                                      }
+                                                    },
+                                                    {
+                                                      "btType": "BTFSValueNumber-772",
+                                                      "message": {
+                                                        "value": 0
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "btType": "BTFSValueMapEntry-2077",
+                                            "message": {
+                                              "key": {
+                                                "btType": "BTFSValueString-1422",
+                                                "message": {
+                                                  "value": "max"
+                                                }
+                                              },
+                                              "value": {
+                                                "btType": "BTFSValueArray-1499",
+                                                "message": {
+                                                  "value": [
+                                                    {
+                                                      "btType": "BTFSValueNumber-772",
+                                                      "message": {
+                                                        "value": 0.12
+                                                      }
+                                                    },
+                                                    {
+                                                      "btType": "BTFSValueNumber-772",
+                                                      "message": {
+                                                        "value": 0.05
+                                                      }
+                                                    },
+                                                    {
+                                                      "btType": "BTFSValueNumber-772",
+                                                      "message": {
+                                                        "value": 0.05
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "btType": "BTFSValueMapEntry-2077",
+                  "message": {
+                    "key": {
+                      "btType": "BTFSValueString-1422",
+                      "message": {
+                        "value": "request"
+                      }
+                    },
+                    "value": {
+                      "btType": "BTFSValueMap-1062",
+                      "message": {
+                        "value": [
+                          {
+                            "btType": "BTFSValueMapEntry-2077",
+                            "message": {
+                              "key": {
+                                "btType": "BTFSValueString-1422",
+                                "message": {
+                                  "value": "schemaVersion"
+                                }
+                              },
+                              "value": {
+                                "btType": "BTFSValueNumber-772",
+                                "message": {
+                                  "value": 1
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "btType": "BTFSValueMapEntry-2077",
+                            "message": {
+                              "key": {
+                                "btType": "BTFSValueString-1422",
+                                "message": {
+                                  "value": "target"
+                                }
+                              },
+                              "value": {
+                                "btType": "BTFSValueMap-1062",
+                                "message": {
+                                  "value": [
+                                    {
+                                      "btType": "BTFSValueMapEntry-2077",
+                                      "message": {
+                                        "key": {
+                                          "btType": "BTFSValueString-1422",
+                                          "message": {
+                                            "value": "kind"
+                                          }
+                                        },
+                                        "value": {
+                                          "btType": "BTFSValueString-1422",
+                                          "message": {
+                                            "value": "partStudio"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "btType": "BTFSValueMapEntry-2077",
+                            "message": {
+                              "key": {
+                                "btType": "BTFSValueString-1422",
+                                "message": {
+                                  "value": "views"
+                                }
+                              },
+                              "value": {
+                                "btType": "BTFSValueArray-1499",
+                                "message": {
+                                  "value": [
+                                    {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "hero"
+                                      }
+                                    },
+                                    {
+                                      "btType": "BTFSValueString-1422",
+                                      "message": {
+                                        "value": "iso"
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "btType": "BTFSValueMapEntry-2077",
+                            "message": {
+                              "key": {
+                                "btType": "BTFSValueString-1422",
+                                "message": {
+                                  "value": "turntable"
+                                }
+                              },
+                              "value": {
+                                "btType": "BTFSValueBoolean-1195",
+                                "message": {
+                                  "value": false
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "btType": "BTFSValueMapEntry-2077",
+                            "message": {
+                              "key": {
+                                "btType": "BTFSValueString-1422",
+                                "message": {
+                                  "value": "environment"
+                                }
+                              },
+                              "value": {
+                                "btType": "BTFSValueString-1422",
+                                "message": {
+                                  "value": "studio_soft"
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "btType": "BTFSValueMapEntry-2077",
+                            "message": {
+                              "key": {
+                                "btType": "BTFSValueString-1422",
+                                "message": {
+                                  "value": "output"
+                                }
+                              },
+                              "value": {
+                                "btType": "BTFSValueString-1422",
+                                "message": {
+                                  "value": "slide_16x9"
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "btType": "BTFSValueMapEntry-2077",
+                            "message": {
+                              "key": {
+                                "btType": "BTFSValueString-1422",
+                                "message": {
+                                  "value": "background"
+                                }
+                              },
+                              "value": {
+                                "btType": "BTFSValueString-1422",
+                                "message": {
+                                  "value": "sweep"
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "btType": "BTFSValueMapEntry-2077",
+                            "message": {
+                              "key": {
+                                "btType": "BTFSValueString-1422",
+                                "message": {
+                                  "value": "requestNumber"
+                                }
+                              },
+                              "value": {
+                                "btType": "BTFSValueNumber-772",
+                                "message": {
+                                  "value": 3
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "btType": "BTFSValueMapEntry-2077",
+                            "message": {
+                              "key": {
+                                "btType": "BTFSValueString-1422",
+                                "message": {
+                                  "value": "note"
+                                }
+                              },
+                              "value": {
+                                "btType": "BTFSValueString-1422",
+                                "message": {
+                                  "value": ""
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "notices": []
+        }
+      }
+    }
+  ]
+}
