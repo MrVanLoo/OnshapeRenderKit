@@ -72,7 +72,7 @@ describe('.renderbooth.json depth of field and background', () => {
     expect(s.camera.dof).toEqual(DEFAULT_DOF);
     expect(s.environment.background).toBe('sweep');
     const json = JSON.parse(serialize(s, '0.1.0')) as { camera: { dof: unknown }; environment: { background: string } };
-    expect(json.camera.dof).toEqual({ enabled: false, fStop: 5.6, focusDistanceM: null, focusPoint: null });
+    expect(json.camera.dof).toEqual({ enabled: false, fStop: 2.8, focusDistanceM: null, focusPoint: null });
     expect(json.environment.background).toBe('sweep');
   });
 

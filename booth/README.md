@@ -152,7 +152,7 @@ Provenance records `background.mode` and `background.groundShadow` ("composited"
 
 ## Depth of field
 
-Camera > **Depth of field** (off by default) with an aperture from f/1.4 to f/22 (default f/5.6).
+Camera > **Depth of field** (off by default) with an aperture from f/1.4 to f/22 (default f/2.8; at student-model scale f/5.6 and up look nearly all sharp).
 With it on, a click on the image (a press that moves under 4 px; longer drags still orbit)
 raycasts the model and focuses on the point hit; a click that misses says so. The booth keeps
 that point in focus as the camera orbits, and "Focus on the model center" clears it. The UI shows

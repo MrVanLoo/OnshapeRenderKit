@@ -26,7 +26,8 @@ export interface DofState {
   readonly focusPoint: Vec3 | null;
 }
 
-export const DEFAULT_DOF: DofState = { enabled: false, fStop: 5.6, focusDistanceM: null, focusPoint: null };
+/** f/2.8 by default (Bill, 2026-11-25): at student-model scale f/5.6 and up look nearly all sharp. */
+export const DEFAULT_DOF: DofState = { enabled: false, fStop: 2.8, focusDistanceM: null, focusPoint: null };
 
 export function distance(a: Vec3, b: Vec3): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
