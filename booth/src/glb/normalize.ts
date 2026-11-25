@@ -1,0 +1,46 @@
+// GLB normalizer. STUB pending spike S1.
+//
+// TODO(S1): implement the rules in shared/glb/GLB.md (not written yet). Spike S1 exports RK-01 to
+// RK-06 from Onshape and records the up axis (the exporter has a Y-axis-up option), the units,
+// node naming, and UVs. Until then this applies the glTF spec defaults: Y up, meters. Both are
+// already three.js's frame, so the only real work is placing the model.
+//
+// What this stub does, which PRESETS.md requires regardless of S1: put the model on the floor
+// (lowest point at three y = 0, which is presets z = 0) and center it on the floor plane.
+import { Box3, Object3D, Vector3 } from 'three';
+
+export interface NormalizeRules {
+  /** Which GLB axis points up. glTF says Y. TODO(S1): confirm what Onshape writes. */
+  readonly upAxis: 'Y' | 'Z';
+  /** Meters per GLB unit. glTF says 1. TODO(S1): confirm. */
+  readonly metersPerUnit: number;
+}
+
+/** glTF spec defaults. Replace with the GLB.md rules once S1 lands. */
+export const PROVISIONAL_RULES: NormalizeRules = { upAxis: 'Y', metersPerUnit: 1 };
+
+export interface NormalizeResult {
+  /** Bounding box after normalizing, in three's frame (Y up), meters. */
+  readonly box: Box3;
+  readonly rules: NormalizeRules;
+  /** Shown in the UI so nobody mistakes the stub for the real thing. */
+  readonly provisional: boolean;
+}
+
+/** Normalizes `root` in place: axis and unit conversion, then floor and centering. */
+export function normalize(root: Object3D, rules: NormalizeRules = PROVISIONAL_RULES): NormalizeResult {
+  if (rules.upAxis === 'Z') root.rotation.x = -Math.PI / 2; // Z up to three's Y up
+  root.scale.setScalar(rules.metersPerUnit);
+  root.updateMatrixWorld(true);
+
+  const box = new Box3().setFromObject(root, true);
+  if (!box.isEmpty()) {
+    const center = box.getCenter(new Vector3());
+    root.position.x -= center.x;
+    root.position.z -= center.z;
+    root.position.y -= box.min.y;
+    root.updateMatrixWorld(true);
+    box.setFromObject(root, true);
+  }
+  return { box, rules, provisional: rules === PROVISIONAL_RULES };
+}
