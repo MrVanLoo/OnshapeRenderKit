@@ -13,6 +13,10 @@ Every file starts with a header holding the SHA-256 of materials.json.
 
   python shared/codegen/gen.py           write the files
   python shared/codegen/gen.py --check   exit 1 if any committed file is stale
+  python shared/codegen/gen.py --pin-all freeze every current palette color in materials.json
+                                          (run once per Render Prep release, see ADR 0001)
+  python shared/codegen/gen.py --check-pins OLD.json
+                                          exit 1 if a color pinned in OLD.json moved or vanished
 
 Uses only the standard library plus jsonschema. Runs on Python 3.9+ so it also works with
 the macOS system python; the repo targets 3.12.
@@ -147,6 +151,22 @@ def validate_semantics(lib: Dict[str, Any]) -> None:
                 if isinstance(t.get("pin"), dict):
                     errs.append(f"{fid}.{t['id']}: per-level pins need levels on the family")
 
+    pins = lib.get("palettePins", {})
+    if pins:
+        slot_keys = set()
+        for fam in lib["families"]:
+            if fam.get("tintMode") == "partColor" or "tintSet" in fam and fam["tintSet"] not in lib["tintSets"]:
+                continue
+            levels = fam.get("levels")
+            for t in family_tints(lib, fam):
+                for lid in ([lv["id"] for lv in levels["items"]] if levels else [None]):
+                    k = slot_key(fam, t, lid)
+                    slot_keys.add(k)
+                    if k in pins and t.get("pin") is not None:
+                        errs.append(f"{k}: pinned both on the tint and in palettePins; keep one")
+        for k in sorted(set(pins) - slot_keys):
+            errs.append(f"palettePins[{k!r}] is not a palette key (family.tint or family.tint.level)")
+
     seen = set()
     for name in enum_names:
         if name in seen:
@@ -214,18 +234,26 @@ def nudge_offsets(radius: int) -> List[Rgb]:
     return offs
 
 
+def slot_key(fam: Dict[str, Any], tint: Dict[str, Any], level: Optional[str]) -> str:
+    """Palette key: family.tint, or family.tint.level for families with levels."""
+    return ".".join(p for p in (fam["id"], tint["id"], level) if p)
+
+
 def palette_slots(lib: Dict[str, Any]) -> Iterator[Tuple[Dict[str, Any], Dict[str, Any], Optional[str], Optional[Rgb]]]:
-    """(family, tint, level id, pin) in library order."""
+    """(family, tint, level id, pin) in library order. A pin comes from the tint's own "pin" or from
+    the top-level "palettePins" map (validate_semantics rejects a slot pinned both ways)."""
+    pins = lib.get("palettePins", {})
     for fam in lib["families"]:
         levels = fam.get("levels")
         for tint in family_tints(lib, fam):
             pin = tint.get("pin")
             if levels:
                 for lv in levels["items"]:
-                    p = tuple(pin[lv["id"]]) if isinstance(pin, dict) else None
-                    yield fam, tint, lv["id"], p  # type: ignore[misc]
+                    p = pin[lv["id"]] if isinstance(pin, dict) else pins.get(slot_key(fam, tint, lv["id"]))
+                    yield fam, tint, lv["id"], (tuple(p) if p is not None else None)  # type: ignore[misc]
             else:
-                yield fam, tint, None, (tuple(pin) if isinstance(pin, list) else None)  # type: ignore[misc]
+                p = pin if isinstance(pin, list) else pins.get(slot_key(fam, tint, None))
+                yield fam, tint, None, (tuple(p) if p is not None else None)  # type: ignore[misc]
 
 
 def assign_palette(lib: Dict[str, Any]) -> List[PaletteEntry]:
@@ -238,8 +266,7 @@ def assign_palette(lib: Dict[str, Any]) -> List[PaletteEntry]:
     def ok(c: Sequence[int], against: List[Rgb]) -> bool:
         return all(lo <= v <= hi for v in c) and all(cheb(c, o) >= sep for o in against)
 
-    def key_of(fam: Dict[str, Any], tint: Dict[str, Any], level: Optional[str]) -> str:
-        return ".".join(p for p in (fam["id"], tint["id"], level) if p)
+    key_of = slot_key
 
     slots = list(palette_slots(lib))
     result: Dict[str, PaletteEntry] = {}
@@ -915,6 +942,66 @@ def emit_svg(model: Dict[str, Any], digest: str) -> str:
 # --------------------------------------------------------------------------- main
 
 
+# --------------------------------------------------------------------------- pins
+
+
+def effective_pins(lib: Dict[str, Any]) -> Dict[str, Rgb]:
+    """Every pinned palette color, by key, whichever way it was pinned."""
+    return {slot_key(f, t, lv): pin for f, t, lv, pin in palette_slots(lib) if pin is not None}
+
+
+def check_pins(old_lib: Dict[str, Any], new_lib: Dict[str, Any]) -> List[str]:
+    """Problems if any color pinned in old_lib moved or disappeared in new_lib. Pins are a promise to
+    students: their parts and GLBs already carry these exact colors."""
+    old, new = effective_pins(old_lib), effective_pins(new_lib)
+    errs = []
+    for k, rgb in sorted(old.items()):
+        if k not in new:
+            errs.append(f"{k}: was pinned to {list(rgb)} and is no longer pinned")
+        elif new[k] != rgb:
+            errs.append(f"{k}: pinned color changed from {list(rgb)} to {list(new[k])}")
+    return errs
+
+
+def pins_block(pins: Dict[str, Rgb], indent: str = "  ") -> str:
+    """The "palettePins" member, one key per line, in the house style of materials.json."""
+    lines = [f'{indent}"palettePins": {{']
+    items = list(pins.items())
+    for i, (k, rgb) in enumerate(items):
+        comma = "," if i < len(items) - 1 else ""
+        lines.append(f'{indent}  "{k}": [{rgb[0]}, {rgb[1]}, {rgb[2]}]{comma}')
+    lines.append(f"{indent}}}")
+    return "\n".join(lines)
+
+
+def pin_all(path: Path = MATERIALS) -> Tuple[int, int]:
+    """Write every current palette color into materials.json "palettePins". Edits the text so the
+    rest of the file keeps its hand formatting. Returns (newly pinned, total pinned)."""
+    lib = load_library(path)
+    validate_schema(lib)
+    validate_semantics(lib)
+    palette = assign_palette(lib)
+    check_palette(lib, palette)
+    already = effective_pins(lib)
+    tint_pinned = {k for k in already if k not in lib.get("palettePins", {})}
+    # Library order; slots pinned on the tint itself stay there.
+    pins: Dict[str, Rgb] = {p.key: p.rgb for p in palette if p.key not in tint_pinned}
+    text = path.read_text(encoding="utf-8")
+    block = pins_block(pins)
+    m = re.search(r'^(\s*)"palettePins"\s*:\s*\{[^{}]*\}', text, flags=re.M)
+    if m:
+        text = text[: m.start()] + block + text[m.end():]
+    else:
+        end = text.rstrip().rfind("}")
+        body = text[:end].rstrip()
+        text = body + ",\n" + block + "\n}\n"
+    reparsed = json.loads(text)
+    if {k: tuple(v) for k, v in reparsed["palettePins"].items()} != pins:
+        raise LibraryError("pin_all: rewritten materials.json did not round-trip")
+    path.write_text(text, encoding="utf-8")
+    return len(pins) + len(tint_pinned) - len(already), len(pins) + len(tint_pinned)
+
+
 def build(path: Path = MATERIALS) -> Dict[Path, str]:
     lib = load_library(path)
     validate_schema(lib)
@@ -936,7 +1023,33 @@ def build(path: Path = MATERIALS) -> Dict[Path, str]:
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true", help="fail if any generated file is stale")
+    ap.add_argument("--pin-all", action="store_true",
+                    help="freeze every current palette color in materials.json, then regenerate")
+    ap.add_argument("--check-pins", metavar="OLD_JSON", type=Path,
+                    help="fail if a color pinned in OLD_JSON (an earlier materials.json) moved or vanished")
     args = ap.parse_args(argv)
+    if args.check_pins is not None:
+        try:
+            old_lib = json.loads(args.check_pins.read_text(encoding="utf-8"))
+            problems = check_pins(old_lib, load_library())
+        except (OSError, ValueError, LibraryError) as e:
+            print(f"gen.py --check-pins: {e}", file=sys.stderr)
+            return 2
+        if problems:
+            print("gen.py --check-pins: pinned palette colors changed. Students' parts already carry", file=sys.stderr)
+            print("these colors; add a new tint instead of moving a pinned one.", file=sys.stderr)
+            for p in problems:
+                print(f"  {p}", file=sys.stderr)
+            return 1
+        print(f"gen.py --check-pins: {len(effective_pins(old_lib))} pinned color(s) unchanged")
+        return 0
+    if args.pin_all:
+        try:
+            added, total = pin_all()
+        except LibraryError as e:
+            print(f"gen.py: {e}", file=sys.stderr)
+            return 2
+        print(f"pinned {added} new palette color(s); {total} pinned in all")
     try:
         files = build()
     except LibraryError as e:
