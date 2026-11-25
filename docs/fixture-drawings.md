@@ -25,11 +25,13 @@ Build one sphere, then use a linear pattern with "New" parts so each sphere is i
 | S3 | Mid gray | 128, 128, 128 | 1 |
 | S4 | One unit from S5 | 200, 60, 60 | 1 |
 | S5 | One unit from S4 | 201, 60, 60 | 1 |
-| S6 | Saturated blue | 40, 90, 200 | 1 |
+| S6 | Saturated blue | 32, 82, 192 | 1 |
 | S7 | Translucent green | 60, 160, 90 | 0.5 |
 | S8 | Copy of an Onshape default part color | as created | 1 |
 
 For S8, create a new part, keep the color Onshape gives it, and record that value in `fixtures/onshape-docs.md`.
+
+S6's blue is 32, 82, 192, not the 40, 90, 200 in earlier drafts. That earlier value is exactly the palette color for acrylic, blue, so the booth and queue would have read S6 (and RK-03 part A's top face) as see-through acrylic. Hand-set fixture colors stay clear of the palette, except the red stand-in and RK-04's base and hub, which match palette colors on purpose. `shared/glb/tools/test_fixture_colors.py` checks this.
 
 ## RK-03 Face appearances
 
@@ -37,7 +39,7 @@ For S8, create a new part, keep the color Onshape gives it, and record that valu
 
 | Part | Size | Part appearance | Face appearance | Opacity |
 | --- | --- | --- | --- | --- |
-| A | 50 cube | 168, 34, 41 | Top face (+Z): 40, 90, 200 | 1 |
+| A | 50 cube | 168, 34, 41 | Top face (+Z): 32, 82, 192 | 1 |
 | B | 50 cube | 90, 140, 60 | Front face (−Y): 168, 34, 41 | 1 |
 | C | 60 × 60 × 4 plate | 120, 180, 220 | none | 0.4 |
 | D | 50 cube, added after Phase 2 | Render Material steel, then 230, 120, 30 set by hand in the parts list | none | 1 |

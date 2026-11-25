@@ -83,7 +83,7 @@ HAND_SET_COLORS: list[tuple[tuple[int, int, int], str]] = [
     ((128, 128, 128), "RK-02 S3 mid gray"),
     ((200, 60, 60), "RK-02 S4"),
     ((201, 60, 60), "RK-02 S5"),
-    ((40, 90, 200), "RK-02 S6 blue / RK-03 A top face"),
+    ((32, 82, 192), "RK-02 S6 blue / RK-03 A top face"),
     ((60, 160, 90), "RK-02 S7 translucent green"),
     ((90, 140, 60), "RK-03 B"),
     ((120, 180, 220), "RK-03 C plate"),

@@ -64,7 +64,7 @@ def test_face_colors_and_transparency_rk03(tmp_path: Path) -> None:
     r = _inspect(tmp_path, "RK-03_medium_zup.glb", synth.rk03())
     colors = {(tuple(c["srgb8"]), c["alpha8"]): c for c in r["colors"]}
     assert colors[((168, 34, 41), 255)]["primitives"] == 5 + 1  # A minus its top face, plus B's front face
-    assert colors[((40, 90, 200), 255)]["primitives"] == 1
+    assert colors[((32, 82, 192), 255)]["primitives"] == 1
     plate = colors[((120, 180, 220), 102)]
     assert plate["primitives"] == 6 and plate["alpha"] == pytest.approx(0.4)
     part1 = next(n for n in r["nodes"] if n["name"] == "Part 1")
