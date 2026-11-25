@@ -48,7 +48,7 @@ RK02_EXPECTED: dict[str, tuple[tuple[int, int, int] | None, float, str]] = {
     "S3": ((128, 128, 128), 1.0, "Mid gray"),
     "S4": ((200, 60, 60), 1.0, "One unit from S5"),
     "S5": ((201, 60, 60), 1.0, "One unit from S4"),
-    "S6": ((40, 90, 200), 1.0, "Saturated blue"),
+    "S6": ((32, 82, 192), 1.0, "Saturated blue"),
     "S7": ((60, 160, 90), 0.5, "Translucent green"),
     "S8": (None, 1.0, "Copy of an Onshape default part color (as created)"),
 }

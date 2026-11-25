@@ -55,7 +55,7 @@ def test_off_by_one_is_within_tolerance(tmp_path: Path) -> None:
 
 
 def test_off_by_three_fails_and_strict_exits_1(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    path = synth.write_glb(tmp_path / "RK-02_medium_zup.glb", synth.rk02(overrides={"S6": (43, 90, 200)}))
+    path = synth.write_glb(tmp_path / "RK-02_medium_zup.glb", synth.rk02(overrides={"S6": (35, 82, 192)}))
     row = _by_swatch(check_palette.check_file(path))["S6"]
     assert row["dist"] == 3 and not row["withinTolerance"]
     assert check_palette.main([str(path), "--strict"]) == 1
