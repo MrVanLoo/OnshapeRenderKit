@@ -153,8 +153,10 @@ raycasts the model and focuses on the point hit; a click that misses says so. Th
 that point in focus as the camera orbits, and "Focus on the model center" clears it. The UI shows
 the focus distance and an estimate of the sharp zone. The renderer uses three-gpu-pathtracer's
 `PhysicalCamera` with `filmGauge` set to the framing's 36 mm sensor, so its aperture is the real
-focal length ÷ f-stop, and round bokeh (`apertureBlades` 0). The tracer focuses on a sphere around
-the camera, so the focus distance is the straight-line distance to the clicked point.
+focal length ÷ f-stop, and round bokeh (`apertureBlades` 0). The focus distance shown and saved is
+the straight-line distance from the camera to the clicked point. The tracer's own `focusDistance`
+is measured from where its rays start, on the near clip plane, so the booth subtracts that stretch
+(`tracerFocusDistance` in `src/framing/focus.ts`).
 
 ## Rendering and saving
 

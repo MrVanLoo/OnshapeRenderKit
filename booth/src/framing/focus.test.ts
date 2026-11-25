@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parse, serialize, defaultSceneState } from '../setup/renderbooth';
-import { DEFAULT_DOF, F_STOPS, apertureMm, depthOfFieldM, isClick, pointerToNdc, resolveFocusDistance } from './focus';
+import { DEFAULT_DOF, F_STOPS, focusCosine, tracerFocusDistance, apertureMm, depthOfFieldM, isClick, pointerToNdc, resolveFocusDistance } from './focus';
 import { placeCamera } from './framing';
 
 describe('focus math', () => {
@@ -27,6 +27,16 @@ describe('focus math', () => {
     const db = resolveFocusDistance(dof, b.position, b.target);
     expect(da).not.toBeCloseTo(db, 3);
     expect(da).toBeCloseTo(Math.hypot(a.position[0] - 0.05, a.position[1] + 0.05, a.position[2] - 0.1), 9);
+  });
+
+  it('converts to the tracer, whose rays start on the near plane', () => {
+    // On axis: focus 1 m away, near plane at 0.4 m: 0.6 m past the near plane.
+    expect(tracerFocusDistance(1, 0.4, 1)).toBeCloseTo(0.6, 9);
+    // 60° off axis the ray meets the near plane at 0.4 / cos 60° = 0.8 m.
+    expect(tracerFocusDistance(1, 0.4, 0.5)).toBeCloseTo(0.2, 9);
+    expect(tracerFocusDistance(0.1, 0.4, 1)).toBeGreaterThan(0);
+    expect(focusCosine([0, 0, 0], [0, 1, 0], [0, 2, 0])).toBeCloseTo(1, 9);
+    expect(focusCosine([0, 0, 0], [0, 1, 0], [1, 1, 0])).toBeCloseTo(Math.SQRT1_2, 9);
   });
 
   it('sizes the aperture as focal length / f-stop (the tracer\'s bokehSize, mm)', () => {

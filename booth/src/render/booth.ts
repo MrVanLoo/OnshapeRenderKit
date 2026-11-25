@@ -27,7 +27,7 @@ import {
 import { PhysicalCamera, WebGLPathTracer } from 'three-gpu-pathtracer';
 import { afterNextPaint, buildPathTracerScene } from './bvh';
 import { SENSOR_MM, boundingSphere, placeCamera, presetToThree, threeToPreset, type Box3Like, type CameraParams, type Vec3 } from '../framing/framing';
-import { DEFAULT_DOF, resolveFocusDistance, type DofState } from '../framing/focus';
+import { DEFAULT_DOF, focusCosine, resolveFocusDistance, tracerFocusDistance, type DofState } from '../framing/focus';
 import type { Rgb } from '../generated/materials';
 import { buildMaterial, type MaterialSpec } from '../materials/physical';
 import type { LoadedModel } from '../model/load';
@@ -93,6 +93,8 @@ export class Booth {
   private height = 1080;
   private cam: CameraParams = { azimuthDeg: 35, elevationDeg: 20, focalLengthMm: 50, margin: 0.08 };
   private dof: DofState = DEFAULT_DOF;
+  /** Camera-to-focus distance in meters (what the student sees); the tracer gets it adjusted. */
+  private focusM = 1;
   private env: EnvironmentState | null = null;
   private envInfo: LoadedEnvironment | null = null;
   private target = PREVIEW_SAMPLES;
@@ -256,7 +258,7 @@ export class Booth {
 
   /** The focus distance the tracer uses now (meters), or null with depth of field off. */
   focusDistance(): number | null {
-    return this.dof.enabled ? this.camera.focusDistance : null;
+    return this.dof.enabled ? this.focusM : null;
   }
 
   /**
@@ -310,7 +312,9 @@ export class Booth {
     this.camera.far = p.far;
     // fStop Infinity makes the tracer's bokehSize 0, which compiles depth of field out.
     this.camera.fStop = this.dof.enabled ? this.dof.fStop : Infinity;
-    this.camera.focusDistance = resolveFocusDistance(this.dof, p.position, p.target);
+    this.focusM = resolveFocusDistance(this.dof, p.position, p.target);
+    const focusPoint = this.dof.focusPoint ?? p.target;
+    this.camera.focusDistance = tracerFocusDistance(this.focusM, p.near, focusCosine(p.position, p.target, focusPoint));
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
   }

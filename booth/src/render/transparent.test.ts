@@ -104,7 +104,7 @@ function frame(): Parameters<typeof compositeShadowCatcher>[0] {
     0.4, 0.02, 0.02, 1,
   ]);
   const coverage = { model: new Float32Array([0, 0, 0, 1]), ground: new Float32Array([0, 1, 1, 0]) };
-  return { rgba, linear, coverage, width, height, unshadowed: luminance(0.5, 0.5, 0.5) };
+  return { rgba, linear, coverage, width, height, unshadowed: luminance(0.5, 0.5, 0.5), filterRadius: 0 };
 }
 
 /** Encode RGBA as a PNG (filter 0) with node:zlib, to check what a saved file carries. */
@@ -144,7 +144,8 @@ describe('compositeShadowCatcher', () => {
     expect(a(2)).toBe(Math.round(shadowAlpha(0.1, 0.5) * 255));
     expect([...f.rgba.subarray(8, 11)]).toEqual([0, 0, 0]);
     expect([...f.rgba.subarray(12, 16)]).toEqual([180, 20, 20, 255]);
-    expect(stats).toEqual({ transparent: 2, opaque: 1, partial: 1, shadowPixels: 1 });
+    expect(stats).toMatchObject({ transparent: 2, opaque: 1, partial: 1, shadowPixels: 1, filterRadius: 0 });
+    expect(stats.floorRatio[0]).toBeCloseTo(0.2, 6);
   });
 
   it('a saved PNG carries real alpha: 0 in the background, 255 on the model', () => {
@@ -172,5 +173,36 @@ describe('compositeShadowCatcher', () => {
     f.coverage.ground[2] = 0.5;
     compositeShadowCatcher(f);
     expect(f.rgba[11]).toBe(128); // the model's half; the floor's half isn't measured there
+  });
+});
+
+describe('compositeShadowCatcher on a noisy floor', () => {
+  it('filters sampling noise and measures shadows against the lit floor it sees', () => {
+    // 60x40 floor, traced 12% under the closed form (as measured), ±50% noise per pixel, and a
+    // 20x10 shadow at 30% brightness in the middle.
+    const width = 60;
+    const height = 40;
+    const n = width * height;
+    let seed = 1;
+    const rand = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const linear = new Float32Array(n * 4);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const inShadow = x >= 20 && x < 40 && y >= 15 && y < 25;
+        const v = 0.88 * (inShadow ? 0.3 : 1) * (0.5 + rand());
+        linear.set([v, v, v, 1], ((height - 1 - y) * width + x) * 4);
+      }
+    }
+    const rgba = new Uint8ClampedArray(n * 4).fill(200);
+    const coverage = { model: new Float32Array(n), ground: new Float32Array(n).fill(1) };
+    const stats = compositeShadowCatcher({ rgba, linear, coverage, width, height, unshadowed: 1, filterRadius: 3 });
+    const alpha = (x: number, y: number): number => rgba[(y * width + x) * 4 + 3] ?? -1;
+    expect(stats.litLevel[0]).toBeGreaterThan(0.85);
+    expect(stats.litLevel[1]).toBeLessThan(1.05);
+    // Lit floor away from the shadow: nearly transparent. Shadow center: dark.
+    let litSum = 0;
+    for (let y = 0; y < 8; y++) for (let x = 0; x < width; x++) litSum += alpha(x, y);
+    expect(litSum / (8 * width)).toBeLessThan(15);
+    expect(alpha(30, 20)).toBeGreaterThan(140);
   });
 });

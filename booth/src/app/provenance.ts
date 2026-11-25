@@ -42,7 +42,9 @@ export function provenance(p: ProvenanceInput, now: Date = new Date()): Record<s
           background: {
             mode: p.render.background,
             groundShadow: p.render.groundShadow,
-            ...(p.render.composite ? { shadowPixels: p.render.composite.shadowPixels } : {}),
+            ...(p.render.composite
+              ? { shadowPixels: p.render.composite.shadowPixels, floorRatio: p.render.composite.floorRatio, litLevel: p.render.composite.litLevel, filterRadius: p.render.composite.filterRadius }
+              : {}),
           },
         }
       : {}),
