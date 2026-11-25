@@ -249,17 +249,15 @@ export function App(): JSX.Element {
     });
   };
   const saveSetup = (): void => {
-    // Record the focus distance the booth resolved, so the render queue can read a number.
+    // Record the focus distance the booth resolved, for reference (the render queue uses focusPoint).
     const cam = { ...camera, dof: { ...camera.dof, focusDistanceM: boothRef.current?.focusDistance() ?? camera.dof.focusDistanceM } };
     const text = serialize({ overrides, camera: cam, environment: env, output: out }, BOOTH_VERSION);
     download(new Blob([text], { type: 'application/json' }), `setup-${stamp()}.renderbooth.json`);
   };
 
-  // A new environment preset keeps the background choice (and, when transparent, the ground shadow).
-  const envPresetFor = (id: string): EnvironmentState => {
-    const d = defaultEnvironment(id);
-    return env.background === 'transparent' ? { ...d, background: 'transparent', shadowCatcher: env.shadowCatcher } : d;
-  };
+  // A new environment preset keeps the background choice and the ground shadow (transparent mode's
+  // toggle); the sweep's shadow catcher comes from the preset.
+  const envPresetFor = (id: string): EnvironmentState => ({ ...defaultEnvironment(id), background: env.background, groundShadow: env.groundShadow });
   const transparent = env.background === 'transparent';
 
   return (
@@ -468,9 +466,9 @@ export function App(): JSX.Element {
                 value={env.background}
                 onChange={(e) =>
                   setEnv(
-                    e.currentTarget.value === 'transparent'
-                      ? { ...env, background: 'transparent', shadowCatcher: true }
-                      : { ...defaultEnvironment(env.id), rotationDeg: env.rotationDeg, backdrop: env.backdrop },
+                    // Each mode keeps its own shadow setting (shadowCatcher for the sweep,
+                    // groundShadow for transparent), so switching back and forth loses nothing.
+                    { ...env, background: e.currentTarget.value === 'transparent' ? 'transparent' : 'sweep' },
                   )
                 }
               >
@@ -481,7 +479,7 @@ export function App(): JSX.Element {
             {transparent && (
               <p class="note small" data-testid="transparent-note">
                 The saved PNG has a see-through background, for slides and posters. The environment still lights the model.
-                {env.shadowCatcher
+                {env.groundShadow
                   ? ' The preview shows the ground; the PNG keeps only its shadow, as see-through black.'
                   : ' No ground: the model floats, with no shadow.'}
               </p>
@@ -511,9 +509,11 @@ export function App(): JSX.Element {
               <input
                 type="checkbox"
                 data-testid="shadow-catcher"
-                checked={env.shadowCatcher}
+                checked={transparent ? env.groundShadow : env.shadowCatcher}
                 disabled={env.backdrop.enabled && !transparent}
-                onChange={(e) => setEnv({ ...env, shadowCatcher: e.currentTarget.checked })}
+                onChange={(e) =>
+                  setEnv(transparent ? { ...env, groundShadow: e.currentTarget.checked } : { ...env, shadowCatcher: e.currentTarget.checked })
+                }
               />
               {transparent ? 'Keep the ground shadow' : 'Shadow catcher'}
             </label>

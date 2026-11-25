@@ -105,7 +105,11 @@ class SidecarEnvironment(BaseModel):
     rotation_deg: float | None = Field(default=None, alias="rotationDeg")
     backdrop: SidecarBackdrop | None = None
     shadow_catcher: bool | None = Field(default=None, alias="shadowCatcher")
-    """With background "transparent", the booth's "Keep the ground shadow"."""
+    """Sweep mode: the catcher floor when the backdrop is off (the preset's value unless changed).
+    Files written before `groundShadow` existed used it, in transparent mode, as "Keep the ground
+    shadow" instead; see `sweep_shadow_catcher` and `keep_ground_shadow`."""
+    ground_shadow: bool | None = Field(default=None, alias="groundShadow")
+    """Transparent mode's "Keep the ground shadow". Absent in older files."""
     background: Background | None = None
     """"sweep" (the default) or "transparent". Unknown values mean the sweep, as in the booth."""
 
@@ -113,6 +117,31 @@ class SidecarEnvironment(BaseModel):
     @classmethod
     def _background(cls, v: Any) -> str | None:
         return v if v in BACKGROUNDS else None
+
+    @field_validator("ground_shadow", mode="before")
+    @classmethod
+    def _ground_shadow(cls, v: Any) -> bool | None:
+        return v if isinstance(v, bool) else None
+
+    @property
+    def _legacy_transparent(self) -> bool:
+        """An older file saved in transparent mode: its `shadowCatcher` is the ground shadow."""
+        return self.ground_shadow is None and self.background == "transparent"
+
+    def keep_ground_shadow(self) -> bool:
+        """Transparent mode's ground shadow: `groundShadow`, else (older files) `shadowCatcher`
+        if the file was saved transparent, else on (the booth turns it on when a student picks
+        Transparent). Matches parse() in booth/src/setup/renderbooth.ts."""
+        if self.ground_shadow is not None:
+            return self.ground_shadow
+        if self._legacy_transparent and self.shadow_catcher is not None:
+            return self.shadow_catcher
+        return True
+
+    def sweep_shadow_catcher(self) -> bool | None:
+        """Sweep mode's catcher floor; None means the environment preset decides. An older
+        transparent file's `shadowCatcher` was the ground shadow, so the preset decides there."""
+        return None if self._legacy_transparent else self.shadow_catcher
 
 
 class SidecarOutput(BaseModel):
@@ -125,7 +154,7 @@ class Sidecar(BaseModel):
     """`.renderbooth.json`, as the booth writes it (booth/src/setup/renderbooth.ts).
 
     The queue reads overrides keyed by part key, camera (with `dof`), environment (with
-    `background` and `shadowCatcher`), and output. Unknown keys (`format`, `boothVersion`,
+    `background`, `shadowCatcher` and `groundShadow`), and output. Unknown keys (`format`, `boothVersion`,
     `savedAt`, `colorOverrides`, ...) are ignored so the booth can add fields without breaking it.
     """
 
