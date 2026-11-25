@@ -1,0 +1,124 @@
+{
+  "description": "Step 5: no match falls back to satin plastic, or tinted clear plastic when transparent. Colors from RK-02 and RK-03 Phase 0 drawings.",
+  "kind": "resolve",
+  "cases": [
+    {
+      "name": "RK-02 S1 near white",
+      "input": {
+        "baseColorFactor": [0.955973, 0.955973, 0.938686, 1.0]
+      },
+      "expected": {
+        "family": "plastic_satin",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [250, 250, 248],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "RK-02 S2 near black",
+      "input": {
+        "baseColorFactor": [0.001821, 0.001821, 0.002428, 1.0]
+      },
+      "expected": {
+        "family": "plastic_satin",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [6, 6, 8],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "RK-02 S3 mid gray is 4 from gloss gray",
+      "input": {
+        "baseColorFactor": [0.215861, 0.215861, 0.215861, 1.0]
+      },
+      "expected": {
+        "family": "plastic_satin",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [128, 128, 128],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "RK-02 S7 translucent green",
+      "input": {
+        "baseColorFactor": [0.045186, 0.351533, 0.102242, 0.5]
+      },
+      "expected": {
+        "family": "acrylic",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [60, 160, 90],
+        "alpha": 0.5
+      }
+    },
+    {
+      "name": "RK-03 C translucent plate",
+      "input": {
+        "baseColorFactor": [0.187821, 0.456411, 0.715694, 0.4]
+      },
+      "expected": {
+        "family": "acrylic",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [120, 180, 220],
+        "alpha": 0.4
+      }
+    },
+    {
+      "name": "alpha 0.999 rounds to opaque",
+      "input": {
+        "baseColorFactor": [0.102242, 0.262251, 0.045186, 0.999]
+      },
+      "expected": {
+        "family": "plastic_satin",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [90, 140, 60],
+        "alpha": 0.999
+      }
+    },
+    {
+      "name": "alpha 0.997 is transparent",
+      "input": {
+        "baseColorFactor": [0.102242, 0.262251, 0.045186, 0.997]
+      },
+      "expected": {
+        "family": "acrylic",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [90, 140, 60],
+        "alpha": 0.997
+      }
+    },
+    {
+      "name": "missing baseColorFactor is glTF white",
+      "input": {},
+      "expected": {
+        "family": "plastic_satin",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [255, 255, 255],
+        "alpha": 1.0
+      }
+    }
+  ]
+}

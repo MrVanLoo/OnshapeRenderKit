@@ -166,9 +166,13 @@ def validate_semantics(lib: Dict[str, Any]) -> None:
     for name, fid in lib["onshapeMaterialAliases"].items():
         if fid not in families:
             errs.append(f"onshapeMaterialAliases[{name!r}] -> unknown family {fid}")
+        elif families[fid].get("levels"):
+            errs.append(f"onshapeMaterialAliases[{name!r}]: a family with levels can't be an alias target")
     for c in lib["knownCotsColors"]:
         if c["family"] not in families:
             errs.append(f"knownCotsColors {c['label']}: unknown family {c['family']}")
+        elif families[c["family"]].get("levels"):
+            errs.append(f"knownCotsColors {c['label']}: a family with levels can't be a COTS target")
         elif "tint" in c and c["tint"] not in [t["id"] for t in family_tints(lib, families[c["family"]])]:
             errs.append(f"knownCotsColors {c['label']}: unknown tint {c['tint']}")
 

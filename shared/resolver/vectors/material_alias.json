@@ -1,0 +1,96 @@
+{
+  "description": "Step 3 (queue only): Onshape material aliases, with test-only alias names.",
+  "kind": "resolve",
+  "libraryOverrides": {
+    "onshapeMaterialAliases": {
+      "Aluminum - 6061": "al_machined",
+      "ABS Plastic": "plastic_gloss",
+      "Steel": "stainless"
+    }
+  },
+  "cases": [
+    {
+      "name": "alias to a single-tint family",
+      "input": {
+        "baseColorFactor": [0.304987, 0.304987, 0.313989, 1.0],
+        "onshapeMaterial": "Aluminum - 6061"
+      },
+      "expected": {
+        "family": "al_machined",
+        "tint": "natural",
+        "level": null,
+        "step": "material_alias",
+        "paletteKey": null,
+        "rgb": [150, 150, 152],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "alias to a multi-tint family keeps the part color",
+      "input": {
+        "baseColorFactor": [0.57758, 0.351533, 0.045186, 1.0],
+        "onshapeMaterial": "ABS Plastic"
+      },
+      "expected": {
+        "family": "plastic_gloss",
+        "tint": null,
+        "level": null,
+        "step": "material_alias",
+        "paletteKey": null,
+        "rgb": [200, 160, 60],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "palette beats alias",
+      "input": {
+        "baseColorFactor": [0.017642, 0.064803, 0.351533, 1.0],
+        "onshapeMaterial": "ABS Plastic"
+      },
+      "expected": {
+        "family": "al_anodized",
+        "tint": "blue",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "al_anodized.blue",
+        "rgb": [36, 72, 160],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "tag beats alias",
+      "input": {
+        "baseColorFactor": [0.304987, 0.304987, 0.313989, 1.0],
+        "onshapeMaterial": "Aluminum - 6061",
+        "renderTag": {
+          "family": "brass"
+        }
+      },
+      "expected": {
+        "family": "brass",
+        "tint": "natural",
+        "level": null,
+        "step": "render_tag",
+        "paletteKey": "brass.natural",
+        "rgb": [200, 164, 84],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "unknown material falls back",
+      "input": {
+        "baseColorFactor": [0.304987, 0.304987, 0.313989, 1.0],
+        "onshapeMaterial": "Unobtainium"
+      },
+      "expected": {
+        "family": "plastic_satin",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [150, 150, 152],
+        "alpha": 1.0
+      }
+    }
+  ]
+}

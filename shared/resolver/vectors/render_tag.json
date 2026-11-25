@@ -1,0 +1,188 @@
+{
+  "description": "Step 1 (queue only): a valid render tag wins over the part color.",
+  "kind": "resolve",
+  "cases": [
+    {
+      "name": "tag beats a hand-set color (RK-03 part D)",
+      "input": {
+        "baseColorFactor": [0.791298, 0.187821, 0.012983, 1.0],
+        "renderTag": {
+          "family": "al_anodized",
+          "tint": "red"
+        }
+      },
+      "expected": {
+        "family": "al_anodized",
+        "tint": "red",
+        "level": null,
+        "step": "render_tag",
+        "paletteKey": "al_anodized.red",
+        "rgb": [168, 34, 41],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "single-tint family needs no tint",
+      "input": {
+        "baseColorFactor": [0.791298, 0.187821, 0.012983, 1.0],
+        "renderTag": {
+          "family": "steel"
+        }
+      },
+      "expected": {
+        "family": "steel",
+        "tint": "natural",
+        "level": null,
+        "step": "render_tag",
+        "paletteKey": "steel.natural",
+        "rgb": [140, 142, 146],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "partColor family keeps the part color",
+      "input": {
+        "baseColorFactor": [0.102242, 0.262251, 0.045186, 1.0],
+        "renderTag": {
+          "family": "plastic_satin",
+          "tint": "red"
+        }
+      },
+      "expected": {
+        "family": "plastic_satin",
+        "tint": null,
+        "level": null,
+        "step": "render_tag",
+        "paletteKey": null,
+        "rgb": [90, 140, 60],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light with level",
+      "input": {
+        "baseColorFactor": [0.003035, 0.003035, 0.003035, 1.0],
+        "renderTag": {
+          "family": "light",
+          "tint": "warm_white",
+          "level": "high"
+        }
+      },
+      "expected": {
+        "family": "light",
+        "tint": "warm_white",
+        "level": "high",
+        "step": "render_tag",
+        "paletteKey": "light.warm_white.high",
+        "rgb": [250, 214, 170],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light without level is invalid",
+      "input": {
+        "baseColorFactor": [0.102242, 0.262251, 0.045186, 1.0],
+        "renderTag": {
+          "family": "light",
+          "tint": "warm_white"
+        }
+      },
+      "expected": {
+        "family": "plastic_satin",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [90, 140, 60],
+        "alpha": 1.0,
+        "notes": [
+          "invalid render tag"
+        ]
+      }
+    },
+    {
+      "name": "unknown family falls through to palette",
+      "input": {
+        "baseColorFactor": [0.391572, 0.015996, 0.022174, 1.0],
+        "renderTag": {
+          "family": "unobtainium"
+        }
+      },
+      "expected": {
+        "family": "al_anodized",
+        "tint": "red",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "al_anodized.red",
+        "rgb": [168, 34, 41],
+        "alpha": 1.0,
+        "notes": [
+          "invalid render tag"
+        ]
+      }
+    },
+    {
+      "name": "unknown tint is invalid",
+      "input": {
+        "baseColorFactor": [0.102242, 0.262251, 0.045186, 1.0],
+        "renderTag": {
+          "family": "al_anodized",
+          "tint": "chartreuse"
+        }
+      },
+      "expected": {
+        "family": "plastic_satin",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [90, 140, 60],
+        "alpha": 1.0,
+        "notes": [
+          "invalid render tag"
+        ]
+      }
+    },
+    {
+      "name": "multi-tint family without tint is invalid",
+      "input": {
+        "baseColorFactor": [0.102242, 0.262251, 0.045186, 1.0],
+        "renderTag": {
+          "family": "al_anodized"
+        }
+      },
+      "expected": {
+        "family": "plastic_satin",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [90, 140, 60],
+        "alpha": 1.0,
+        "notes": [
+          "invalid render tag"
+        ]
+      }
+    },
+    {
+      "name": "valid tag has no notes",
+      "input": {
+        "baseColorFactor": [0.102242, 0.262251, 0.045186, 1.0],
+        "renderTag": {
+          "family": "brass",
+          "tint": "natural"
+        }
+      },
+      "expected": {
+        "family": "brass",
+        "tint": "natural",
+        "level": null,
+        "step": "render_tag",
+        "paletteKey": "brass.natural",
+        "rgb": [200, 164, 84],
+        "alpha": 1.0,
+        "notes": []
+      }
+    }
+  ]
+}

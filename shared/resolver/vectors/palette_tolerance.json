@@ -1,0 +1,141 @@
+{
+  "description": "Palette matching within +/-2 per channel, and the nominal tint color in the output.",
+  "kind": "resolve",
+  "cases": [
+    {
+      "name": "exact anodized red",
+      "input": {
+        "baseColorFactor": [0.391572, 0.015996, 0.022174, 1.0]
+      },
+      "expected": {
+        "family": "al_anodized",
+        "tint": "red",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "al_anodized.red",
+        "rgb": [168, 34, 41],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "red +2 on R",
+      "input": {
+        "baseColorFactor": [0.401978, 0.015996, 0.022174, 1.0]
+      },
+      "expected": {
+        "family": "al_anodized",
+        "tint": "red",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "al_anodized.red",
+        "rgb": [168, 34, 41],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "red -2 on every channel",
+      "input": {
+        "baseColorFactor": [0.381326, 0.014444, 0.020289, 1.0]
+      },
+      "expected": {
+        "family": "al_anodized",
+        "tint": "red",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "al_anodized.red",
+        "rgb": [168, 34, 41],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "red +3 on R misses",
+      "input": {
+        "baseColorFactor": [0.40724, 0.015996, 0.022174, 1.0]
+      },
+      "expected": {
+        "family": "plastic_satin",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [171, 34, 41],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "nudged gloss white returns the nominal color",
+      "input": {
+        "baseColorFactor": [0.838799, 0.838799, 0.814847, 1.0]
+      },
+      "expected": {
+        "family": "plastic_gloss",
+        "tint": "white",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_gloss.white",
+        "rgb": [236, 236, 232],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "PETG red is not PLA red",
+      "input": {
+        "baseColorFactor": [0.545724, 0.021219, 0.021219, 1.0]
+      },
+      "expected": {
+        "family": "petg_printed",
+        "tint": "red",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "petg_printed.red",
+        "rgb": [200, 40, 40],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "PLA red",
+      "input": {
+        "baseColorFactor": [0.57758, 0.021219, 0.021219, 1.0]
+      },
+      "expected": {
+        "family": "plastic_matte",
+        "tint": "red",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_matte.red",
+        "rgb": [200, 40, 40],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light level from palette",
+      "input": {
+        "baseColorFactor": [0.913099, 0.672443, 0.401978, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "warm_white",
+        "level": "medium",
+        "step": "palette",
+        "paletteKey": "light.warm_white.medium",
+        "rgb": [250, 214, 170],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "alpha does not affect matching",
+      "input": {
+        "baseColorFactor": [0.57758, 0.012983, 0.022174, 0.5]
+      },
+      "expected": {
+        "family": "acrylic",
+        "tint": "red",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "acrylic.red",
+        "rgb": [200, 30, 40],
+        "alpha": 0.5
+      }
+    }
+  ]
+}

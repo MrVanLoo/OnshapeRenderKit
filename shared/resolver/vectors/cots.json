@@ -1,0 +1,145 @@
+{
+  "description": "Step 4: known COTS vendor colors, with test-only entries (the real list waits for RK-05).",
+  "kind": "resolve",
+  "libraryOverrides": {
+    "onshapeMaterialAliases": {
+      "Steel": "stainless"
+    },
+    "knownCotsColors": [
+      {
+        "vendor": "Test vendor",
+        "label": "Yellow channel",
+        "rgb": [250, 200, 3],
+        "family": "metal_painted",
+        "tint": "yellow"
+      },
+      {
+        "vendor": "Test vendor",
+        "label": "Black extrusion",
+        "rgb": [60, 60, 62],
+        "family": "al_anodized",
+        "tint": "black"
+      },
+      {
+        "vendor": "Test vendor",
+        "label": "Plain steel",
+        "rgb": [100, 100, 100],
+        "family": "steel"
+      },
+      {
+        "vendor": "Test vendor",
+        "label": "Gray plastic",
+        "rgb": [104, 104, 104],
+        "family": "plastic_gloss"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "exact vendor color",
+      "input": {
+        "baseColorFactor": [0.955973, 0.57758, 0.000911, 1.0]
+      },
+      "expected": {
+        "family": "metal_painted",
+        "tint": "yellow",
+        "level": null,
+        "step": "cots_color",
+        "paletteKey": null,
+        "rgb": [250, 200, 3],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "within tolerance",
+      "input": {
+        "baseColorFactor": [0.048172, 0.042311, 0.048172, 1.0]
+      },
+      "expected": {
+        "family": "al_anodized",
+        "tint": "black",
+        "level": null,
+        "step": "cots_color",
+        "paletteKey": null,
+        "rgb": [62, 58, 62],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "no tint uses the only tint",
+      "input": {
+        "baseColorFactor": [0.127438, 0.127438, 0.127438, 1.0]
+      },
+      "expected": {
+        "family": "steel",
+        "tint": "natural",
+        "level": null,
+        "step": "cots_color",
+        "paletteKey": null,
+        "rgb": [100, 100, 100],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "closest of two candidates",
+      "input": {
+        "baseColorFactor": [0.135633, 0.135633, 0.135633, 1.0]
+      },
+      "expected": {
+        "family": "plastic_gloss",
+        "tint": null,
+        "level": null,
+        "step": "cots_color",
+        "paletteKey": null,
+        "rgb": [103, 103, 103],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "tie goes to list order",
+      "input": {
+        "baseColorFactor": [0.132868, 0.132868, 0.132868, 1.0]
+      },
+      "expected": {
+        "family": "steel",
+        "tint": "natural",
+        "level": null,
+        "step": "cots_color",
+        "paletteKey": null,
+        "rgb": [102, 102, 102],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "alias beats COTS",
+      "input": {
+        "baseColorFactor": [0.127438, 0.127438, 0.127438, 1.0],
+        "onshapeMaterial": "Steel"
+      },
+      "expected": {
+        "family": "stainless",
+        "tint": "natural",
+        "level": null,
+        "step": "material_alias",
+        "paletteKey": null,
+        "rgb": [100, 100, 100],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "3 off misses",
+      "input": {
+        "baseColorFactor": [0.049707, 0.045186, 0.048172, 1.0]
+      },
+      "expected": {
+        "family": "plastic_satin",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [63, 60, 62],
+        "alpha": 1.0
+      }
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "description": "Linear float to 8-bit sRGB conversion, round half up.",
+  "kind": "srgb",
+  "cases": [
+    {
+      "name": "black",
+      "linear": [0, 0, 0],
+      "srgb8": [0, 0, 0]
+    },
+    {
+      "name": "white",
+      "linear": [1, 1, 1],
+      "srgb8": [255, 255, 255]
+    },
+    {
+      "name": "linear half is 188",
+      "linear": [0.5, 0.5, 0.5],
+      "srgb8": [188, 188, 188]
+    },
+    {
+      "name": "18 percent gray is 118",
+      "linear": [0.18, 0.18, 0.18],
+      "srgb8": [118, 118, 118]
+    },
+    {
+      "name": "linear segment",
+      "linear": [0.001, 0.0031308, 0.002],
+      "srgb8": [3, 10, 7]
+    },
+    {
+      "name": "out of range clamps",
+      "linear": [-0.5, 1.5, 2.0],
+      "srgb8": [0, 255, 255]
+    },
+    {
+      "name": "anodized red round trip",
+      "linear": [0.391572, 0.015996, 0.022174],
+      "srgb8": [168, 34, 41]
+    }
+  ]
+}
