@@ -21,6 +21,8 @@ the next to `main`. #1 is independent.
 - **Phase 1 shared core** (on `main`): material library and schema, codegen for FeatureScript,
   TypeScript and Python, resolver spec, vectors and both implementations, presets with the
   framing math, asset manifest and fetch script, ADR 0001.
+- **Assets**: the verified HDRIs and wood textures (405 MB) are in `assets-cache/` in the main
+  checkout, gitignored. `fetch_assets.py` re-downloads them on another machine.
 - **Tooling**: `scripts/setup-m5.sh` installs uv, Python 3.12 and pnpm and runs the CI checks.
   Python deps are locked in `render-queue/uv.lock`, booth deps in `booth/pnpm-lock.yaml`.
 - **Everything in the PRs above.** Built without the fixture models; nothing tested in Onshape
@@ -41,15 +43,15 @@ bash scripts/where.sh                                                 # environm
 - Pin every palette color at the first Render Prep release (`gen.py --pin-all`, ADR 0001).
 - One Python test command from the repo root (`pytest.ini`), documented in CLAUDE.md.
 - Blender **5.2 LTS** for the render queue (ADR 0003). The queue finds the matching install among
-  `/Applications/Blender*.app`; `renderq doctor` fails on any other version.
+  `/Applications/Blender*.app`; `renderq doctor` fails on any other version. 5.2.5 LTS is
+  installed at `/Applications/Blender.app` (replacing 5.3.0). The real-Blender test passed on it
+  with the Metal GPU (about 2 minutes including the first kernel compile), and `renderq doctor`
+  passes.
 - The booth BVH builds on the main thread with a "Preparing model…" status until spike S8 decides
   whether to move it to a worker (thresholds in `docs/spikes/S8.md`).
 
 ## Waiting on Bill
 
-- **Install Blender 5.2 LTS**, then run the real-Blender test (`uv run --project render-queue
-  pytest render-queue/tests/test_real_blender.py`) and `uv run --directory render-queue renderq
-  doctor`. The first Metal render compiles GPU kernels for several minutes.
 - **Spike S8 on a student M4**: copy `spikes/s8/dist-single/s8.html` over and follow
   `spikes/s8/README.md` in Safari, then Chrome. Fill in `docs/spikes/S8.md`.
 - **Fixtures** RK-01 to RK-06 and their GLB exports, for spikes S1 and S2. S1 then fills
