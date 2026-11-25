@@ -112,3 +112,47 @@ def test_part_groups_joins_per_face_meshes_under_one_part() -> None:
         "Loose": None,
     }
     assert rj.part_groups(parents, {"RK_Root"}) == {"Wheel": ["Wheel/face0", "Wheel/face1"]}
+
+
+# -- depth of field: one focus point, every view ---------------------------------------------
+
+
+def test_focus_distance_is_depth_along_the_view_axis() -> None:
+    cam = (0.0, -2.0, 0.0)
+    target = (0.0, 0.0, 0.0)
+    assert rj.focus_distance(cam, target, target) == pytest.approx(2.0)
+    # Sideways offsets don't change the depth; the straight-line distance would be longer.
+    assert rj.focus_distance(cam, target, (0.5, 0.0, 0.3)) == pytest.approx(2.0)
+    assert rj.focus_distance(cam, target, (0.5, 0.25, 0.3)) == pytest.approx(2.25)
+    assert rj.focus_distance(cam, target, (0.0, -3.0, 0.0)) == pytest.approx(1e-4)  # behind: clamped
+
+
+def test_view_focus_distances_keep_one_point_in_focus() -> None:
+    center = (0.0, 0.0, 0.05)
+    radius = 0.1
+    views = [
+        {"id": "front", "azimuthDeg": 0.0, "elevationDeg": 0.0, "focalLengthMm": 50.0, "margin": 0.08},
+        {"id": "right", "azimuthDeg": 90.0, "elevationDeg": 0.0, "focalLengthMm": 50.0, "margin": 0.08},
+        {"id": "hero", "azimuthDeg": 35.0, "elevationDeg": 20.0, "focalLengthMm": 70.0, "margin": 0.1},
+        {"id": "top", "azimuthDeg": 0.0, "elevationDeg": 90.0, "focalLengthMm": 50.0, "margin": 0.08},
+    ]
+    w, h = 1920, 1080
+    dist = {v["id"]: rj.camera_distance(radius, v["focalLengthMm"], w, h, v["margin"]) for v in views}
+    # No point: the model center (the framing target) for every view.
+    at_center = rj.view_focus_distances(center, radius, views, w, h, None)
+    for v in views:
+        assert at_center[v["id"]] == pytest.approx(dist[v["id"]])
+    # A point 3 cm toward -Y (the front) and 2 cm up.
+    p = (0.0, -0.03, 0.07)
+    got = rj.view_focus_distances(center, radius, views, w, h, p)
+    assert got["front"] == pytest.approx(dist["front"] - 0.03)  # nearer the front camera
+    assert got["right"] == pytest.approx(dist["right"])  # sideways for the right camera
+    assert got["top"] == pytest.approx(dist["top"] - 0.02)  # nearer the top camera
+    # Hero: the point's offset projected on the direction toward the camera.
+    d = rj.camera_direction(35.0, 20.0)
+    offset = (p[0] - center[0], p[1] - center[1], p[2] - center[2])
+    toward = sum(o * c for o, c in zip(offset, d, strict=True))
+    assert got["hero"] == pytest.approx(dist["hero"] - toward)
+    # Same as the depth of the point in that camera's frame.
+    pos = rj.camera_position(center, radius, views[2], w, h)
+    assert got["hero"] == pytest.approx(rj.focus_distance(pos, center, p))

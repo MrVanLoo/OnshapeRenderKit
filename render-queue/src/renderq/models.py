@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import math
 from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 STAGES: tuple[str, ...] = ("fetch", "resolve", "scene", "render", "post", "deliver")
 
@@ -28,6 +29,56 @@ class MaterialOverride(BaseModel):
     level: str | None = None
 
 
+Background = Literal["sweep", "transparent"]
+BACKGROUNDS: tuple[str, ...] = ("sweep", "transparent")
+
+DEFAULT_FSTOP = 5.6
+"""The booth's DEFAULT_DOF.fStop (booth/src/framing/focus.ts)."""
+
+
+class SidecarDof(BaseModel):
+    """`camera.dof` as the booth writes it (booth/src/framing/focus.ts, DofState).
+
+    Read as leniently as the booth's own parseDof: a bad f-stop falls back to f/5.6, a malformed
+    focus point means the model center, and only `"enabled": true` turns depth of field on.
+    """
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+    enabled: bool = False
+    f_stop: float = Field(default=DEFAULT_FSTOP, alias="fStop")
+    focus_distance_m: float | None = Field(default=None, alias="focusDistanceM")
+    """The booth's straight-line camera-to-focus distance for its own camera. Informational only:
+    the queue refocuses every view on `focus_point` (or the model center)."""
+    focus_point: tuple[float, float, float] | None = Field(default=None, alias="focusPoint")
+    """Clicked point in the presets frame (Z up, meters, model normalized); None = model center."""
+
+    @field_validator("enabled", mode="before")
+    @classmethod
+    def _enabled(cls, v: Any) -> bool:
+        return v is True
+
+    @field_validator("f_stop", mode="before")
+    @classmethod
+    def _f_stop(cls, v: Any) -> float:
+        ok = isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v) and v > 0
+        return float(v) if ok else DEFAULT_FSTOP
+
+    @field_validator("focus_distance_m", mode="before")
+    @classmethod
+    def _focus_distance(cls, v: Any) -> float | None:
+        ok = isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v) and v > 0
+        return float(v) if ok else None
+
+    @field_validator("focus_point", mode="before")
+    @classmethod
+    def _focus_point(cls, v: Any) -> tuple[float, float, float] | None:
+        if not isinstance(v, list | tuple) or len(v) != 3:
+            return None
+        if not all(isinstance(c, int | float) and not isinstance(c, bool) and math.isfinite(c) for c in v):
+            return None
+        return (float(v[0]), float(v[1]), float(v[2]))
+
+
 class SidecarCamera(BaseModel):
     """Either a view preset id, or explicit angles that replace that preset's values."""
 
@@ -37,6 +88,7 @@ class SidecarCamera(BaseModel):
     elevation_deg: float | None = Field(default=None, alias="elevationDeg")
     focal_length_mm: float | None = Field(default=None, alias="focalLengthMm")
     margin: float | None = None
+    dof: SidecarDof | None = None
 
 
 class SidecarBackdrop(BaseModel):
@@ -51,6 +103,14 @@ class SidecarEnvironment(BaseModel):
     rotation_deg: float | None = Field(default=None, alias="rotationDeg")
     backdrop: SidecarBackdrop | None = None
     shadow_catcher: bool | None = Field(default=None, alias="shadowCatcher")
+    """With background "transparent", the booth's "Keep the ground shadow"."""
+    background: Background | None = None
+    """"sweep" (the default) or "transparent". Unknown values mean the sweep, as in the booth."""
+
+    @field_validator("background", mode="before")
+    @classmethod
+    def _background(cls, v: Any) -> str | None:
+        return v if v in BACKGROUNDS else None
 
 
 class SidecarOutput(BaseModel):
@@ -60,10 +120,11 @@ class SidecarOutput(BaseModel):
 
 
 class Sidecar(BaseModel):
-    """`.renderbooth.json`, as the booth will write it (Component B, step 7).
+    """`.renderbooth.json`, as the booth writes it (booth/src/setup/renderbooth.ts).
 
-    Provisional: mirrors the plan's description (overrides keyed by part key, camera, environment,
-    output). Unknown keys are ignored so the booth can add fields without breaking the queue.
+    The queue reads overrides keyed by part key, camera (with `dof`), environment (with
+    `background` and `shadowCatcher`), and output. Unknown keys (`format`, `boothVersion`,
+    `savedAt`, `colorOverrides`, ...) are ignored so the booth can add fields without breaking it.
     """
 
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
@@ -100,6 +161,13 @@ class JobSpec(BaseModel):
     backdrop_enabled: bool | None = None
     backdrop_rgb: tuple[int, int, int] | None = None
     shadow_catcher: bool | None = None
+    """With background "transparent": keep the ground shadow (a Cycles shadow catcher)."""
+    background: Background = "sweep"
+    """Stills only. Turntables always render with the sweep (an H.264 MP4 has no alpha)."""
+    dof_fstop: float | None = None
+    """Depth of field for stills at this f-stop; None = off. Turntables never use it."""
+    dof_focus_point: tuple[float, float, float] | None = None
+    """Presets-frame focus point for every still view; None = the model center."""
     sidecar: str | None = None
     # Test and power-user knobs; None means "use the presets".
     width: int | None = None

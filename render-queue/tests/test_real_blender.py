@@ -12,6 +12,7 @@ import os
 import shutil
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 from conftest import write_config
@@ -115,3 +116,165 @@ def test_real_blender_render(renderkit_home: Path, tmp_path: Path) -> None:
     if FFMPEG:
         assert (outbox / "turntable.mp4").stat().st_size > 0
         assert not (paths.job_dir(job.id) / "render" / "turntable").exists()
+
+
+# -- transparent background and depth of field --------------------------------------------------
+
+
+def _setup(renderkit_home: Path, tmp_path: Path) -> tuple[Paths, Any, Any, JobQueue]:
+    assert BLENDER is not None
+    write_config(
+        renderkit_home,
+        blender_path=f'"{BLENDER}"',
+        ffmpeg_path=f'"{FFMPEG or "ffmpeg"}"',
+        assets_cache=f'"{REPO_CACHE if PINE_ZIP.exists() else tmp_path / "assets-cache"}"',
+    )
+    paths = Paths()
+    paths.ensure()
+    config = load_config(paths)
+    return paths, config, load_presets(Path(config.shared_dir)), JobQueue(paths.queue_db)
+
+
+def _red_boxes(im: Image.Image) -> list[tuple[int, int, int, int]]:
+    """Bounding box of the red (cube) pixels in the left and the right half of the image."""
+    rgb = im.convert("RGB")
+    w, h = rgb.size
+    out = []
+    for x_lo, x_hi in ((0, w // 2), (w // 2, w)):
+        pts = [(x, y) for y in range(h) for x in range(x_lo, x_hi) if (p := rgb.getpixel((x, y)))[0] > p[1] + 40]
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        out.append((min(xs), min(ys), max(xs), max(ys)))
+    return out
+
+
+def _edge_strength(im: Image.Image, box: tuple[int, int, int, int]) -> float:
+    """Mean over the box's middle rows of the steepest step between neighboring pixels: a sharp
+    edge is one big step, a blurred one many small ones. Flat-area sampling noise barely moves it,
+    unlike a Laplacian variance at a few samples."""
+    lum = im.convert("L")
+    x0, y0, x1, y1 = box
+    rows = range(y0 + (y1 - y0) // 4, y1 - (y1 - y0) // 4 + 1)
+    xs = range(max(0, x0 - 8), min(lum.width - 1, x1 + 8))
+    steps = [max(abs(int(lum.getpixel((x + 1, y))) - int(lum.getpixel((x, y)))) for x in xs) for y in rows]
+    return sum(steps) / len(steps)
+
+
+def test_real_blender_transparent_still_and_opaque_turntable(
+    renderkit_home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from glbgen import Cube, palette_linear, write_glb
+
+    import renderq.pipeline as pipeline_mod
+
+    paths, config, presets, queue = _setup(renderkit_home, tmp_path)
+    glb = write_glb(tmp_path / "block.glb", [Cube("Block", (0.0, 0.05, 0.0), 0.1, palette_linear("al_anodized.red"))])
+    spec = JobSpec(
+        source=str(glb),
+        student="Synthetic Student",
+        class_name="Tests",
+        views=["hero"],
+        environment="studio_soft",
+        output="slide_16x9",
+        quality="draft",
+        turntable=True,
+        background="transparent",
+        shadow_catcher=True,
+        width=160,
+        height=90,
+        samples=16,
+        turntable_frames=2,
+    )
+    frame_modes: list[str] = []
+
+    def fake_encode(ffmpeg: str, frames_dir: Path, out_path: Path, **kw: Any) -> Path:
+        # No ffmpeg needed: look at the frames the MP4 would get, then write a stand-in file.
+        for f in sorted(frames_dir.glob("frame_*.png")):
+            with Image.open(f) as im:
+                frame_modes.append(im.mode)
+        out_path.write_bytes(b"mp4")
+        return out_path
+
+    monkeypatch.setattr(pipeline_mod, "encode_turntable", fake_encode)
+    job = queue.add(spec)
+    outbox = Pipeline(paths, config, presets, queue, echo=lambda _: None).run_job(job)
+
+    with Image.open(outbox / "hero.png") as im:
+        assert im.mode == "RGBA"
+        alpha = im.getchannel("A")
+        w, h = im.size
+        assert alpha.getpixel((0, 0)) == 0  # sky corner: see-through
+        assert alpha.getpixel((w // 2, h // 2)) == 255  # the block
+        # The ground shadow: partly transparent pixels below the block. Edge antialiasing is only
+        # a thin rim, so require a real patch.
+        block_rows = [y for y in range(h) if alpha.getpixel((w // 2, y)) == 255]
+        below = max(block_rows) + 2
+        partial = [a for y in range(below, h) for x in range(w) if 0 < (a := alpha.getpixel((x, y))) < 255]
+        assert len(partial) > 20, (below, len(partial))
+        assert max(partial) > 40
+    assert frame_modes == ["RGB", "RGB"]  # turntable frames are opaque, on the sweep
+    info = json.loads((paths.job_dir(job.id) / "render" / "blender_info.json").read_text())
+    assert info["background"] == {"stills": "transparent", "shadowCatcher": True}
+    assert info["turntable"]["background"] == "sweep" and info["turntable"]["dof"] is False
+    prov = json.loads((outbox / "provenance.json").read_text())
+    assert prov["background"]["mode"] == "transparent" and prov["background"]["turntable"] == "sweep"
+    with Image.open(outbox / "contact_sheet.png") as sheet:
+        assert sheet.mode == "RGB"
+    log = "".join(p.read_text() for p in (paths.job_dir(job.id) / "logs").glob("blender-*.log"))
+    assert "turntable renders on the sweep" in log
+
+
+def test_real_blender_depth_of_field(renderkit_home: Path, tmp_path: Path) -> None:
+    from glbgen import Cube, palette_linear, write_glb
+    from test_render_job_math import rj
+
+    from renderq.models import SidecarCamera
+
+    paths, config, presets, queue = _setup(renderkit_home, tmp_path)
+    red = palette_linear("al_anodized.red")
+    # glTF is Y up: Near sits 0.15 m toward the front camera (glTF +z is Blender -y), Far 0.15 m back.
+    glb = write_glb(
+        tmp_path / "pair.glb",
+        [Cube("Near", (-0.06, 0.03, 0.15), 0.06, red), Cube("Far", (0.06, 0.03, -0.15), 0.06, red)],
+    )
+    near_point = (-0.06, -0.15, 0.03)  # Near's center after normalizing (center x/y, floor z = 0)
+    renders: dict[str, Path] = {}
+    infos: dict[str, Any] = {}
+    for name, fstop in (("sharp", None), ("dof", 1.4)):
+        spec = JobSpec(
+            source=str(glb),
+            student=f"Synthetic {name}",
+            class_name="Tests",
+            views=["front"],
+            environment="studio_soft",
+            output="slide_16x9",
+            quality="draft",
+            camera=SidecarCamera(view="front", focal_length_mm=100.0),
+            dof_fstop=fstop,
+            dof_focus_point=near_point if fstop else None,
+            width=320,
+            height=180,
+            samples=16,
+        )
+        job = queue.add(spec)
+        outbox = Pipeline(paths, config, presets, queue, echo=lambda _: None).run_job(job)
+        renders[name] = outbox / "front.png"
+        infos[name] = json.loads((paths.job_dir(job.id) / "render" / "blender_info.json").read_text())
+
+    assert "dof" not in infos["sharp"]
+    dof = infos["dof"]["dof"]
+    assert dof["fStop"] == 1.4 and dof["apertureBlades"] == 0
+    assert dof["focusPoint"] == list(near_point)
+    # The front camera looks along +y, so Near's depth is the camera distance minus 0.15 m.
+    radius = infos["dof"]["normalize"]["radius"]
+    margin = presets.view("front").margin
+    expected = rj.camera_distance(radius, 100.0, 320, 180, margin) - 0.15
+    assert dof["focusDistances"]["front"] == pytest.approx(expected, abs=1e-3)
+
+    with Image.open(renders["sharp"]) as sharp, Image.open(renders["dof"]) as blurred:
+        near_box, far_box = _red_boxes(sharp)  # Near is on the left, Far on the right
+        near = _edge_strength(blurred, near_box) / _edge_strength(sharp, near_box)
+        far = _edge_strength(blurred, far_box) / _edge_strength(sharp, far_box)
+    # Near, in focus, keeps its edges; Far, 0.3 m behind it at f/1.4, goes soft.
+    assert near > 0.7, (near, far)
+    assert far < 0.6, (near, far)
+    assert far < near - 0.2, (near, far)

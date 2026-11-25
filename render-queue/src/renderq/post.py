@@ -22,6 +22,15 @@ def _font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default(size=size)
 
 
+def on_white(img: Image.Image) -> Image.Image:
+    """An RGB copy of `img`, with any transparency composited over white (straight alpha)."""
+    if img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info):
+        rgba = img.convert("RGBA")
+        white = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+        return Image.alpha_composite(white, rgba).convert("RGB")
+    return img.convert("RGB")
+
+
 def contact_sheet(
     views: Sequence[tuple[str, Path]],
     out_path: Path,
@@ -34,7 +43,11 @@ def contact_sheet(
     """All views in a grid, with the student's name, the date, and a material legend."""
     if not views:
         raise ValueError("no views to put on the contact sheet")
-    images = [(label, Image.open(p).convert("RGB")) for label, p in views]
+    # Transparent stills go on white here; the full PNGs keep their alpha.
+    images = []
+    for label, p in views:
+        with Image.open(p) as im:
+            images.append((label, on_white(im)))
     cols = 1 if len(images) == 1 else 2 if len(images) <= 4 else 3
     rows = (len(images) + cols - 1) // cols
     cell_w = (SHEET_WIDTH - PAD * (cols + 1)) // cols
