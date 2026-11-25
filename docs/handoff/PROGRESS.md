@@ -73,6 +73,8 @@ bash scripts/where.sh                                                 # environm
 
 ## Waiting on Bill
 
+The full human-only checklist, with links, is in [HUMAN-TODO.md](HUMAN-TODO.md).
+
 - **Merge the open PRs** above.
 - **Spike S8 on a student M4:** copy `spikes/s8/dist-single/s8.html` over, follow
   `spikes/s8/README.md` in Safari and then Chrome, and fill in `docs/spikes/S8.md`.
