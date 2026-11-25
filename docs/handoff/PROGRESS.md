@@ -68,7 +68,7 @@ Updated 2026-11-24 (second session, run by the `renderkit-resume-build` schedule
 ## Needs Bill
 
 - Create the `onshape-render-kit` GitHub repo, push `main`, protect it.
-- Install on the M5: pnpm, uv, Python 3.12. (Blender 5.3.0 installed 2026-11-24 at /Applications/Blender.app; headless Cycles sees the Metal GPU. Confirm it is the LTS line the plan wants before Phase 4 pins it in config.)
+- Dev tools installed on the M5 with `scripts/setup-m5.sh` (uv, Python 3.12, pnpm; rerun it any time). Python dependencies are pinned in `render-queue/uv.lock`, booth dependencies in `booth/pnpm-lock.yaml`. (Blender 5.3.0 installed 2026-11-24 at /Applications/Blender.app; headless Cycles sees the Metal GPU. Confirm it is the LTS line the plan wants before Phase 4 pins it in config.)
 - Build fixtures RK-01 to RK-06 and export GLBs for spikes S1, S2, S8. Once palette colors are
   final, swap RK-01's stand-in red 168, 34, 41 for `al_anodized.red` from `palette.md`
   (it's the same value today).
