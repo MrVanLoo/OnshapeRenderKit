@@ -67,7 +67,7 @@ and ignores every other key (`format`, `boothVersion`, `savedAt`, `colorOverride
 | `overrides` | Material per part key | none |
 | `camera.view`, `azimuthDeg`, `elevationDeg`, `focalLengthMm`, `margin` | Replace the first view (usually hero) | the view preset |
 | `camera.dof.enabled` | Depth of field for every still view; only `true` turns it on | off |
-| `camera.dof.fStop` | Blender `aperture_fstop`, round bokeh (`aperture_blades` 0) | f/5.6 (the booth's default) |
+| `camera.dof.fStop` | Blender `aperture_fstop`, round bokeh (`aperture_blades` 0) | f/2.8 (the booth's default) |
 | `camera.dof.focusPoint` | The point kept in focus in every view: presets frame (Z up, meters, after the normalizer: centered on x/y, floor at z = 0) | the model center (bounding-box center, the framing target) |
 | `camera.dof.focusDistanceM` | Ignored: it is the booth's distance for its own camera only | |
 | `environment.id`, `rotationDeg`, `backdrop` | Environment preset and its overrides | the preset |

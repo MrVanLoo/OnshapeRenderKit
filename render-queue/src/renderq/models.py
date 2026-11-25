@@ -32,14 +32,14 @@ class MaterialOverride(BaseModel):
 Background = Literal["sweep", "transparent"]
 BACKGROUNDS: tuple[str, ...] = ("sweep", "transparent")
 
-DEFAULT_FSTOP = 5.6
+DEFAULT_FSTOP = 2.8
 """The booth's DEFAULT_DOF.fStop (booth/src/framing/focus.ts)."""
 
 
 class SidecarDof(BaseModel):
     """`camera.dof` as the booth writes it (booth/src/framing/focus.ts, DofState).
 
-    Read as leniently as the booth's own parseDof: a bad f-stop falls back to f/5.6, a malformed
+    Read as leniently as the booth's own parseDof: a bad f-stop falls back to f/2.8, a malformed
     focus point means the model center, and only `"enabled": true` turns depth of field on.
     """
 

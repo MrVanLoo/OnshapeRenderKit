@@ -79,7 +79,7 @@ def test_sidecar_dof_defaults_and_lenient_values() -> None:
     off = parse(
         {
             "schemaVersion": 1,
-            "camera": {"dof": {"enabled": False, "fStop": 5.6, "focusDistanceM": None, "focusPoint": None}},
+            "camera": {"dof": {"enabled": False, "fStop": 2.8, "focusDistanceM": None, "focusPoint": None}},
         }
     )
     assert off.camera is not None and off.camera.dof is not None
@@ -87,7 +87,7 @@ def test_sidecar_dof_defaults_and_lenient_values() -> None:
     # Missing fields take the booth's defaults; only `true` turns it on (like parseDof).
     bare = parse({"schemaVersion": 1, "camera": {"dof": {"enabled": True}}}).camera
     assert bare is not None and bare.dof is not None
-    assert bare.dof.enabled and bare.dof.f_stop == DEFAULT_FSTOP == 5.6 and bare.dof.focus_point is None
+    assert bare.dof.enabled and bare.dof.f_stop == DEFAULT_FSTOP == 2.8 and bare.dof.focus_point is None
     weird = parse(
         {
             "schemaVersion": 1,
@@ -267,3 +267,15 @@ def test_contact_sheet_puts_transparent_stills_on_white(tmp_path: Path) -> None:
         assert sheet.getpixel((1200, 140 + 650)) == (200, 30, 30)  # the model, scaled up
     with Image.open(still) as im:
         assert im.mode == "RGBA"  # the full PNG keeps its alpha
+
+
+def test_default_fstop_matches_the_booth() -> None:
+    """The queue's fallback f-stop is the booth's DEFAULT_DOF.fStop, so a sidecar without one renders
+    the way the student saw it."""
+    import re
+    from pathlib import Path
+
+    focus_ts = Path(__file__).resolve().parents[2] / "booth" / "src" / "framing" / "focus.ts"
+    m = re.search(r"DEFAULT_DOF: DofState = \{[^}]*fStop: ([0-9.]+)", focus_ts.read_text(encoding="utf-8"))
+    assert m is not None, "DEFAULT_DOF not found in booth/src/framing/focus.ts"
+    assert float(m.group(1)) == DEFAULT_FSTOP
