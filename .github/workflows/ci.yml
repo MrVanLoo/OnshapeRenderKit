@@ -44,6 +44,10 @@ jobs:
         run: uv run --project render-queue python featurescript/tools/lint_fs.py
       - name: All Python tests (root pytest.ini)
         run: uv run --project render-queue pytest
+      - name: Lint shared/glb tools
+        run: |
+          uv run --project render-queue ruff check shared/glb
+          uv run --project render-queue ruff format --check shared/glb
       - name: Render queue ruff and mypy
         working-directory: render-queue
         run: |
