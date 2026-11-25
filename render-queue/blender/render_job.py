@@ -149,6 +149,140 @@ def sweep_profile(radius: float, segments: int = 16) -> list[tuple[float, float]
 
 
 # ---------------------------------------------------------------------------------------------
+# Wood UVs and color math (shared/materials/WOOD.md). Pure, tested against
+# shared/materials/wood_vectors/ in tests/test_wood.py. The booth's src/uv/wood-uv.ts matches.
+# ---------------------------------------------------------------------------------------------
+
+DEFAULT_REPEAT_M = 0.6
+WOOD_UV_NAME = "RK_WoodUV"
+_TIE = 1e-6
+
+Vec3 = tuple[float, float, float]
+
+
+def fnv1a32(text: str) -> int:
+    h = 0x811C9DC5
+    for byte in text.encode("utf-8"):
+        h ^= byte
+        h = (h * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
+def wood_offset(part_key: str) -> tuple[float, float]:
+    h = fnv1a32(part_key)
+    return ((h & 0xFFFF) / 65536.0, (h >> 16) / 65536.0)
+
+
+def wood_repeat_m(physical_size_cm: float | None) -> float:
+    return DEFAULT_REPEAT_M if physical_size_cm is None else physical_size_cm / 100.0
+
+
+def dominant_axis(values: Vec3 | list[float]) -> int:
+    """Index of the largest value; a later axis wins only by more than 1e-6 of the largest."""
+    eps = _TIE * max(values)
+    best = 0
+    for a in (1, 2):
+        if values[a] > values[best] + eps:
+            best = a
+    return best
+
+
+def bbox(positions: list[Vec3]) -> tuple[list[float], list[float]]:
+    lo = [math.inf] * 3
+    hi = [-math.inf] * 3
+    for p in positions:
+        for i in range(3):
+            if p[i] < lo[i]:
+                lo[i] = p[i]
+            if p[i] > hi[i]:
+                hi[i] = p[i]
+    return lo, hi
+
+
+def face_normal(corners: list[Vec3]) -> Vec3:
+    """Newell's normal; for a triangle this is (b - a) x (c - a)."""
+    if len(corners) == 3:
+        a, b, c = corners
+        u = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
+        v = (c[0] - a[0], c[1] - a[1], c[2] - a[2])
+        return (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    nx = ny = nz = 0.0
+    for i, p in enumerate(corners):
+        q = corners[(i + 1) % len(corners)]
+        nx += (p[1] - q[1]) * (p[2] + q[2])
+        ny += (p[2] - q[2]) * (p[0] + q[0])
+        nz += (p[0] - q[0]) * (p[1] + q[1])
+    return (nx, ny, nz)
+
+
+def wood_axes(normal_axis: int, long_axis: int) -> tuple[int, int]:
+    """(grain axis G, cross axis C) for a face whose dominant normal axis is `normal_axis`."""
+    if normal_axis != long_axis:
+        return long_axis, 3 - normal_axis - long_axis
+    return (long_axis + 1) % 3, (long_axis + 2) % 3
+
+
+class WoodMapping:
+    """The per-part constants of WOOD.md: bounding box, long axis, repeat, and offset."""
+
+    def __init__(self, positions: list[Vec3], grain_axis: str | None, physical_size_cm: float | None, part_key: str):
+        self.lo, self.hi = bbox(positions)
+        self.size = [self.hi[i] - self.lo[i] for i in range(3)]
+        self.long_axis = dominant_axis(self.size)
+        self.repeat = wood_repeat_m(physical_size_cm)
+        self.offset = wood_offset(part_key)
+        self.grain_v = grain_axis == "v"
+
+    def normal_axis(self, corners: list[Vec3]) -> int:
+        n = face_normal(corners)
+        return dominant_axis((abs(n[0]), abs(n[1]), abs(n[2])))
+
+    def uv(self, p: Vec3, normal_axis: int) -> tuple[float, float]:
+        g_ax, c_ax = wood_axes(normal_axis, self.long_axis)
+        g = (p[g_ax] - self.lo[g_ax]) / self.repeat
+        c = (p[c_ax] - self.lo[c_ax]) / self.repeat
+        ou, ov = self.offset
+        return (c + ou, g + ov) if self.grain_v else (g + ou, c + ov)
+
+    def face_uvs(self, corners: list[Vec3]) -> list[tuple[float, float]]:
+        n_ax = self.normal_axis(corners)
+        return [self.uv(p, n_ax) for p in corners]
+
+
+def wood_uvs(
+    positions: list[Vec3],
+    faces: list[list[int]],
+    grain_axis: str | None,
+    physical_size_cm: float | None,
+    part_key: str,
+) -> list[list[tuple[float, float]]]:
+    """Corner UVs for every face of one part. `positions` are Z-up meters (world space)."""
+    m = WoodMapping(positions, grain_axis, physical_size_cm, part_key)
+    return [m.face_uvs([positions[i] for i in f]) for f in faces]
+
+
+SRGB_LUT = [srgb8_to_linear(i) for i in range(256)]
+
+
+def mean_linear_rgb(counts: list[dict[int, int]]) -> tuple[float, float, float]:
+    """Mean of lin(byte) per channel, from per-channel histograms {byte: pixel count}."""
+    out = []
+    for hist in counts:
+        total = sum(hist.values())
+        out.append(sum(SRGB_LUT[b] * n for b, n in hist.items()) / total if total else 0.0)
+    return (out[0], out[1], out[2])
+
+
+def tint_factor(mean_linear: tuple[float, float, float], tint_srgb8: list[int]) -> tuple[float, float, float]:
+    r, g, b = (srgb8_to_linear(t) / max(m, 1e-4) for t, m in zip(tint_srgb8, mean_linear, strict=True))
+    return (r, g, b)
+
+
+def roughness_factor(mean_raw: float, roughness: float) -> float:
+    return roughness / max(mean_raw, 1e-4)
+
+
+# ---------------------------------------------------------------------------------------------
 # Blender side
 # ---------------------------------------------------------------------------------------------
 
