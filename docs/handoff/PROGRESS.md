@@ -1,32 +1,47 @@
 # Build progress (local M5 sessions)
 
-Updated 2026-11-24, late evening. Repo: `MrVanLoo/OnshapeRenderKit` (private).
+Updated 2026-11-25, afternoon. Repo: `MrVanLoo/OnshapeRenderKit` (private).
+Everything below was built without the fixture models. Nothing has been tested in Onshape or in
+real Safari yet. Zero Onshape API or MCP calls so far.
 
-## Pull requests (merge in this order)
+## Open pull requests (all based on `main`, CI green, not merged)
 
-PRs #2 to #6 are stacked because they all edit `.github/workflows/ci.yml`. Merging one retargets
-the next to `main`. #1 is independent.
+Each PR is independent of the others, so any merge order works. #18 and #22 both edit
+`.github/workflows/ci.yml` (different lines). If the second one conflicts after the first is
+merged, it needs a quick rebase.
 
-| PR | What | Phase |
-| --- | --- | --- |
-| #1 | Verified CC0 assets: Poly Haven HDRIs, ambientCG wood, URLs and SHA-256 | Shared core |
-| #2 | Render Prep FeatureScript drafts (Material, Request, Check) and RK-02 fixture features | 2 |
-| #3 | Palette pins (`gen.py --pin-all`, CI pin check) and one root `pytest.ini` | 1 |
-| #4 | Render queue GLB-road skeleton, OnshapeClient + API ledger, Blender 5.2 LTS pin | 4, 5b |
-| #5 | Spike S8 prototype page and M4 run sheet | 0 |
-| #6 | Render Booth shell: materials, framing, PNG provenance, setup files, no-network builds | 3 |
+| PR | What |
+| --- | --- |
+| #17 | Booth release: `release.yml` (asset-less fallback on `booth-v*` tags), `scripts/release-booth.sh` (official zip, built on the M5 with assets), student handout, render-day runbook |
+| #18 | Booth e2e in Playwright WebKit as well as Chromium, locally and in CI. WebKit is not Safari: Bill still checks Safari by hand |
+| #19 | Shared normalizer vectors (`shared/glb/vectors/`) run by the booth and the queue. Fixes the queue's oversized box for rotated parts |
+| #20 | Link road prep: `renderq add <url>` / `add-batch`, S4 and S5 scripts (dry run by default, `--live` to spend calls), S4.md and S5.md templates |
+| #21 | `environment.groundShadow` in `.renderbooth.json`, separate from the sweep `shadowCatcher`, with back-compat for old files |
+| #22 | GitHub Actions bumped to current Node 24 majors; this file |
 
-## Done
+## On `main` (PRs #2, #4, #6–#16)
 
-- **Phase 1 shared core** (on `main`): material library and schema, codegen for FeatureScript,
-  TypeScript and Python, resolver spec, vectors and both implementations, presets with the
-  framing math, asset manifest and fetch script, ADR 0001.
-- **Assets**: the verified HDRIs and wood textures (405 MB) are in `assets-cache/` in the main
-  checkout, gitignored. `fetch_assets.py` re-downloads them on another machine.
-- **Tooling**: `scripts/setup-m5.sh` installs uv, Python 3.12 and pnpm and runs the CI checks.
-  Python deps are locked in `render-queue/uv.lock`, booth deps in `booth/pnpm-lock.yaml`.
-- **Everything in the PRs above.** Built without the fixture models; nothing tested in Onshape
-  or Safari yet. Zero Onshape API or MCP calls so far.
+- **Shared core (Phase 1):** material library and schema; codegen for FeatureScript, TypeScript
+  and Python; resolver spec, vectors and both implementations; presets and framing math; asset
+  manifest and fetch script; palette pins (ADR 0001); one root `pytest.ini`.
+- **Render Prep FeatureScript drafts (#2):** Material, Request and Check, plus the RK-02 fixture
+  features. 24 `// VERIFY:` comments mark std-library calls to check.
+- **Render queue (#4, #8, #10, #11, #13, #15, #16):**
+  - the GLB road, plus OnshapeClient with the API ledger and cap
+  - Blender 5.2 LTS pin (ADR 0003) and a Linux CPU smoke test in CI
+  - S9 timing harness and estimates
+  - textured wood with box-projected UVs
+  - transparent background and depth of field from the booth's setup file
+- **Render Booth (#6, #11, #14, #16):**
+  - app shell, materials, framing, PNG provenance, setup files, no-network single-file build
+    (9.98 MB of 15 MB)
+  - Ultra HDR environments and 1024 px wood
+  - transparent PNG with a ground shadow
+  - depth of field with click-to-focus, f/2.8 default
+- **Assets (#7):** verified CC0 Poly Haven HDRIs and ambientCG wood. The files (405 MB) are in
+  `assets-cache/` in the main checkout, gitignored; `fetch_assets.py` re-downloads them.
+- **Spike tools (#9):** GLB inspection and the palette round-trip check for S1 and S2. The S8
+  prototype page is in `spikes/s8/`.
 
 ## Commands
 
@@ -41,49 +56,53 @@ bash scripts/where.sh                                                 # environm
 ## Decided by Bill
 
 - Pin every palette color at the first Render Prep release (`gen.py --pin-all`, ADR 0001).
-- One Python test command from the repo root (`pytest.ini`), documented in CLAUDE.md.
-- Blender **5.2 LTS** for the render queue (ADR 0003). The queue finds the matching install among
-  `/Applications/Blender*.app`; `renderq doctor` fails on any other version. 5.2.5 LTS is
-  installed at `/Applications/Blender.app` (replacing 5.3.0). The real-Blender test passed on it
-  with the Metal GPU (about 2 minutes including the first kernel compile), and `renderq doctor`
-  passes.
-- The booth BVH builds on the main thread with a "Preparing model…" status until spike S8 decides
-  whether to move it to a worker (thresholds in `docs/spikes/S8.md`).
-
-- Onshape API: the AAPS organization has one 10,000-call yearly pool shared district-wide, cycle
-  starting about Aug 21 (`docs/spikes/S7.md`). Render Kit keeps its own 2,500-call budget inside
-  it; the queue caps at 2,000.
-- Queue render-time estimates come from spike S9 (`docs/spikes/S9.md`): draft 15 s, good 45 s,
-  final 145 s per 1080p view, 6 s per turntable frame.
-- Fixture blue for RK-02 S6 and RK-03 A's top face is 32, 82, 192 (was 40, 90, 200, which equaled
-  acrylic blue).
+- One Python test command, run from the repo root (`pytest.ini`).
+- Blender **5.2 LTS** (ADR 0003). 5.2.5 is installed at `/Applications/Blender.app`.
+  `renderq doctor` fails on any other version.
+- The booth's BVH builds on the main thread with a "Preparing model…" status. Spike S8 decides
+  whether to move it to a worker.
+- Onshape API: the AAPS organization has one 10,000-call yearly pool shared district-wide, with
+  the cycle starting about Aug 21. Render Kit's budget inside it is 2,500, and the queue caps at
+  2,000.
+- Queue estimates come from S9: draft 15 s, good 45 s, final 145 s per 1080p view, and 6 s per
+  turntable frame.
+- Fixture blue for RK-02 S6 and RK-03 A's top face is 32, 82, 192.
+- Booth: Ultra HDR environments are the default, wood is 1024 px, and the transparent-background
+  ground shadow ships. The default aperture is f/2.8.
+- The queue honors the booth's background and depth-of-field settings.
 
 ## Waiting on Bill
 
-- **Spike S8 on a student M4**: copy `spikes/s8/dist-single/s8.html` over and follow
-  `spikes/s8/README.md` in Safari, then Chrome. Fill in `docs/spikes/S8.md`.
-- **Fixtures** RK-01 to RK-06 and their GLB exports, for spikes S1 and S2. S1 then fills
-  `reservedColors`, writes `shared/glb/GLB.md`, and unblocks the booth normalizer, per-part mesh
-  merge, wood UVs, and the queue's normalize step.
-- **FeatureScript**: pin the std version (ADR 0002), then paste and test per
-  `featurescript/README.md`. 24 `// VERIFY:` comments mark std-library calls to check.
-- **Spike S7 (rest)**: check whether Bill's key will count against the organization pool or his own allowance; confirm the cycle start date.
+- **Merge the open PRs** above.
+- **Spike S8 on a student M4:** copy `spikes/s8/dist-single/s8.html` over, follow
+  `spikes/s8/README.md` in Safari and then Chrome, and fill in `docs/spikes/S8.md`.
+- **FeatureScript:** pin the std version (ADR 0002), then paste and test on any part per
+  `featurescript/README.md`.
+- **Spike S7 (rest):** where Bill's key lives, whether it counts against the organization pool,
+  and confirming the Aug 21 cycle date.
 - **Protect `main`** in the GitHub settings.
+- **Fixtures RK-01 to RK-06** and their GLB exports. They unblock:
+  - S1 and S2: `reservedColors`, `shared/glb/GLB.md`, final normalizer rules (start with new
+    vectors in `shared/glb/vectors/`), and the per-part mesh merge
+  - S4 (about 31 of 40 calls) and S5 (about 5 of 10 calls), which need Bill's go-ahead
+  - the S9 rerun on RK-05
 
 ## Open decisions (details in each PR)
 
-- FeatureScript: four Feature Studios instead of one; `level` and `key` added to the tag; name
-  template wording; Plastic, satin still sets the ABS material.
-- Assets: the workshop HDRI swap to `university_workshop`; wood picks chosen by eye.
-- Queue: API year start (Jan 1 assumed); placeholder call plan (4 / 3 / 6 per link); purge keeps
-  the ledger; doctor treats a missing key or HDRI as a warning.
-- Booth: HDRIs embedded in the bundle (about 8 to 10 MB of the 15 MB single-file limit); shadow
-  catcher is a ground plane for now; preview at 35% up to 32 samples; parts with the same name
-  share one override.
-- S8 findings so far (Chromium only): the WebGL tracer ignores anisotropy and logs that it is
-  deprecated in favor of the WebGPU tracer; clearcoat, transparent PNG and Ultra HDR work.
-- Still open from the plan: Onshape delivery (S6), production API key (S7), purge retention days,
-  student-facing names.
+- **Setup-file names:** the booth saves `setup-<date>.renderbooth.json`, but the queue pairs a
+  setup file with a GLB by name. For now the handout (#17) tells students to rename it. Naming it
+  after the loaded GLB would remove that step.
+- **#21 back-compat:** an old *sweep* file gets `groundShadow = true` rather than
+  `shadowCatcher ?? true`, because in a sweep file `shadowCatcher` never meant the ground shadow.
+- **#20:** `add-batch` no longer asks before queuing, because queuing spends no calls; the fetch
+  will ask. The call plan for each link (4 for a workspace link, 3 for a version) stays a
+  placeholder until S4.
+- **FeatureScript:** four Feature Studios instead of one; `level` and `key` added to the tag; the
+  name template wording; Plastic, satin still sets the ABS material.
+- **Assets:** the workshop HDRI swap to `university_workshop`; wood picks chosen by eye.
+- **Queue:** purge keeps the ledger; doctor treats a missing key or HDRI as a warning.
+- **Still open from the plan:** Onshape delivery (S6), the production API key (S7), purge
+  retention days, student-facing names, and the billvanloo.com booth URL.
 
 ## Earlier decisions made without Bill (review please)
 
@@ -92,4 +111,4 @@ bash scripts/where.sh                                                 # environm
 - Transparent parts with no palette match fall back to `acrylic` in the part's own color.
 - Starting colors, PBR values, and Light emissive strengths (2 / 10 / 40) are placeholders.
 - `studio_night` reuses the dark studio HDRI at −4 EV.
-- Pin three-mesh-bvh to 0.9.18 until three-gpu-pathtracer supports 0.10.
+- three-mesh-bvh stays pinned to 0.9.18 until three-gpu-pathtracer supports 0.10.
