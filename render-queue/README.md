@@ -155,3 +155,64 @@ the real Keychain.
 Blender; it skips when Blender isn't found (set `RENDERQ_TEST_BLENDER` to point at one).
 
 `src/renderq/generated/materials.py` is written by `shared/codegen/gen.py`. Don't edit it.
+
+## Blender CI job
+
+The `blender` job in `.github/workflows/ci.yml` renders with the real Blender 5.2 LTS on a Linux
+runner, on the CPU. It runs on every push to `main` and on pull requests whose diff against the
+base branch touches `render-queue/`, `shared/`, or the workflow file (a small `changes` job does
+the `git diff --name-only`; on other pull requests `blender` shows as skipped).
+
+What it checks:
+
+1. **Blender pin.** `ci/blender-linux.env` holds the exact build (`BLENDER_VERSION`, now 5.2.5)
+   and its SHA-256. The job fails if that version isn't in the `PINNED_BLENDER_VERSION` line from
+   `src/renderq/config.py` (ADR 0003), or if the unpacked binary reports another version.
+2. **Real-Blender test.** `tests/test_real_blender.py` with `RENDERQ_TEST_BLENDER` pointing at the
+   downloaded binary (two views, contact sheet, material overrides, a 4-frame turntable through
+   apt's ffmpeg).
+3. **CLI smoke render.** `ci/blender_smoke.py prepare` writes a synthetic GLB (`tests/glbgen.py`),
+   a config.toml with `blender_path` set to the download and `device = "cpu"` under a temporary
+   `RENDERKIT_HOME`. Then `renderq add-glb` and `renderq run --preset ci --yes` (hero only,
+   320×180, 8 samples, no denoise), and `ci/blender_smoke.py check` fails unless the job is done,
+   `hero.png` exists at 320×180 and isn't blank, and `blender_info.json` shows the CPU and the HDRI
+   world. The PNG, `blender_info.json`, `resolved.json`, and the Blender logs are uploaded as the
+   `blender-ci-render` artifact.
+4. **HDRI.** `fetch_assets.py --consumer booth --only hdri_studio_soft` fetches the smallest
+   studio_soft variant (the 1K .hdr, about 1.6 MB, SHA-256 checked against the manifest). The smoke
+   step points the queue at it through a temporary copy of `shared/` whose manifest uses the
+   booth variant for the queue, so CI never downloads the 4K EXR. The repo's manifest is untouched.
+
+TODO (RK-01): the plan's version renders `fixtures/glb/RK-01.glb` and compares `resolved.json` with
+`fixtures/expected/`. Switch to that once the RK-01 fixture exists (marked in the workflow and in
+`ci/blender_smoke.py`).
+
+**Where Blender comes from.** `ci/fetch_blender.sh` tries `download.blender.org` first, then the
+official Blender mirrors `ftp.nluug.nl` and `mirror.clarkson.edu`, which serve the same
+`release/` tree. download.blender.org sits behind Cloudflare and answers some automated requests
+with a challenge (HTTP 403); the script doesn't try to get around that, it moves on to the next
+source. Whatever the source, two checks must pass: the published checksum file
+`blender-<version>.sha256` (from the first source that serves it, logged in the job output) must
+list the hash committed in `ci/blender-linux.env`, and the downloaded archive must match that
+hash. The committed hash was taken from the published checksum file on two independent mirrors,
+which agreed (download.blender.org itself returned 403 to plain curl from the M5), and the first
+CI run confirmed it: GitHub's runner got both files from download.blender.org, and the official
+checksum file listed the same hash. A tampered
+mirror would have to forge both the archive and the checksum file to the committed value, which
+it can't.
+
+**Cache.** The unpacked Blender is cached with `actions/cache`, keyed by version and SHA-256, so
+only the first run after a bump downloads it (about 350 MB). The HDRI is cached keyed by the
+manifest's hash. ffmpeg and Blender's X11/GL libraries come from apt each run.
+
+**Bumping Blender** (a patch inside 5.2, for example 5.2.6):
+
+1. Get the linux-x64 line from `release/Blender5.2/blender-5.2.6.sha256` on download.blender.org
+   or a mirror (check two sources agree).
+2. Set `BLENDER_VERSION` and `BLENDER_SHA256` in `ci/blender-linux.env` and open a pull request.
+   The new cache key makes the job download and verify the new build.
+
+Moving to a new LTS line also changes `PINNED_BLENDER_VERSION` and needs the steps in ADR 0003.
+
+To run the same checks on a Linux machine: `render-queue/ci/fetch_blender.sh ~/blender-5.2.5`,
+then the commands in the workflow's `blender` job.
