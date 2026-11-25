@@ -66,6 +66,9 @@ test('loads a GLB, lists parts with resolver steps, and the sample counter rises
 });
 
 test('saves a PNG at the output size with the provenance chunk', async ({ page }) => {
+  // A full-size render needs a real GPU. GitHub's Linux runners draw WebGL in software
+  // (SwiftShader), where one 1920x1080 frame blocks the page for minutes. Runs locally on the M5.
+  test.skip(!!process.env.CI, 'full-size render needs a GPU; run locally with pnpm -C booth test:e2e');
   const w = await open(page);
   await loadModel(page);
   await expect(page.getByTestId('part-row')).toHaveCount(4);
