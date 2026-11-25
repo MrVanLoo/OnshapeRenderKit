@@ -4,6 +4,10 @@ A throwaway prototype page that measures how fast `three-gpu-pathtracer` runs in
 Chrome on a student M4 MacBook Air, before the real fixture models exist. Results go into
 [`docs/spikes/S8.md`](../../docs/spikes/S8.md). Nothing here ships in the booth.
 
+No student M4 is available, so the run happens on Bill's M5 MacBook Air (also fanless, 8-core GPU,
+16 GB). Record the raw M5 numbers; S8.md's "Running on the M5 instead of a student M4" section
+gives the factors that convert them to M4 estimates.
+
 The page makes no network requests after it loads (a CSP meta tag enforces it). Every scene and
 environment map is generated in code. You can drop your own `.glb`, Ultra HDR `.jpg`, or `.hdr`
 file onto the page; it is read locally and never uploaded.
