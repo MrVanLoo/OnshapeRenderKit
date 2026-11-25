@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "toneMapping": "agx",
+  "agxLook": "none",
+  "exposureEv": 0.0,
+  "whiteBalanceK": 6500,
+  "notes": "AgX in both renderers: three.js AgXToneMapping and Blender's AgX view transform. Spike S9 and the Phase 4 look-parity check may adjust exposure per renderer."
+}

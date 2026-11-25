@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "default": "slide_16x9",
+  "outputs": [
+    { "id": "slide_16x9", "label": "Slide 16:9", "width": 1920, "height": 1080, "consumers": ["booth", "queue"] },
+    { "id": "portfolio_4x5", "label": "Portfolio 4:5", "width": 1600, "height": 2000, "consumers": ["booth", "queue"] },
+    { "id": "square", "label": "Square", "width": 1600, "height": 1600, "consumers": ["booth", "queue"] },
+    { "id": "poster", "label": "Poster 4K", "width": 3840, "height": 2160, "consumers": ["queue"] },
+    {
+      "id": "turntable",
+      "label": "Turntable MP4",
+      "width": 1280,
+      "height": 720,
+      "consumers": ["queue"],
+      "turntable": { "frames": 96, "fps": 24, "samples": 64, "denoise": true },
+      "provisional": "Starting values. Spike S9 sets the final numbers."
+    },
+    {
+      "id": "ci",
+      "label": "CI smoke render",
+      "width": 320,
+      "height": 180,
+      "consumers": ["queue"],
+      "ci": { "views": ["hero"], "device": "CPU", "samples": 8, "denoise": false }
+    }
+  ],
+  "quality": [
+    { "id": "draft", "label": "Draft", "samples": 64 },
+    { "id": "good", "label": "Good", "samples": 256 },
+    { "id": "final", "label": "Final", "samples": 1024 }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "default": "studio_soft",
+  "environments": [
+    {
+      "id": "studio_soft",
+      "label": "Studio, soft white sweep",
+      "hdri": "hdri_studio_soft",
+      "rotationDeg": 0,
+      "exposureEv": 0.0,
+      "backdrop": { "enabled": true, "rgb": [240, 240, 240], "roughness": 0.9 },
+      "shadowCatcher": false
+    },
+    {
+      "id": "studio_dark",
+      "label": "Studio, dark sweep",
+      "hdri": "hdri_studio_dark",
+      "rotationDeg": 0,
+      "exposureEv": 0.0,
+      "backdrop": { "enabled": true, "rgb": [28, 28, 30], "roughness": 0.6 },
+      "shadowCatcher": false
+    },
+    {
+      "id": "workshop",
+      "label": "Workshop",
+      "hdri": "hdri_workshop",
+      "rotationDeg": 0,
+      "exposureEv": 0.0,
+      "backdrop": { "enabled": false, "rgb": [128, 128, 128], "roughness": 0.8 },
+      "shadowCatcher": true
+    },
+    {
+      "id": "outdoor_overcast",
+      "label": "Outdoors, overcast",
+      "hdri": "hdri_outdoor_overcast",
+      "rotationDeg": 0,
+      "exposureEv": 0.0,
+      "backdrop": { "enabled": false, "rgb": [128, 128, 128], "roughness": 0.8 },
+      "shadowCatcher": true
+    },
+    {
+      "id": "studio_night",
+      "label": "Studio, night (for Light parts)",
+      "hdri": "hdri_studio_dark",
+      "rotationDeg": 0,
+      "exposureEv": -4.0,
+      "backdrop": { "enabled": true, "rgb": [20, 20, 22], "roughness": 0.6 },
+      "shadowCatcher": false
+    }
+  ]
+}

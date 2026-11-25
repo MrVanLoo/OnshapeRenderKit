@@ -1,0 +1,296 @@
+{
+  "schemaVersion": 1,
+  "description": "Every HDRI and texture the renderers use. fetch_assets.py downloads these into the gitignored assets-cache/. Binaries never enter git. CC0 only unless Bill approves another license (set approvedBy).",
+  "allowedHosts": [
+    "dl.polyhaven.org",
+    "ambientcg.com"
+  ],
+  "assets": [
+    {
+      "id": "hdri_studio_soft",
+      "kind": "hdri",
+      "label": "Soft studio",
+      "source": "Poly Haven",
+      "sourceId": "studio_small_09",
+      "page": "https://polyhaven.com/a/studio_small_09",
+      "license": "CC0-1.0",
+      "verified": false,
+      "variants": {
+        "booth": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_09_1k.hdr",
+          "format": "hdr",
+          "sha256": null,
+          "bytes": null
+        },
+        "queue": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/exr/4k/studio_small_09_4k.exr",
+          "format": "exr",
+          "sha256": null,
+          "bytes": null
+        }
+      }
+    },
+    {
+      "id": "hdri_studio_dark",
+      "kind": "hdri",
+      "label": "Dark studio",
+      "source": "Poly Haven",
+      "sourceId": "studio_small_03",
+      "page": "https://polyhaven.com/a/studio_small_03",
+      "license": "CC0-1.0",
+      "verified": false,
+      "variants": {
+        "booth": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_03_1k.hdr",
+          "format": "hdr",
+          "sha256": null,
+          "bytes": null
+        },
+        "queue": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/exr/4k/studio_small_03_4k.exr",
+          "format": "exr",
+          "sha256": null,
+          "bytes": null
+        }
+      },
+      "notes": "Also used by studio_night at -4 EV."
+    },
+    {
+      "id": "hdri_workshop",
+      "kind": "hdri",
+      "label": "Workshop",
+      "source": "Poly Haven",
+      "sourceId": "industrial_workshop_foundry",
+      "page": "https://polyhaven.com/a/industrial_workshop_foundry",
+      "license": "CC0-1.0",
+      "verified": false,
+      "variants": {
+        "booth": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/industrial_workshop_foundry_1k.hdr",
+          "format": "hdr",
+          "sha256": null,
+          "bytes": null
+        },
+        "queue": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/exr/4k/industrial_workshop_foundry_4k.exr",
+          "format": "exr",
+          "sha256": null,
+          "bytes": null
+        }
+      }
+    },
+    {
+      "id": "hdri_outdoor_overcast",
+      "kind": "hdri",
+      "label": "Outdoor, overcast",
+      "source": "Poly Haven",
+      "sourceId": "kloofendal_overcast_puresky",
+      "page": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+      "license": "CC0-1.0",
+      "verified": false,
+      "variants": {
+        "booth": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_overcast_puresky_1k.hdr",
+          "format": "hdr",
+          "sha256": null,
+          "bytes": null
+        },
+        "queue": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/exr/4k/kloofendal_overcast_puresky_4k.exr",
+          "format": "exr",
+          "sha256": null,
+          "bytes": null
+        }
+      }
+    },
+    {
+      "id": "tex_plywood_birch",
+      "kind": "texture",
+      "label": "Birch plywood faces",
+      "source": "ambientCG",
+      "sourceId": null,
+      "page": null,
+      "license": "CC0-1.0",
+      "verified": false,
+      "notes": "Faces only; plies on cut edges are out of scope for v1. Candidate: an ambientCG plywood scan (Plywood series). Pick the scan, then fill in sourceId and the variant URLs.",
+      "variants": {
+        "booth": {
+          "url": null,
+          "format": "zip",
+          "resolution": "1K-JPG",
+          "sha256": null,
+          "bytes": null
+        },
+        "queue": {
+          "url": null,
+          "format": "zip",
+          "resolution": "2K-JPG",
+          "sha256": null,
+          "bytes": null
+        }
+      }
+    },
+    {
+      "id": "tex_mdf",
+      "kind": "texture",
+      "label": "MDF",
+      "source": "ambientCG",
+      "sourceId": null,
+      "page": null,
+      "license": "CC0-1.0",
+      "verified": false,
+      "notes": "Flat, nearly featureless. Candidate: a flat fiberboard or cardboard-like scan. Pick the scan, then fill in sourceId and the variant URLs.",
+      "variants": {
+        "booth": {
+          "url": null,
+          "format": "zip",
+          "resolution": "1K-JPG",
+          "sha256": null,
+          "bytes": null
+        },
+        "queue": {
+          "url": null,
+          "format": "zip",
+          "resolution": "2K-JPG",
+          "sha256": null,
+          "bytes": null
+        }
+      }
+    },
+    {
+      "id": "tex_wood_walnut",
+      "kind": "texture",
+      "label": "Walnut",
+      "source": "ambientCG",
+      "sourceId": null,
+      "page": null,
+      "license": "CC0-1.0",
+      "verified": false,
+      "notes": "Grain runs along each part's longest bounding-box axis. Candidate: a dark open-grain ambientCG Wood scan. Pick the scan, then fill in sourceId and the variant URLs.",
+      "variants": {
+        "booth": {
+          "url": null,
+          "format": "zip",
+          "resolution": "1K-JPG",
+          "sha256": null,
+          "bytes": null
+        },
+        "queue": {
+          "url": null,
+          "format": "zip",
+          "resolution": "2K-JPG",
+          "sha256": null,
+          "bytes": null
+        }
+      }
+    },
+    {
+      "id": "tex_wood_maple",
+      "kind": "texture",
+      "label": "Maple",
+      "source": "ambientCG",
+      "sourceId": null,
+      "page": null,
+      "license": "CC0-1.0",
+      "verified": false,
+      "notes": "Grain runs along each part's longest bounding-box axis. Candidate: a pale tight-grain ambientCG Wood scan. Pick the scan, then fill in sourceId and the variant URLs.",
+      "variants": {
+        "booth": {
+          "url": null,
+          "format": "zip",
+          "resolution": "1K-JPG",
+          "sha256": null,
+          "bytes": null
+        },
+        "queue": {
+          "url": null,
+          "format": "zip",
+          "resolution": "2K-JPG",
+          "sha256": null,
+          "bytes": null
+        }
+      }
+    },
+    {
+      "id": "tex_wood_birch",
+      "kind": "texture",
+      "label": "Birch, solid",
+      "source": "ambientCG",
+      "sourceId": null,
+      "page": null,
+      "license": "CC0-1.0",
+      "verified": false,
+      "notes": "Grain runs along each part's longest bounding-box axis. Candidate: a pale yellow ambientCG Wood scan. Pick the scan, then fill in sourceId and the variant URLs.",
+      "variants": {
+        "booth": {
+          "url": null,
+          "format": "zip",
+          "resolution": "1K-JPG",
+          "sha256": null,
+          "bytes": null
+        },
+        "queue": {
+          "url": null,
+          "format": "zip",
+          "resolution": "2K-JPG",
+          "sha256": null,
+          "bytes": null
+        }
+      }
+    },
+    {
+      "id": "tex_wood_pine",
+      "kind": "texture",
+      "label": "Pine",
+      "source": "ambientCG",
+      "sourceId": null,
+      "page": null,
+      "license": "CC0-1.0",
+      "verified": false,
+      "notes": "Grain runs along each part's longest bounding-box axis. Candidate: a strong-grain pine ambientCG Wood scan. Pick the scan, then fill in sourceId and the variant URLs.",
+      "variants": {
+        "booth": {
+          "url": null,
+          "format": "zip",
+          "resolution": "1K-JPG",
+          "sha256": null,
+          "bytes": null
+        },
+        "queue": {
+          "url": null,
+          "format": "zip",
+          "resolution": "2K-JPG",
+          "sha256": null,
+          "bytes": null
+        }
+      }
+    },
+    {
+      "id": "tex_wood_fine_generic",
+      "kind": "texture",
+      "label": "Generic fine grain",
+      "source": "ambientCG",
+      "sourceId": null,
+      "page": null,
+      "license": "CC0-1.0",
+      "verified": false,
+      "notes": "Tinted per family for balsa and basswood, which have no CC0 scan. Candidate: a low-contrast fine-grain ambientCG Wood scan. Pick the scan, then fill in sourceId and the variant URLs.",
+      "variants": {
+        "booth": {
+          "url": null,
+          "format": "zip",
+          "resolution": "1K-JPG",
+          "sha256": null,
+          "bytes": null
+        },
+        "queue": {
+          "url": null,
+          "format": "zip",
+          "resolution": "2K-JPG",
+          "sha256": null,
+          "bytes": null
+        }
+      }
+    }
+  ]
+}

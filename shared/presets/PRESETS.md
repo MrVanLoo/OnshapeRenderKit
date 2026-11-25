@@ -1,0 +1,47 @@
+# Scene presets
+
+The booth and the queue read the same four files, so a booth draft and a queue final are framed
+and lit the same way. They won't match pixel for pixel: one is a WebGL path tracer, the other Cycles.
+
+| File | Holds |
+| --- | --- |
+| `environments.json` | HDRI asset id (from `shared/assets/manifest.json`), rotation, exposure in EV, backdrop sweep color and roughness, shadow catcher |
+| `views.json` | Azimuth, elevation, focal length, framing margin |
+| `outputs.json` | Output sizes, which consumer offers each, turntable and CI settings, and the quality sample counts |
+| `look.json` | Tone mapping (AgX), exposure, white balance |
+
+`shared/tests/test_presets.py` checks the files and their cross-references in CI.
+
+## Coordinates
+
+After the normalizer (`shared/glb/GLB.md`) runs, the model is Z up, in meters, resting on the
+floor at z = 0 and centered on x and y. Onshape's Front view looks from −Y toward +Y, and its
+Right view looks from +X.
+
+- **Azimuth** 0° puts the camera on the −Y side (Front). Positive azimuth turns the camera
+  counterclockwise seen from above, toward +X, so 90° is Right and 180° is Back.
+- **Elevation** 0° is level, 90° is straight down (Top). At 90° the camera's up vector is +Y so
+  the Top view reads like Onshape's.
+
+The camera direction (from the model toward the camera) is
+
+```
+d = ( sin(az) * cos(el),  -cos(az) * cos(el),  sin(el) )
+```
+
+## Framing
+
+Framing is math, not left to each renderer.
+
+1. Take the model's bounding box, after normalizing. Its center `c` and half-diagonal `r` give the
+   bounding sphere.
+2. The sensor is 36 mm across the image's **longer** side (Blender's `sensor_fit = AUTO`).
+   `fovLong = 2 * atan(18 / focalLengthMm)`.
+   `fovShort = 2 * atan(tan(fovLong / 2) * short / long)`, where `short` and `long` are the
+   output's pixel sides.
+3. Distance `D = r / sin(fovShort / 2) * (1 + margin)`.
+4. Camera position `c + D * d`, looking at `c`.
+
+Both renderers set their camera's field of view from the same focal length and sensor, so the
+same `D` frames the same way. Depth of field, when a student turns it on in the booth, doesn't
+change framing.

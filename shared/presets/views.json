@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "default": "hero",
+  "conventions": "See shared/presets/PRESETS.md: Z up, model on the floor at z = 0, azimuth 0 looks from -Y (Onshape Front), positive azimuth turns toward +X (Onshape Right).",
+  "views": [
+    { "id": "hero", "label": "Hero", "azimuthDeg": 35, "elevationDeg": 20, "focalLengthMm": 50, "margin": 0.08 },
+    { "id": "front", "label": "Front", "azimuthDeg": 0, "elevationDeg": 0, "focalLengthMm": 50, "margin": 0.08 },
+    { "id": "right", "label": "Right", "azimuthDeg": 90, "elevationDeg": 0, "focalLengthMm": 50, "margin": 0.08 },
+    { "id": "top", "label": "Top", "azimuthDeg": 0, "elevationDeg": 90, "focalLengthMm": 50, "margin": 0.08 },
+    { "id": "iso", "label": "Isometric", "azimuthDeg": 45, "elevationDeg": 35.264, "focalLengthMm": 50, "margin": 0.08 },
+    { "id": "back_three_quarter", "label": "Back three-quarter", "azimuthDeg": 215, "elevationDeg": 20, "focalLengthMm": 50, "margin": 0.08 }
+  ]
+}
