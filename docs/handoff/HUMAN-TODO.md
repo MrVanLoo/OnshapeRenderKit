@@ -60,9 +60,37 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 
 ## 4. Protect `main` on GitHub
 
-- In [the repo's branch settings](https://github.com/MrVanLoo/OnshapeRenderKit/settings/branches),
-  add a rule for `main` that requires a pull request and passing CI checks before merging.
-- Claude can't change repo settings. CLAUDE.md already assumes `main` is protected.
+This makes GitHub refuse any change to `main` that didn't come through a pull request with green
+CI, including a mistaken direct push by Claude. Steps (about 5 minutes, using rulesets):
+
+1. Open the repo's [Rulesets page](https://github.com/MrVanLoo/OnshapeRenderKit/settings/rules):
+   **Settings → Rules → Rulesets**.
+2. Click **New ruleset → New branch ruleset**.
+3. **Ruleset name:** `Protect main`. **Enforcement status:** **Active**.
+4. Leave **Bypass list** empty, or add **Repository admin** if you want an emergency override.
+5. Under **Target branches**, click **Add target → Include default branch**. This targets `main`.
+6. Under **Rules**, set:
+   - **Restrict deletions:** on (the default).
+   - **Block force pushes:** on (the default).
+   - **Require a pull request before merging:** on. Set **Required approvals** to **0**. You're the
+     only reviewer, and GitHub never lets an author approve their own PR.
+   - **Require status checks to pass:** on. Click **Add checks** and add these four by name:
+     - `Python (codegen, pins, lint, all Python tests)`
+     - `Booth (unit tests, builds, Chromium and WebKit smoke tests)`
+     - `S8 prototype page (spike)`
+     - `Detect Blender-relevant changes`
+
+     Leave **Require branches to be up to date before merging** off, so a PR doesn't need a
+     rebase every time another one merges. Leave out the Blender smoke test, because it only runs
+     when `render-queue/` or `shared/` change.
+7. Click **Create**.
+
+To check it worked, open any PR: the merge box should list the four required checks.
+
+**If GitHub says rules won't be enforced:** protected branches on a *private* repo need GitHub
+Pro or higher. Teachers can get Pro free through
+[GitHub Education's teacher benefits](https://github.com/education/teachers). Apply, wait for
+approval, then reopen the ruleset; it starts enforcing on its own.
 
 ## 5. Run spike S3: which appearance wins
 
