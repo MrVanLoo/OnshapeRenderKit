@@ -1,7 +1,8 @@
 """End to end with the real Blender on a tiny synthetic GLB. Skips when Blender isn't installed.
 
 Set RENDERQ_TEST_BLENDER to point at a Blender binary (for example on a Linux CI runner); otherwise
-the macOS default path and `blender` on PATH are tried. The turntable part also needs ffmpeg.
+the installed Blender matching the pinned version (ADR 0003) is used, so the test runs on the
+version the queue renders with. The turntable part also needs ffmpeg.
 """
 
 from __future__ import annotations
@@ -16,7 +17,8 @@ import pytest
 from conftest import write_config
 from PIL import Image
 
-from renderq.config import DEFAULT_BLENDER, Paths, load_config
+from renderq.blender import find_pinned_blender
+from renderq.config import PINNED_BLENDER_VERSION, Paths, load_config
 from renderq.models import JobSpec, JobStatus, MaterialOverride
 from renderq.pipeline import Pipeline
 from renderq.presets import load_presets
@@ -24,16 +26,16 @@ from renderq.queue import JobQueue
 
 
 def find_blender() -> str | None:
-    for cand in (os.environ.get("RENDERQ_TEST_BLENDER"), DEFAULT_BLENDER, shutil.which("blender")):
-        if cand and Path(cand).exists():
-            return cand
-    return None
+    env = os.environ.get("RENDERQ_TEST_BLENDER")
+    if env and Path(env).exists():
+        return env
+    return find_pinned_blender(PINNED_BLENDER_VERSION)
 
 
 BLENDER = find_blender()
 FFMPEG = shutil.which("ffmpeg")
 
-pytestmark = pytest.mark.skipif(BLENDER is None, reason="Blender is not installed")
+pytestmark = pytest.mark.skipif(BLENDER is None, reason=f"Blender {PINNED_BLENDER_VERSION} is not installed")
 
 
 def test_real_blender_render(sample_glb: Path, renderkit_home: Path, tmp_path: Path) -> None:

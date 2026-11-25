@@ -30,13 +30,27 @@ class Check:
 def check_blender(config: Config) -> list[Check]:
     path = config.blender_path
     if not (Path(path).exists() or shutil.which(path)):
-        return [Check("blender", FAIL, f"not found at {path} (set blender_path in config.toml)")]
+        return [
+            Check(
+                "blender",
+                FAIL,
+                f"no Blender {config.blender_version} found (looked for {path}); install the "
+                f"{config.blender_version} LTS from blender.org or set blender_path in config.toml",
+            )
+        ]
     version = blender_version(path)
     if version is None:
         return [Check("blender", FAIL, f"{path} --version gave no version")]
     checks = [Check("blender", OK, f"{version} at {path}")]
     if config.blender_version and not version.startswith(config.blender_version):
-        checks.append(Check("blender version", WARN, f"{version} is not the pinned {config.blender_version}"))
+        checks.append(
+            Check(
+                "blender version",
+                FAIL,
+                f"{version} is not the pinned {config.blender_version} LTS (ADR 0003); install it "
+                f"next to this one, or set blender_path to it in config.toml",
+            )
+        )
     if sys.platform == "darwin":
         devices = metal_devices(path)
         if devices is None:

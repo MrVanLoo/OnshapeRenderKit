@@ -17,6 +17,10 @@ ENV_HOME = "RENDERKIT_HOME"
 CONFIG_NAME = "config.toml"
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_BLENDER = "/Applications/Blender.app/Contents/MacOS/Blender"
+PINNED_BLENDER_VERSION = "5.2"
+"""Blender LTS line the queue renders with (docs/adr/0003-blender-version.md). scripts/where.sh
+reads this line, so keep the format."""
+AUTO = "auto"
 
 
 def default_home() -> Path:
@@ -70,9 +74,11 @@ class TimeoutConfig(_Strict):
 
 
 class Config(_Strict):
-    blender_path: str = DEFAULT_BLENDER
-    blender_version: str = "5.3"
-    """Version prefix `renderq doctor` expects. Confirm it is the LTS line before Phase 4 ships."""
+    blender_path: str = AUTO
+    """A Blender binary, or "auto": the installed Blender matching blender_version, found among
+    /Applications/Blender*.app, ~/Applications/Blender*.app, and `blender` on PATH."""
+    blender_version: str = PINNED_BLENDER_VERSION
+    """Version prefix the queue renders with and `renderq doctor` checks (ADR 0003)."""
     ffmpeg_path: str = "ffmpeg"
     caffeinate: bool = True
     device: str = "auto"
@@ -85,8 +91,8 @@ class Config(_Strict):
 
 
 DEFAULT_CONFIG_TOML = f"""# Render Kit render queue config. Written by renderq on first use; edit freely.
-blender_path = "{DEFAULT_BLENDER}"
-blender_version = "5.3"   # prefix that `renderq doctor` expects
+blender_path = "auto"      # or a full path to the Blender binary
+blender_version = "{PINNED_BLENDER_VERSION}"     # pinned LTS line (ADR 0003); "auto" finds the install that matches
 ffmpeg_path = "ffmpeg"
 caffeinate = true          # wrap Blender in `caffeinate -i` on macOS
 device = "auto"            # auto | gpu | cpu
@@ -157,6 +163,19 @@ def load_config(paths: Paths, write_default: bool = True) -> Config:
         if write_default:
             paths.ensure()
             paths.config_file.write_text(DEFAULT_CONFIG_TOML, encoding="utf-8")
-        return Config()
-    with paths.config_file.open("rb") as f:
-        return Config.model_validate(tomllib.load(f))
+        config = Config()
+    else:
+        with paths.config_file.open("rb") as f:
+            config = Config.model_validate(tomllib.load(f))
+    return resolve_blender(config)
+
+
+def resolve_blender(config: Config) -> Config:
+    """Turn blender_path "auto" into the installed Blender matching the pinned version. If none
+    matches, fall back to the standard app path so `renderq doctor` reports what is wrong."""
+    if config.blender_path != AUTO:
+        return config
+    from renderq.blender import find_pinned_blender  # avoid importing subprocess helpers at load
+
+    found = find_pinned_blender(config.blender_version)
+    return config.model_copy(update={"blender_path": found or DEFAULT_BLENDER})

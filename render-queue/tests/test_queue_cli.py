@@ -297,7 +297,7 @@ def test_purge(fakes: Fakes, sample_glb: Path) -> None:
 
 def test_doctor_with_fakes(fakes: Fakes, fake_keyring: object) -> None:
     code, out = cli("doctor")
-    assert "blender: 5.3.0" in out
+    assert "blender: 5.2.5" in out
     assert "ffmpeg: ffmpeg version fake" in out
     assert "onshape key: none in keyring" in out
     assert "not fetched" in out

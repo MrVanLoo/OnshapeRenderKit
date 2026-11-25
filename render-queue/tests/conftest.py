@@ -110,7 +110,7 @@ from PIL import Image
 
 args = sys.argv[1:]
 if "--version" in args:
-    print("Blender 5.3.0 (fake)")
+    print("Blender 5.2.5 (fake)")
     sys.exit(0)
 if "--python-expr" in args:
     print("RENDERQ_METAL Fake M5 GPU")

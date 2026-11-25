@@ -13,18 +13,33 @@ else
   echo "See 'Where each task runs' in docs/plan.md. Write M5 steps to docs/handoff/<branch>.md."
 fi
 
-# Blender
+# Blender: the queue renders with the pinned LTS line (render-queue/src/renderq/config.py, ADR 0003)
+pin="$(sed -n 's/^PINNED_BLENDER_VERSION = "\(.*\)"$/\1/p' "$root/render-queue/src/renderq/config.py" 2>/dev/null)"
+pin="${pin:-unknown}"
 blender_bin=""
-if [ -x "/Applications/Blender.app/Contents/MacOS/Blender" ]; then
-  blender_bin="/Applications/Blender.app/Contents/MacOS/Blender"
-elif command -v blender >/dev/null 2>&1; then
-  blender_bin="$(command -v blender)"
+found_any=""
+for app in /Applications/Blender*.app "$HOME"/Applications/Blender*.app; do
+  b="$app/Contents/MacOS/Blender"
+  [ -x "$b" ] || continue
+  found_any=1
+  ver="$("$b" --version 2>/dev/null | head -n 1 | sed 's/^Blender //')"
+  case "$ver" in
+    "$pin"|"$pin".*) mark=" <- pinned $pin, used by the queue"; [ -z "$blender_bin" ] && blender_bin="$b" ;;
+    *) mark="" ;;
+  esac
+  echo "Blender: ${ver:-version unknown} at $app$mark"
+done
+if [ -z "$found_any" ] && command -v blender >/dev/null 2>&1; then
+  b="$(command -v blender)"
+  found_any=1
+  ver="$("$b" --version 2>/dev/null | head -n 1 | sed 's/^Blender //')"
+  echo "Blender: ${ver:-version unknown} at $b"
+  case "$ver" in "$pin"|"$pin".*) blender_bin="$b" ;; esac
 fi
-if [ -n "$blender_bin" ]; then
-  ver="$("$blender_bin" --version 2>/dev/null | head -n 1)"
-  echo "Blender: found (${ver:-version unknown})"
-else
-  echo "Blender: not found"
+if [ -z "$found_any" ]; then
+  echo "Blender: not found (the queue needs the $pin LTS)"
+elif [ -z "$blender_bin" ]; then
+  echo "Blender $pin LTS (pinned): NOT installed. The queue won't find a matching Blender."
 fi
 
 # Metal GPU (macOS only)

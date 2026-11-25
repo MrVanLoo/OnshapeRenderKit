@@ -410,7 +410,7 @@ Performance targets on an M4 Air, to be confirmed or revised in S8:
 ### Stack
 
 - **Orchestrator.** Python 3.12+ managed with uv. Typer for the CLI, httpx for HTTP, pydantic for job and preset models, stdlib `sqlite3` for the queue and API ledger, `keyring` to keep Onshape keys in the macOS Keychain, and Pillow for contact sheets.
-- **Blender.** The current LTS release at `/Applications/Blender.app`, with the version pinned in config. Scripts in `render-queue/blender/` import only `bpy` and the standard library. The queue calls `blender -b --factory-startup --python-exit-code 1 -P blender/render_job.py -- <job.json>`.
+- **Blender.** The current LTS release, 5.2 LTS (ADR 0003), installed in `/Applications` under any `Blender*.app` name, with the version pinned in config. The queue finds the install that matches the pin. Scripts in `render-queue/blender/` import only `bpy` and the standard library. The queue calls `blender -b --factory-startup --python-exit-code 1 -P blender/render_job.py -- <job.json>`.
 - **Render settings.** Cycles on the Metal GPU, OpenImageDenoise, and the AgX view transform.
 - **ffmpeg.** From Homebrew, to encode turntable MP4s. `renderq doctor` checks that it is installed.
 

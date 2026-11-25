@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -143,6 +144,31 @@ def blender_version(blender: str, timeout: float = 60) -> str | None:
         return None
     m = VERSION_RE.search(out.stdout)
     return m.group(1) if m else None
+
+
+def blender_candidates(search_dirs: list[Path] | None = None) -> list[str]:
+    """Every Blender binary in the usual macOS places (any `Blender*.app`), then `blender` on PATH."""
+    dirs = search_dirs if search_dirs is not None else [Path("/Applications"), Path.home() / "Applications"]
+    found: list[str] = []
+    for d in dirs:
+        for app in sorted(d.glob("Blender*.app")):
+            binary = app / "Contents" / "MacOS" / "Blender"
+            if binary.exists():
+                found.append(str(binary))
+    on_path = shutil.which("blender")
+    if on_path and on_path not in found:
+        found.append(on_path)
+    return found
+
+
+def find_pinned_blender(pin: str, search_dirs: list[Path] | None = None) -> str | None:
+    """The first installed Blender whose version starts with `pin` (for example "5.2"), or None.
+    Lets the pinned LTS sit next to other Blender versions under any app name."""
+    for cand in blender_candidates(search_dirs):
+        version = blender_version(cand)
+        if version is not None and (version == pin or version.startswith(pin + ".")):
+            return cand
+    return None
 
 
 METAL_PROBE = (
