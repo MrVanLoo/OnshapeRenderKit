@@ -1,9 +1,10 @@
 // Builds three.js MeshPhysicalMaterial settings from the library's PBR values (docs/plan.md,
 // Component B, "Rendering details"). materialSpec() is pure so Vitest covers it; buildMaterial()
 // turns a spec into a three.js material.
-import { Color, MeshPhysicalMaterial, SRGBColorSpace } from 'three';
+import { Color, LinearSRGBColorSpace, MeshPhysicalMaterial, SRGBColorSpace } from 'three';
 import type { Rgb } from '../generated/materials';
 import { family, level, renderColor, type MaterialChoice } from './library';
+import { roughnessFactor, tintFactor, woodSet } from './wood';
 
 export interface MaterialFlags {
   /**
@@ -41,6 +42,11 @@ export interface MaterialSpec {
   readonly sheenColor: Rgb;
   readonly emissive: Rgb;
   readonly emissiveIntensity: number;
+  /**
+   * Manifest texture id for wood families (shared/materials/WOOD.md), else null. buildMaterial
+   * uses the maps when the build embeds them, and the flat `color` when it doesn't.
+   */
+  readonly texture: string | null;
 }
 
 const WHITE: Rgb = [255, 255, 255];
@@ -79,6 +85,7 @@ export function materialSpec(choice: MaterialChoice, partColor: Rgb, flags: Mate
     sheenColor: pbr.sheen > 0 ? tintColor : BLACK,
     emissive: emissive ? tintColor : BLACK,
     emissiveIntensity: emissive ? lv.emissiveStrength : 0,
+    texture: fam.texture,
   };
 }
 
@@ -106,5 +113,27 @@ export function buildMaterial(spec: MaterialSpec): MeshPhysicalMaterial {
     emissive: srgb(spec.emissive),
     emissiveIntensity: spec.emissiveIntensity,
   });
+  applyWood(m, spec);
   return m;
+}
+
+/**
+ * Wood maps (shared/materials/WOOD.md, "Color"). Tint "family" multiplies the map by the factor
+ * that turns its mean into the family tint; tint "none" uses the map as is (white base color).
+ * Roughness is scaled so the map's mean is the family's roughness. Without embedded maps the
+ * material keeps its flat tint.
+ */
+function applyWood(m: MeshPhysicalMaterial, spec: MaterialSpec): void {
+  const set = woodSet(spec.texture);
+  if (!set) return;
+  m.map = set.color;
+  if (set.meta.tint === 'family') {
+    const f = tintFactor(set.meanLinear, spec.color);
+    m.color.setRGB(f[0], f[1], f[2], LinearSRGBColorSpace);
+  } else {
+    m.color.setRGB(1, 1, 1, LinearSRGBColorSpace);
+  }
+  m.roughnessMap = set.roughness;
+  m.roughness = roughnessFactor(set.meanRoughness, spec.roughness);
+  if (set.normal) m.normalMap = set.normal;
 }

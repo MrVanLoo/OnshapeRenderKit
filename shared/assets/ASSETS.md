@@ -40,7 +40,9 @@ three.js and Blender use), plus `_NormalDX`, `_Displacement`, and preview, `.ble
 
 `grainAxis` says which image axis the grain runs along (`u` horizontal, `v` vertical). Renderers
 rotate the map so that axis follows the part's longest bounding-box axis. `physicalSizeCm` is the
-real-world width ambientCG gives for the scan, or null if it doesn't give one.
+real-world width ambientCG gives for the scan, or null if it doesn't give one. `tint` is `family` when
+the renderers normalize the color map and multiply it by the family tint, or `none` when they use
+the map as is. `shared/materials/WOOD.md` specifies the UVs and the color math.
 
 | Asset | Families | Source | Why chosen | Grain | Booth (1K) | Queue (2K) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -54,8 +56,8 @@ real-world width ambientCG gives for the scan, or null if it doesn't give one.
 
 **Tint plan for balsa and basswood.** Divide the Wood021 color map by its mean color so it
 averages to white, then multiply by the family tint from `materials.json` (balsa 236, 222, 190;
-basswood 230, 212, 176). The same normalize-and-multiply works for every wood family, which keeps
-the library tint the color students see. Balsa may need its grain contrast reduced further. That
+basswood 230, 212, 176). This is `"tint": "family"` in the manifest. The same normalize-and-multiply
+would work for every wood family; the other species use their scans as is (`"tint": "none"`). Balsa may need its grain contrast reduced further. That
 needs a per-family value that `materials.json` doesn't have yet.
 
 ## Totals

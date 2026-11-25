@@ -132,6 +132,7 @@ class ManifestTests(unittest.TestCase):
                 if a["kind"] == "texture":
                     self.assertEqual(set(a["maps"]), {"color", "roughness", "normal"})
                     self.assertIn(a["grainAxis"], ("u", "v", None))
+                    self.assertIn(a["tint"], ("none", "family"))  # shared/materials/WOOD.md
 
     def test_every_asset_is_verified_and_documented(self) -> None:
         doc = (ROOT / "shared" / "assets" / "ASSETS.md").read_text(encoding="utf-8")

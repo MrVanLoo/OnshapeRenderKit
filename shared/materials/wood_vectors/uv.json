@@ -1,0 +1,674 @@
+{
+  "description": "Wood UV vectors for shared/materials/WOOD.md. Positions are Z-up meters. Each expected triangle lists its corner UVs in winding order. grainAxis3d is the model axis the grain coordinate follows on that face. ab are the texture-independent wood coordinates in meters (step 7).",
+  "tolerance": 1e-05,
+  "cases": [
+    {
+      "name": "board_long_x_grain_u",
+      "description": "Shelf board 0.3 x 0.1 x 0.02 m with a 50 cm scan. Top and front faces carry grain along x; the +x end face uses the fixed end-face rotation (G = y, C = z).",
+      "input": {
+        "partKey": "Shelf",
+        "grainAxis": "u",
+        "physicalSizeCm": 50,
+        "meshes": [
+          {
+            "positions": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0.3,
+                0,
+                0
+              ],
+              [
+                0.3,
+                0.1,
+                0
+              ],
+              [
+                0,
+                0.1,
+                0
+              ],
+              [
+                0,
+                0,
+                0.02
+              ],
+              [
+                0.3,
+                0,
+                0.02
+              ],
+              [
+                0.3,
+                0.1,
+                0.02
+              ],
+              [
+                0,
+                0.1,
+                0.02
+              ]
+            ],
+            "triangles": [
+              [
+                4,
+                5,
+                6
+              ],
+              [
+                0,
+                1,
+                5
+              ],
+              [
+                1,
+                2,
+                6
+              ]
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "bboxMin": [
+          0,
+          0,
+          0
+        ],
+        "bboxMax": [
+          0.3,
+          0.1,
+          0.02
+        ],
+        "longAxis": "x",
+        "repeatM": 0.5,
+        "offset": [
+          0.3511199951171875,
+          0.6878814697265625
+        ],
+        "fnv1a": "b01959e3",
+        "triangles": [
+          {
+            "mesh": 0,
+            "triangle": 0,
+            "normalAxis": "z",
+            "face": "side",
+            "grainAxis3d": "x",
+            "ab": [
+              [
+                0.70223999,
+                1.375762939
+              ],
+              [
+                1.00223999,
+                1.375762939
+              ],
+              [
+                1.00223999,
+                1.475762939
+              ]
+            ],
+            "uv": [
+              [
+                1.40447998,
+                2.751525879
+              ],
+              [
+                2.00447998,
+                2.751525879
+              ],
+              [
+                2.00447998,
+                2.951525879
+              ]
+            ]
+          },
+          {
+            "mesh": 0,
+            "triangle": 1,
+            "normalAxis": "y",
+            "face": "side",
+            "grainAxis3d": "x",
+            "ab": [
+              [
+                0.70223999,
+                1.375762939
+              ],
+              [
+                1.00223999,
+                1.375762939
+              ],
+              [
+                1.00223999,
+                1.395762939
+              ]
+            ],
+            "uv": [
+              [
+                1.40447998,
+                2.751525879
+              ],
+              [
+                2.00447998,
+                2.751525879
+              ],
+              [
+                2.00447998,
+                2.791525879
+              ]
+            ]
+          },
+          {
+            "mesh": 0,
+            "triangle": 2,
+            "normalAxis": "x",
+            "face": "end",
+            "grainAxis3d": "y",
+            "ab": [
+              [
+                0.70223999,
+                1.375762939
+              ],
+              [
+                0.80223999,
+                1.375762939
+              ],
+              [
+                0.80223999,
+                1.395762939
+              ]
+            ],
+            "uv": [
+              [
+                1.40447998,
+                2.751525879
+              ],
+              [
+                1.60447998,
+                2.751525879
+              ],
+              [
+                1.60447998,
+                2.791525879
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "post_long_z_grain_v",
+      "description": "Pine leg 0.05 x 0.04 x 0.4 m away from the origin. Pine's grain is vertical in the image (grainAxis v), so the grain coordinate goes to v.",
+      "input": {
+        "partKey": "Leg",
+        "grainAxis": "v",
+        "physicalSizeCm": 50,
+        "meshes": [
+          {
+            "positions": [
+              [
+                0.1,
+                -0.02,
+                0
+              ],
+              [
+                0.15,
+                -0.02,
+                0
+              ],
+              [
+                0.15,
+                0.02,
+                0
+              ],
+              [
+                0.1,
+                0.02,
+                0
+              ],
+              [
+                0.1,
+                -0.02,
+                0.4
+              ],
+              [
+                0.15,
+                -0.02,
+                0.4
+              ],
+              [
+                0.15,
+                0.02,
+                0.4
+              ],
+              [
+                0.1,
+                0.02,
+                0.4
+              ]
+            ],
+            "triangles": [
+              [
+                1,
+                2,
+                6
+              ],
+              [
+                4,
+                5,
+                6
+              ]
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "bboxMin": [
+          0.1,
+          -0.02,
+          0
+        ],
+        "bboxMax": [
+          0.15,
+          0.02,
+          0.4
+        ],
+        "longAxis": "z",
+        "repeatM": 0.5,
+        "offset": [
+          0.5032806396484375,
+          0.6326446533203125
+        ],
+        "fnv1a": "a1f580d7",
+        "triangles": [
+          {
+            "mesh": 0,
+            "triangle": 0,
+            "normalAxis": "x",
+            "face": "side",
+            "grainAxis3d": "z",
+            "ab": [
+              [
+                1.006561279,
+                1.265289307
+              ],
+              [
+                1.006561279,
+                1.305289307
+              ],
+              [
+                1.406561279,
+                1.305289307
+              ]
+            ],
+            "uv": [
+              [
+                2.530578613,
+                2.013122559
+              ],
+              [
+                2.610578613,
+                2.013122559
+              ],
+              [
+                2.610578613,
+                2.813122559
+              ]
+            ]
+          },
+          {
+            "mesh": 0,
+            "triangle": 1,
+            "normalAxis": "z",
+            "face": "end",
+            "grainAxis3d": "x",
+            "ab": [
+              [
+                1.006561279,
+                1.265289307
+              ],
+              [
+                1.056561279,
+                1.265289307
+              ],
+              [
+                1.056561279,
+                1.305289307
+              ]
+            ],
+            "uv": [
+              [
+                2.530578613,
+                2.013122559
+              ],
+              [
+                2.530578613,
+                2.113122559
+              ],
+              [
+                2.610578613,
+                2.113122559
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "two_primitives_one_part_null_size",
+      "description": "One part made of two primitives. The box spans both, so the long axis is y. Null physicalSizeCm uses the 0.6 m default; null grainAxis (MDF) acts as u. A hash key, as the booth makes for unnamed parts.",
+      "input": {
+        "partKey": "h:1a2b3c4d",
+        "grainAxis": null,
+        "physicalSizeCm": null,
+        "meshes": [
+          {
+            "positions": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0.1,
+                0,
+                0
+              ],
+              [
+                0.1,
+                0.6,
+                0
+              ]
+            ],
+            "triangles": [
+              [
+                0,
+                1,
+                2
+              ]
+            ]
+          },
+          {
+            "positions": [
+              [
+                0,
+                0,
+                0.01
+              ],
+              [
+                0,
+                0.3,
+                0.01
+              ],
+              [
+                0,
+                0.3,
+                0.03
+              ]
+            ],
+            "triangles": [
+              [
+                0,
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "bboxMin": [
+          0,
+          0,
+          0
+        ],
+        "bboxMax": [
+          0.1,
+          0.6,
+          0.03
+        ],
+        "longAxis": "y",
+        "repeatM": 0.6,
+        "offset": [
+          0.9959564208984375,
+          0.732269287109375
+        ],
+        "fnv1a": "bb76fef7",
+        "triangles": [
+          {
+            "mesh": 0,
+            "triangle": 0,
+            "normalAxis": "z",
+            "face": "side",
+            "grainAxis3d": "y",
+            "ab": [
+              [
+                1.991912842,
+                1.464538574
+              ],
+              [
+                1.991912842,
+                1.564538574
+              ],
+              [
+                2.591912842,
+                1.564538574
+              ]
+            ],
+            "uv": [
+              [
+                3.319854736,
+                2.440897624
+              ],
+              [
+                3.319854736,
+                2.60756429
+              ],
+              [
+                4.319854736,
+                2.60756429
+              ]
+            ]
+          },
+          {
+            "mesh": 1,
+            "triangle": 0,
+            "normalAxis": "x",
+            "face": "side",
+            "grainAxis3d": "y",
+            "ab": [
+              [
+                1.991912842,
+                1.474538574
+              ],
+              [
+                2.291912842,
+                1.474538574
+              ],
+              [
+                2.291912842,
+                1.494538574
+              ]
+            ],
+            "uv": [
+              [
+                3.319854736,
+                2.45756429
+              ],
+              [
+                3.819854736,
+                2.45756429
+              ],
+              [
+                3.819854736,
+                2.490897624
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "cube_ties_non_ascii_key",
+      "description": "A 0.1 m cube: equal sides tie to x. The diagonal triangle's normal (0.01, 0.01, 0) ties x and y, so N = x = L and it maps as an end face. The key is hashed as UTF-8.",
+      "input": {
+        "partKey": "Pièce Ø",
+        "grainAxis": "u",
+        "physicalSizeCm": null,
+        "meshes": [
+          {
+            "positions": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0.1,
+                0,
+                0
+              ],
+              [
+                0.1,
+                0.1,
+                0
+              ],
+              [
+                0,
+                0.1,
+                0
+              ],
+              [
+                0,
+                0,
+                0.1
+              ],
+              [
+                0.1,
+                0,
+                0.1
+              ],
+              [
+                0.1,
+                0.1,
+                0.1
+              ],
+              [
+                0,
+                0.1,
+                0.1
+              ]
+            ],
+            "triangles": [
+              [
+                1,
+                3,
+                7
+              ],
+              [
+                0,
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "bboxMin": [
+          0,
+          0,
+          0
+        ],
+        "bboxMax": [
+          0.1,
+          0.1,
+          0.1
+        ],
+        "longAxis": "x",
+        "repeatM": 0.6,
+        "offset": [
+          0.9384765625,
+          0.4737396240234375
+        ],
+        "fnv1a": "7947f040",
+        "triangles": [
+          {
+            "mesh": 0,
+            "triangle": 0,
+            "normalAxis": "x",
+            "face": "end",
+            "grainAxis3d": "y",
+            "ab": [
+              [
+                1.876953125,
+                0.947479248
+              ],
+              [
+                1.976953125,
+                0.947479248
+              ],
+              [
+                1.976953125,
+                1.047479248
+              ]
+            ],
+            "uv": [
+              [
+                3.128255208,
+                1.57913208
+              ],
+              [
+                3.294921875,
+                1.57913208
+              ],
+              [
+                3.294921875,
+                1.745798747
+              ]
+            ]
+          },
+          {
+            "mesh": 0,
+            "triangle": 1,
+            "normalAxis": "z",
+            "face": "side",
+            "grainAxis3d": "x",
+            "ab": [
+              [
+                1.876953125,
+                0.947479248
+              ],
+              [
+                1.976953125,
+                0.947479248
+              ],
+              [
+                1.976953125,
+                1.047479248
+              ]
+            ],
+            "uv": [
+              [
+                3.128255208,
+                1.57913208
+              ],
+              [
+                3.294921875,
+                1.57913208
+              ],
+              [
+                3.294921875,
+                1.745798747
+              ]
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

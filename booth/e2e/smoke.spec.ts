@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { readTextChunks } from '../src/png/png-text';
-import { smokeModel } from './make-glb';
+import { smokeModel, woodModel } from './make-glb';
 
 interface Watch {
   afterLoad: string[];
@@ -85,4 +85,32 @@ test('saves a PNG at the output size with the provenance chunk', async ({ page }
   expect(meta.parts).toHaveLength(4);
   expect(w.afterLoad).toEqual([]);
   expect(w.pageErrors).toEqual([]);
+});
+
+test('wood parts resolve by palette and render with box-projected UVs', async ({ page }) => {
+  const w = await open(page);
+  const glb = await woodModel();
+  await page.getByTestId('file-input').setInputFiles({ name: 'wood.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(glb) });
+  await expect(page.getByTestId('part-row')).toHaveCount(7);
+  const row = (key: string) => page.locator(`[data-testid=part-row][data-part-key="${key}"]`);
+  await expect(row('Pine shelf').getByTestId('part-material')).toHaveText('Pine');
+  await expect(row('Basswood post').getByTestId('part-step')).toHaveText('palette match');
+  await expect.poll(() => samples(page), { timeout: 120_000 }).toBeGreaterThan(1);
+
+  // Locally (wood maps embedded, a real GPU) render at full size and keep the PNG in
+  // test-results/ to look at. CI has neither the maps nor a GPU, so it stops at the preview.
+  // BOOTH_E2E_WOOD_SAMPLES=64 waits for a cleaner image (about 3 minutes on an M5).
+  if (!process.env.CI) {
+    const want = Number(process.env.BOOTH_E2E_WOOD_SAMPLES ?? 12);
+    test.setTimeout(180_000 + want * 4_000);
+    await page.getByRole('button', { name: /^Draft/ }).click();
+    await page.getByRole('button', { name: 'Render', exact: true }).click();
+    await expect.poll(() => samples(page), { timeout: 60_000 + want * 4_000 }).toBeGreaterThanOrEqual(want);
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Save PNG' }).click();
+    await (await download).saveAs(test.info().outputPath('booth-wood.png'));
+  }
+  expect(w.pageErrors).toEqual([]);
+  expect(w.cspErrors).toEqual([]);
+  expect(w.afterLoad).toEqual([]);
 });

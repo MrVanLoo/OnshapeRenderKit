@@ -145,6 +145,7 @@
       },
       "physicalSizeCm": 80,
       "grainAxis": "u",
+      "tint": "none",
       "notes": "Pale wood with the broad wavy figure of a rotary-cut face veneer, the look of a birch plywood sheet. ambientCG has no birch plywood face scan (its 'plywood' scans Wood087 to Wood089 show the ply edges). Faces only; plies on cut edges are out of scope for v1.",
       "variants": {
         "booth": {
@@ -181,6 +182,7 @@
       },
       "physicalSizeCm": null,
       "grainAxis": null,
+      "tint": "none",
       "notes": "No MDF or fiberboard scan exists on ambientCG. Wood037 is a flat, even brown board surface with only faint marks and no visible grain, the closest match. Cardboard scans were rejected (yellow, creased). No grain direction; any rotation works.",
       "variants": {
         "booth": {
@@ -217,6 +219,7 @@
       },
       "physicalSizeCm": null,
       "grainAxis": "u",
+      "tint": "none",
       "notes": "No species-tagged walnut scan on ambientCG. Wood027 is a dark chocolate-brown hardwood with fine, straight, low-contrast grain, close to natural walnut. Wood051 (darker, grey 'espresso' stain, cathedral figure) was the runner-up.",
       "variants": {
         "booth": {
@@ -253,6 +256,7 @@
       },
       "physicalSizeCm": null,
       "grainAxis": "u",
+      "tint": "none",
       "notes": "No species-tagged maple scan on ambientCG. Wood095 is pale, fine and subtle with little figure, like hard maple.",
       "variants": {
         "booth": {
@@ -289,6 +293,7 @@
       },
       "physicalSizeCm": 140,
       "grainAxis": "u",
+      "tint": "none",
       "notes": "Tagged birch on ambientCG (the only species-specific match among the eight woods). It is an edge-glued birch countertop, so narrow strips run along the grain; on parts it reads as glued-up birch board. Wood090B, Wood091A and Wood091B are siblings if a different strip layout is wanted. The zip also carries an AmbientOcclusion map.",
       "variants": {
         "booth": {
@@ -325,6 +330,7 @@
       },
       "physicalSizeCm": 50,
       "grainAxis": "v",
+      "tint": "none",
       "notes": "Tagged softwood with knots and clear growth rings, the look of pine boards. Note the grain runs vertically in the image (grainAxis v), unlike the other woods.",
       "variants": {
         "booth": {
@@ -361,6 +367,7 @@
       },
       "physicalSizeCm": null,
       "grainAxis": "u",
+      "tint": "family",
       "notes": "Shared by balsa and basswood, which have no CC0 scan on ambientCG. Wood021 is a pale, very low-contrast fine grain. Tint plan: divide the color map by its mean color so it averages to white, then multiply by the family tint (balsa 236,222,190; basswood 230,212,176). Balsa may also want the grain contrast reduced further; that needs a per-family contrast value that materials.json does not have yet.",
       "variants": {
         "booth": {

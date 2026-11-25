@@ -42,6 +42,22 @@ the environment "(neutral)" in the menu, and records `"hdri": "fallback"` in PNG
 Four 1K `.hdr` files add roughly 8 to 10 MB to the single-file build; `check-size` fails it if
 the total goes over 15 MB.
 
+## Wood textures
+
+`shared/materials/WOOD.md` is the spec. `scripts/wood-plugin.ts` reads the Color, Roughness and
+NormalGL JPGs out of the 1K zips in `assets-cache/booth/` (never the bundled `.blend`), downscales
+them to 512 px with macOS `sips`, and embeds them as `virtual:booth-wood`. Without the zips, or
+without `sips`, the build embeds none and wood parts render in their flat tint. At load time every
+part gets box-projected wood coordinates (`src/uv/`), so any part can be switched to a wood.
+
+Single-file sizes measured 2026-11-25: no wood 8.73 MB; 512 px with normal maps 10.16 MB (the
+default); 1024 px 16.59 MB, over the limit.
+
+- `BOOTH_EMBED_WOOD=0` leaves the wood maps out.
+- `BOOTH_WOOD_SIZE=1024` changes the size (`0` embeds the 1K originals as they are, no `sips`).
+- `BOOTH_WOOD_QUALITY=80` sets the JPEG quality of the downscaled maps.
+- `BOOTH_WOOD_NORMALS=0` leaves out the normal maps.
+
 ## What's provisional until spike S1
 
 S1 hasn't run, so nothing here knows how Onshape writes GLBs yet. `shared/glb/GLB.md` will hold
