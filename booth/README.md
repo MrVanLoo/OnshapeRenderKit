@@ -22,7 +22,14 @@ pnpm -C booth check-size     # just the size and inline check
 pnpm -C booth exec playwright install chromium   # once
 pnpm -C booth test:e2e       # Playwright smoke and feature tests against both builds
 node --experimental-strip-types booth/scripts/ultrahdr-report.ts   # Ultra HDR sizes and error
+scripts/release-booth.sh     # on the M5: release zip with HDRIs and wood, written to out/
 ```
+
+Releases: `scripts/release-booth.sh` builds the official zip (`dist/` plus `booth.html`) with the
+assets embedded, checks the 15 MB limit and `connect-src 'none'`, and writes
+`out/render-booth-<version>.zip` for Bill to upload to billvanloo.com by hand. Pushing a
+`booth-v<version>` tag runs `.github/workflows/release.yml`, which attaches an asset-less fallback
+zip (`render-booth-<version>-no-assets.zip`) to a GitHub Release, since CI has no assets-cache.
 
 `pnpm -C booth test:e2e` takes `BOOTH_E2E_SAMPLES=64` (samples for the transparent and depth-of-field
 renders, default 32) and `BOOTH_E2E_OUT=/dir` (copies the saved PNGs there). `e2e/env-compare.spec.ts`

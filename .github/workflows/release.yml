@@ -1,0 +1,75 @@
+# Booth release on a booth-v* tag (docs/plan.md, "Hosting and privacy").
+#
+# This is the ASSET-LESS FALLBACK. CI has no assets-cache/ (HDRIs and wood textures are never
+# committed, CLAUDE.md), so this zip's booth uses the neutral environment and flat wood tints.
+# The official student release zip is built on Bill's M5 with the assets embedded:
+#
+#   scripts/release-booth.sh        # writes out/render-booth-<version>.zip
+#
+# Bill then uploads that zip to the same GitHub Release by hand if he wants it there, and the
+# contents of its dist/ to the billvanloo.com booth folder. Automated deploys wait until the site
+# moves to Cloudflare (docs/plan.md, "Open decisions").
+name: Booth release
+on:
+  push:
+    tags: ["booth-v*"]
+
+permissions:
+  contents: write # create the release and upload the zip
+
+jobs:
+  release:
+    name: Build the booth and attach the zip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: booth/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: booth/pnpm-lock.yaml
+      - run: pnpm -C booth install --frozen-lockfile
+      - name: Tag matches booth/package.json
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(node -p "require('./booth/package.json').version")
+          if [ "$TAG" != "booth-v$version" ]; then
+            echo "::error::tag $TAG doesn't match booth/package.json version $version (expected booth-v$version)"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: pnpm -C booth test
+      - name: Build dist/
+        run: pnpm -C booth build
+      - name: Build dist-single/booth.html (15 MB, inline, CSP connect-src 'none' check)
+        run: pnpm -C booth build:single
+      - name: Zip dist/ and booth.html
+        id: zip
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          zip="$RUNNER_TEMP/render-booth-$VERSION-no-assets.zip"
+          stage="$RUNNER_TEMP/stage"
+          mkdir -p "$stage"
+          cp -R booth/dist "$stage/dist"
+          cp booth/dist-single/booth.html "$stage/booth.html"
+          (cd "$stage" && zip -qrX "$zip" dist booth.html)
+          ls -l "$zip"
+          echo "path=$zip" >> "$GITHUB_OUTPUT"
+      - name: Create the release with the zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          ZIP: ${{ steps.zip.outputs.path }}
+        run: |
+          notes="Asset-less build from CI: neutral environment, flat wood tints. The official student zip is built on the M5 with scripts/release-booth.sh and uploaded by hand."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" --clobber
+          else
+            gh release create "$TAG" "$ZIP" --verify-tag --title "Render Booth ${TAG#booth-v}" --notes "$notes"
+          fi
