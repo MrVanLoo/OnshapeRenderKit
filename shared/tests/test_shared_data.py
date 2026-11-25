@@ -9,7 +9,9 @@ import json
 import sys
 import tempfile
 import unittest
+import urllib.request
 from pathlib import Path
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "shared" / "assets"))
@@ -98,9 +100,62 @@ class ManifestTests(unittest.TestCase):
         self.assertTrue(any("allowedHosts" in e for e in errs))
 
     def test_unhashed_variants_need_record(self) -> None:
+        m = {
+            "allowedHosts": ["dl.polyhaven.org"],
+            "assets": [{
+                "id": "x", "license": "CC0-1.0",
+                "variants": {"booth": {"url": "https://dl.polyhaven.org/x.hdr", "format": "hdr", "sha256": None}},
+            }],
+        }
+        actions = [a for a, *_ in fetch_assets.plan(m, ("booth",), None, record=False)]
+        self.assertEqual(actions, ["skip-no-hash"])
+        actions = [a for a, *_ in fetch_assets.plan(m, ("booth",), None, record=True)]
+        self.assertEqual(actions, ["fetch"])
+
+    def test_verified_entries_are_complete(self) -> None:
         m = fetch_assets.load_manifest()
-        actions = {a for a, *_ in fetch_assets.plan(m, ("booth",), None, record=False)}
-        self.assertNotIn("fetch", actions)
+        hosts = set(m["allowedHosts"])
+        for a in m["assets"]:
+            if not a.get("verified"):
+                continue
+            with self.subTest(asset=a["id"]):
+                self.assertEqual(a["license"], "CC0-1.0")
+                self.assertTrue(a["sourceId"] and a["page"] and a.get("licenseUrl"))
+                self.assertEqual(urlparse(a["page"]).scheme, "https")
+                self.assertEqual(set(a["variants"]), {"booth", "queue"})
+                for v in a["variants"].values():
+                    self.assertIsNotNone(v["url"])
+                    self.assertIn(urlparse(v["url"]).hostname, hosts)
+                    self.assertRegex(v["sha256"] or "", r"^[0-9a-f]{64}$")
+                    self.assertIsInstance(v["bytes"], int)
+                    self.assertTrue(0 < v["bytes"] <= fetch_assets.MAX_BYTES)
+                if a["kind"] == "texture":
+                    self.assertEqual(set(a["maps"]), {"color", "roughness", "normal"})
+                    self.assertIn(a["grainAxis"], ("u", "v", None))
+
+    def test_every_asset_is_verified_and_documented(self) -> None:
+        doc = (ROOT / "shared" / "assets" / "ASSETS.md").read_text(encoding="utf-8")
+        for a in fetch_assets.load_manifest()["assets"]:
+            self.assertTrue(a.get("verified"), a["id"])
+            self.assertIn(f"`{a['id']}`", doc)
+
+    def test_material_textures_are_verified(self) -> None:
+        with (ROOT / "shared" / "materials" / "materials.json").open(encoding="utf-8") as f:
+            lib = json.load(f)
+        assets = {a["id"]: a for a in fetch_assets.load_manifest()["assets"]}
+        woods = [fam for fam in lib["families"] if fam["texture"] is not None]
+        self.assertEqual(len(woods), 8)
+        for fam in woods:
+            self.assertTrue(assets[fam["texture"]]["verified"], fam["id"])
+
+    def test_redirects_off_allowed_hosts_are_refused(self) -> None:
+        handler = fetch_assets._HostCheckingRedirects({"ambientcg.com"})
+        req = urllib.request.Request("https://ambientcg.com/get?file=x.zip")
+        for bad in ("https://evil.example/x.zip", "http://ambientcg.com/x.zip"):
+            with self.assertRaises(fetch_assets.AssetError):
+                handler.redirect_request(req, None, 302, "Found", {}, bad)
+        ok = handler.redirect_request(req, None, 302, "Found", {}, "https://ambientcg.com/y.zip")
+        self.assertEqual(ok.full_url, "https://ambientcg.com/y.zip")
 
     def test_sha256_file(self) -> None:
         with tempfile.TemporaryDirectory() as d:

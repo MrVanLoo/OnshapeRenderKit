@@ -1,9 +1,10 @@
 {
   "schemaVersion": 1,
-  "description": "Every HDRI and texture the renderers use. fetch_assets.py downloads these into the gitignored assets-cache/. Binaries never enter git. CC0 only unless Bill approves another license (set approvedBy).",
+  "description": "Every HDRI and texture the renderers use. fetch_assets.py downloads these into the gitignored assets-cache/. Binaries never enter git. CC0 only unless Bill approves another license (set approvedBy). See ASSETS.md for why each asset was chosen.",
   "allowedHosts": [
     "dl.polyhaven.org",
-    "ambientcg.com"
+    "ambientcg.com",
+    "acg-download.struffelproductions.com"
   ],
   "assets": [
     {
@@ -14,19 +15,25 @@
       "sourceId": "studio_small_09",
       "page": "https://polyhaven.com/a/studio_small_09",
       "license": "CC0-1.0",
-      "verified": false,
+      "licenseUrl": "https://polyhaven.com/license",
+      "verified": true,
+      "checked": "2026-11-24",
+      "purpose": "studio_soft: white sweep with soft key light",
+      "notes": "White infinity cove lit by an octabox and umbrella softboxes, medium contrast, 18 EV range. The most downloaded studio HDRI on Poly Haven. Candidate kept. Poly Haven offers only .hdr and .exr at 1K; there is no 1K JPG or Ultra HDR variant (the only JPG is a full-size tonemapped LDR preview). For spike S8, generate an Ultra HDR JPEG locally from the 1K .hdr.",
       "variants": {
         "booth": {
           "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_09_1k.hdr",
           "format": "hdr",
-          "sha256": null,
-          "bytes": null
+          "resolution": "1k",
+          "sha256": "e7cfda5f4e98e623db12b8bfd0184e048488e4855d9c83e2751fb44a32e80c45",
+          "bytes": 1615248
         },
         "queue": {
           "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/exr/4k/studio_small_09_4k.exr",
           "format": "exr",
-          "sha256": null,
-          "bytes": null
+          "resolution": "4k",
+          "sha256": "bbb83755cf731a87373bdd25e28b4a74f58c8c8a02bf348e960635265ffda558",
+          "bytes": 18542321
         }
       }
     },
@@ -38,44 +45,55 @@
       "sourceId": "studio_small_03",
       "page": "https://polyhaven.com/a/studio_small_03",
       "license": "CC0-1.0",
-      "verified": false,
+      "licenseUrl": "https://polyhaven.com/license",
+      "verified": true,
+      "checked": "2026-11-24",
+      "purpose": "studio_dark, and studio_night at -4 EV",
+      "notes": "Small studio with black curtain walls and a single octabox, high contrast, 12 EV range. Reflections stay dark, which suits the dark sweep. Candidate kept. Also used by studio_night at -4 EV. Poly Haven offers only .hdr and .exr at 1K; there is no 1K JPG or Ultra HDR variant (the only JPG is a full-size tonemapped LDR preview). For spike S8, generate an Ultra HDR JPEG locally from the 1K .hdr.",
       "variants": {
         "booth": {
           "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_03_1k.hdr",
           "format": "hdr",
-          "sha256": null,
-          "bytes": null
+          "resolution": "1k",
+          "sha256": "30933d55e45f0795daf49f3cbefbe0e5ebcb821ee04fb0a2818c02ffc3938817",
+          "bytes": 1686299
         },
         "queue": {
           "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/exr/4k/studio_small_03_4k.exr",
           "format": "exr",
-          "sha256": null,
-          "bytes": null
+          "resolution": "4k",
+          "sha256": "fbaa5f64cdfddcf2ebbca7aee43457fac74b5f8b0f2755a65185eaa5d9f8e371",
+          "bytes": 21899432
         }
-      },
-      "notes": "Also used by studio_night at -4 EV."
+      }
     },
     {
       "id": "hdri_workshop",
       "kind": "hdri",
       "label": "Workshop",
       "source": "Poly Haven",
-      "sourceId": "industrial_workshop_foundry",
-      "page": "https://polyhaven.com/a/industrial_workshop_foundry",
+      "sourceId": "university_workshop",
+      "page": "https://polyhaven.com/a/university_workshop",
       "license": "CC0-1.0",
-      "verified": false,
+      "licenseUrl": "https://polyhaven.com/license",
+      "verified": true,
+      "checked": "2026-11-24",
+      "purpose": "workshop: shop interior with a shadow catcher",
+      "notes": "Swapped from industrial_workshop_foundry. The foundry has a saturated green floor with yellow lane markings that dominate the lower hemisphere and would cast green onto parts and fill the background behind the shadow catcher. university_workshop is a spacious school shop with workbenches and a neutral concrete floor under skylights (5400 K, 8 EV range), which reads as a high school engineering shop. Its 4K EXR is 85.5 MB. Poly Haven offers only .hdr and .exr at 1K; there is no 1K JPG or Ultra HDR variant (the only JPG is a full-size tonemapped LDR preview). For spike S8, generate an Ultra HDR JPEG locally from the 1K .hdr.",
       "variants": {
         "booth": {
-          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/industrial_workshop_foundry_1k.hdr",
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/university_workshop_1k.hdr",
           "format": "hdr",
-          "sha256": null,
-          "bytes": null
+          "resolution": "1k",
+          "sha256": "a125ada38fc602025326f29b68df09531bb16f899f1973b03d9ac5ac98142548",
+          "bytes": 1702577
         },
         "queue": {
-          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/exr/4k/industrial_workshop_foundry_4k.exr",
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/exr/4k/university_workshop_4k.exr",
           "format": "exr",
-          "sha256": null,
-          "bytes": null
+          "resolution": "4k",
+          "sha256": "db140b5bd170c533803e6782b02077482c1b3eecb6981821aa8414f240bb4760",
+          "bytes": 85513130
         }
       }
     },
@@ -87,19 +105,25 @@
       "sourceId": "kloofendal_overcast_puresky",
       "page": "https://polyhaven.com/a/kloofendal_overcast_puresky",
       "license": "CC0-1.0",
-      "verified": false,
+      "licenseUrl": "https://polyhaven.com/license",
+      "verified": true,
+      "checked": "2026-11-24",
+      "purpose": "outdoor_overcast: soft daylight with a shadow catcher",
+      "notes": "Overcast sky, low contrast, 6 EV range. The pure-sky version has the ground replaced by a plain fill, so the shadow catcher sits on a clean horizon without rocks and bushes at the wrong scale behind small parts (the non-pure-sky kloofendal_overcast has scrubland at camera height). Candidate kept. Poly Haven offers only .hdr and .exr at 1K; there is no 1K JPG or Ultra HDR variant (the only JPG is a full-size tonemapped LDR preview). For spike S8, generate an Ultra HDR JPEG locally from the 1K .hdr.",
       "variants": {
         "booth": {
           "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_overcast_puresky_1k.hdr",
           "format": "hdr",
-          "sha256": null,
-          "bytes": null
+          "resolution": "1k",
+          "sha256": "5f98aa01d43a49cd899299751a978b3e5559a76300198b5dd2d9c68ecc4ad130",
+          "bytes": 1174053
         },
         "queue": {
           "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/exr/4k/kloofendal_overcast_puresky_4k.exr",
           "format": "exr",
-          "sha256": null,
-          "bytes": null
+          "resolution": "4k",
+          "sha256": "2b3663f9bebedaef70b6facfcc6e4f332a960a3ea7c46188287ebe1a618f9b3e",
+          "bytes": 69187040
         }
       }
     },
@@ -108,25 +132,34 @@
       "kind": "texture",
       "label": "Birch plywood faces",
       "source": "ambientCG",
-      "sourceId": null,
-      "page": null,
+      "sourceId": "Wood048",
+      "page": "https://ambientcg.com/a/Wood048",
       "license": "CC0-1.0",
-      "verified": false,
-      "notes": "Faces only; plies on cut edges are out of scope for v1. Candidate: an ambientCG plywood scan (Plywood series). Pick the scan, then fill in sourceId and the variant URLs.",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "verified": true,
+      "checked": "2026-11-24",
+      "maps": {
+        "color": "Color",
+        "roughness": "Roughness",
+        "normal": "NormalGL"
+      },
+      "physicalSizeCm": 80,
+      "grainAxis": "u",
+      "notes": "Pale wood with the broad wavy figure of a rotary-cut face veneer, the look of a birch plywood sheet. ambientCG has no birch plywood face scan (its 'plywood' scans Wood087 to Wood089 show the ply edges). Faces only; plies on cut edges are out of scope for v1.",
       "variants": {
         "booth": {
-          "url": null,
+          "url": "https://ambientcg.com/get?file=Wood048_1K-JPG.zip",
           "format": "zip",
           "resolution": "1K-JPG",
-          "sha256": null,
-          "bytes": null
+          "sha256": "e2e8e566eea583c426e0c63c648d53191e4d63e7ceb69470005ff42ac2eb1017",
+          "bytes": 7042735
         },
         "queue": {
-          "url": null,
+          "url": "https://ambientcg.com/get?file=Wood048_2K-JPG.zip",
           "format": "zip",
           "resolution": "2K-JPG",
-          "sha256": null,
-          "bytes": null
+          "sha256": "386f612987368e3eced0de34cd37575bdc101d612784f55bec0d420612b47f3e",
+          "bytes": 24411318
         }
       }
     },
@@ -135,25 +168,34 @@
       "kind": "texture",
       "label": "MDF",
       "source": "ambientCG",
-      "sourceId": null,
-      "page": null,
+      "sourceId": "Wood037",
+      "page": "https://ambientcg.com/a/Wood037",
       "license": "CC0-1.0",
-      "verified": false,
-      "notes": "Flat, nearly featureless. Candidate: a flat fiberboard or cardboard-like scan. Pick the scan, then fill in sourceId and the variant URLs.",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "verified": true,
+      "checked": "2026-11-24",
+      "maps": {
+        "color": "Color",
+        "roughness": "Roughness",
+        "normal": "NormalGL"
+      },
+      "physicalSizeCm": null,
+      "grainAxis": null,
+      "notes": "No MDF or fiberboard scan exists on ambientCG. Wood037 is a flat, even brown board surface with only faint marks and no visible grain, the closest match. Cardboard scans were rejected (yellow, creased). No grain direction; any rotation works.",
       "variants": {
         "booth": {
-          "url": null,
+          "url": "https://ambientcg.com/get?file=Wood037_1K-JPG.zip",
           "format": "zip",
           "resolution": "1K-JPG",
-          "sha256": null,
-          "bytes": null
+          "sha256": "f9eccbec391d328cb951d2ae4d5d2b08f1872cc181b2a872e03dfdb8564a8df4",
+          "bytes": 7326402
         },
         "queue": {
-          "url": null,
+          "url": "https://ambientcg.com/get?file=Wood037_2K-JPG.zip",
           "format": "zip",
           "resolution": "2K-JPG",
-          "sha256": null,
-          "bytes": null
+          "sha256": "77ba404edf8dfe549caf3daf3d9ecdd6ff9e98908f26a5a24db85dbf55a7e845",
+          "bytes": 27115438
         }
       }
     },
@@ -162,25 +204,34 @@
       "kind": "texture",
       "label": "Walnut",
       "source": "ambientCG",
-      "sourceId": null,
-      "page": null,
+      "sourceId": "Wood027",
+      "page": "https://ambientcg.com/a/Wood027",
       "license": "CC0-1.0",
-      "verified": false,
-      "notes": "Grain runs along each part's longest bounding-box axis. Candidate: a dark open-grain ambientCG Wood scan. Pick the scan, then fill in sourceId and the variant URLs.",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "verified": true,
+      "checked": "2026-11-24",
+      "maps": {
+        "color": "Color",
+        "roughness": "Roughness",
+        "normal": "NormalGL"
+      },
+      "physicalSizeCm": null,
+      "grainAxis": "u",
+      "notes": "No species-tagged walnut scan on ambientCG. Wood027 is a dark chocolate-brown hardwood with fine, straight, low-contrast grain, close to natural walnut. Wood051 (darker, grey 'espresso' stain, cathedral figure) was the runner-up.",
       "variants": {
         "booth": {
-          "url": null,
+          "url": "https://ambientcg.com/get?file=Wood027_1K-JPG.zip",
           "format": "zip",
           "resolution": "1K-JPG",
-          "sha256": null,
-          "bytes": null
+          "sha256": "99e7a2ff0b4ead60e9350463b1551223ae5665930cae9f4b7be56d8a03768fbf",
+          "bytes": 6553649
         },
         "queue": {
-          "url": null,
+          "url": "https://ambientcg.com/get?file=Wood027_2K-JPG.zip",
           "format": "zip",
           "resolution": "2K-JPG",
-          "sha256": null,
-          "bytes": null
+          "sha256": "ff92d5e2d5994c59e1c104da5bb6b8c421f3bb76b7884fc4d17703dc81d9e829",
+          "bytes": 23514932
         }
       }
     },
@@ -189,25 +240,34 @@
       "kind": "texture",
       "label": "Maple",
       "source": "ambientCG",
-      "sourceId": null,
-      "page": null,
+      "sourceId": "Wood095",
+      "page": "https://ambientcg.com/a/Wood095",
       "license": "CC0-1.0",
-      "verified": false,
-      "notes": "Grain runs along each part's longest bounding-box axis. Candidate: a pale tight-grain ambientCG Wood scan. Pick the scan, then fill in sourceId and the variant URLs.",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "verified": true,
+      "checked": "2026-11-24",
+      "maps": {
+        "color": "Color",
+        "roughness": "Roughness",
+        "normal": "NormalGL"
+      },
+      "physicalSizeCm": null,
+      "grainAxis": "u",
+      "notes": "No species-tagged maple scan on ambientCG. Wood095 is pale, fine and subtle with little figure, like hard maple.",
       "variants": {
         "booth": {
-          "url": null,
+          "url": "https://ambientcg.com/get?file=Wood095_1K-JPG.zip",
           "format": "zip",
           "resolution": "1K-JPG",
-          "sha256": null,
-          "bytes": null
+          "sha256": "04acff5a13e8ada6749b58ff5f6c49402692aadbfde87d65b06d35d70a9601d8",
+          "bytes": 3882297
         },
         "queue": {
-          "url": null,
+          "url": "https://ambientcg.com/get?file=Wood095_2K-JPG.zip",
           "format": "zip",
           "resolution": "2K-JPG",
-          "sha256": null,
-          "bytes": null
+          "sha256": "89baf84c1c02dc5ca435896559ac2f53e6d6a2991f602aea43cafe83868dd1fc",
+          "bytes": 12931993
         }
       }
     },
@@ -216,25 +276,34 @@
       "kind": "texture",
       "label": "Birch, solid",
       "source": "ambientCG",
-      "sourceId": null,
-      "page": null,
+      "sourceId": "Wood090A",
+      "page": "https://ambientcg.com/a/Wood090A",
       "license": "CC0-1.0",
-      "verified": false,
-      "notes": "Grain runs along each part's longest bounding-box axis. Candidate: a pale yellow ambientCG Wood scan. Pick the scan, then fill in sourceId and the variant URLs.",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "verified": true,
+      "checked": "2026-11-24",
+      "maps": {
+        "color": "Color",
+        "roughness": "Roughness",
+        "normal": "NormalGL"
+      },
+      "physicalSizeCm": 140,
+      "grainAxis": "u",
+      "notes": "Tagged birch on ambientCG (the only species-specific match among the eight woods). It is an edge-glued birch countertop, so narrow strips run along the grain; on parts it reads as glued-up birch board. Wood090B, Wood091A and Wood091B are siblings if a different strip layout is wanted. The zip also carries an AmbientOcclusion map.",
       "variants": {
         "booth": {
-          "url": null,
+          "url": "https://ambientcg.com/get?file=Wood090A_1K-JPG.zip",
           "format": "zip",
           "resolution": "1K-JPG",
-          "sha256": null,
-          "bytes": null
+          "sha256": "bb01c66af32d6b189aea56d6c4e533555038032c335f784241adca656138e245",
+          "bytes": 4606245
         },
         "queue": {
-          "url": null,
+          "url": "https://ambientcg.com/get?file=Wood090A_2K-JPG.zip",
           "format": "zip",
           "resolution": "2K-JPG",
-          "sha256": null,
-          "bytes": null
+          "sha256": "4e12abb55ef36843ace29ae0211f2c90b49625cdbf6e2f43210b226bde2dc205",
+          "bytes": 16878767
         }
       }
     },
@@ -243,25 +312,34 @@
       "kind": "texture",
       "label": "Pine",
       "source": "ambientCG",
-      "sourceId": null,
-      "page": null,
+      "sourceId": "Wood096",
+      "page": "https://ambientcg.com/a/Wood096",
       "license": "CC0-1.0",
-      "verified": false,
-      "notes": "Grain runs along each part's longest bounding-box axis. Candidate: a strong-grain pine ambientCG Wood scan. Pick the scan, then fill in sourceId and the variant URLs.",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "verified": true,
+      "checked": "2026-11-24",
+      "maps": {
+        "color": "Color",
+        "roughness": "Roughness",
+        "normal": "NormalGL"
+      },
+      "physicalSizeCm": 50,
+      "grainAxis": "v",
+      "notes": "Tagged softwood with knots and clear growth rings, the look of pine boards. Note the grain runs vertically in the image (grainAxis v), unlike the other woods.",
       "variants": {
         "booth": {
-          "url": null,
+          "url": "https://ambientcg.com/get?file=Wood096_1K-JPG.zip",
           "format": "zip",
           "resolution": "1K-JPG",
-          "sha256": null,
-          "bytes": null
+          "sha256": "3aa0d5cddd866f5993c03a1a9bb036c1f7e82695cdf40f765cbea9faf91684ef",
+          "bytes": 5358165
         },
         "queue": {
-          "url": null,
+          "url": "https://ambientcg.com/get?file=Wood096_2K-JPG.zip",
           "format": "zip",
           "resolution": "2K-JPG",
-          "sha256": null,
-          "bytes": null
+          "sha256": "2082aa6b88ed87e3d056970249e0bb2785e76e80e680f4f9351385969fed7d9d",
+          "bytes": 19620619
         }
       }
     },
@@ -270,27 +348,41 @@
       "kind": "texture",
       "label": "Generic fine grain",
       "source": "ambientCG",
-      "sourceId": null,
-      "page": null,
+      "sourceId": "Wood021",
+      "page": "https://ambientcg.com/a/Wood021",
       "license": "CC0-1.0",
-      "verified": false,
-      "notes": "Tinted per family for balsa and basswood, which have no CC0 scan. Candidate: a low-contrast fine-grain ambientCG Wood scan. Pick the scan, then fill in sourceId and the variant URLs.",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "verified": true,
+      "checked": "2026-11-24",
+      "maps": {
+        "color": "Color",
+        "roughness": "Roughness",
+        "normal": "NormalGL"
+      },
+      "physicalSizeCm": null,
+      "grainAxis": "u",
+      "notes": "Shared by balsa and basswood, which have no CC0 scan on ambientCG. Wood021 is a pale, very low-contrast fine grain. Tint plan: divide the color map by its mean color so it averages to white, then multiply by the family tint (balsa 236,222,190; basswood 230,212,176). Balsa may also want the grain contrast reduced further; that needs a per-family contrast value that materials.json does not have yet.",
       "variants": {
         "booth": {
-          "url": null,
+          "url": "https://ambientcg.com/get?file=Wood021_1K-JPG.zip",
           "format": "zip",
           "resolution": "1K-JPG",
-          "sha256": null,
-          "bytes": null
+          "sha256": "e4a7741c154314390a45acf946e3ca41c77137269c95ef520334243d7999fc82",
+          "bytes": 6404630
         },
         "queue": {
-          "url": null,
+          "url": "https://ambientcg.com/get?file=Wood021_2K-JPG.zip",
           "format": "zip",
           "resolution": "2K-JPG",
-          "sha256": null,
-          "bytes": null
+          "sha256": "5fa67f86a695f38e9617d859299cb8748c73e1844421e18f51e11cb93885d514",
+          "bytes": 22926535
         }
       }
     }
-  ]
+  ],
+  "hostNotes": {
+    "dl.polyhaven.org": "Poly Haven's file host; the URLs come from api.polyhaven.com/files/<id>.",
+    "ambientcg.com": "ambientCG's canonical download endpoint, https://ambientcg.com/get?file=<file>.",
+    "acg-download.struffelproductions.com": "ambientCG's download CDN. ambientcg.com/get answers with a 302 to this host, so it must be allowed for the redirect hop. The manifest keeps the canonical ambientcg.com URL."
+  }
 }

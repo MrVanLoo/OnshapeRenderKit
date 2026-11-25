@@ -10,7 +10,8 @@ Rules (CLAUDE.md): binaries never enter git, CC0 only unless Bill approves anoth
 (the asset then carries "approvedBy"), and only hosts in "allowedHosts" are contacted.
 A variant with a recorded sha256 must match it. A variant without one is downloaded only with
 --record, which writes the hash and size into the manifest so later fetches are verified.
-Variants without a URL are skipped and reported. Standard library only.
+Variants without a URL are skipped and reported. Every redirect hop must stay on https and on an
+allowed host, and no single file may exceed --max-mb (default 150 MiB). Standard library only.
 """
 
 from __future__ import annotations
@@ -19,12 +20,11 @@ import argparse
 import hashlib
 import json
 import os
-import shutil
 import sys
 import tempfile
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -107,17 +107,49 @@ def plan(m: Dict[str, Any], consumers: Tuple[str, ...], only: Optional[List[str]
     return out
 
 
-def download(url: str, dest: Path, expected_sha: Optional[str]) -> Tuple[str, int]:
+MAX_BYTES = 150 * 1024 * 1024
+
+
+class _HostCheckingRedirects(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only if it stays on https and on an allowed host."""
+
+    def __init__(self, allowed_hosts: Set[str]) -> None:
+        super().__init__()
+        self.allowed_hosts = allowed_hosts
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        u = urlparse(newurl)
+        if u.scheme != "https" or u.hostname not in self.allowed_hosts:
+            raise AssetError(f"{req.full_url} redirected to {u.scheme}://{u.hostname}, which is not allowed")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def download(url: str, dest: Path, expected_sha: Optional[str], allowed_hosts: Set[str],
+             max_bytes: int = MAX_BYTES) -> Tuple[str, int]:
+    """Download url to dest. Every redirect hop must be https on an allowed host, and the body
+    must not exceed max_bytes. The file only lands at dest if its hash matches expected_sha."""
     dest.parent.mkdir(parents=True, exist_ok=True)
+    opener = urllib.request.build_opener(_HostCheckingRedirects(allowed_hosts))
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     fd, tmp_name = tempfile.mkstemp(dir=dest.parent, prefix=".part-")
     tmp = Path(tmp_name)
     try:
-        with os.fdopen(fd, "wb") as out, urllib.request.urlopen(req, timeout=60) as resp:  # noqa: S310
+        with os.fdopen(fd, "wb") as out, opener.open(req, timeout=60) as resp:
             final = urlparse(resp.geturl())
-            if final.scheme != "https":
-                raise AssetError(f"{url} redirected to a non-https URL")
-            shutil.copyfileobj(resp, out, 1 << 20)
+            if final.scheme != "https" or final.hostname not in allowed_hosts:
+                raise AssetError(f"{url} ended at {final.scheme}://{final.hostname}, which is not allowed")
+            length = resp.headers.get("Content-Length")
+            if length is not None and int(length) > max_bytes:
+                raise AssetError(f"{url} is {int(length)} bytes, over the {max_bytes}-byte limit")
+            total = 0
+            while True:
+                chunk = resp.read(1 << 20)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > max_bytes:
+                    raise AssetError(f"{url} exceeded the {max_bytes}-byte limit")
+                out.write(chunk)
         digest = sha256_file(tmp)
         if expected_sha is not None and digest != expected_sha:
             raise AssetError(f"{url}: sha256 {digest} does not match the manifest's {expected_sha}")
@@ -136,6 +168,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--list", action="store_true", help="list assets and exit")
     ap.add_argument("--dry-run", action="store_true", help="print what would happen and exit")
     ap.add_argument("--record", action="store_true", help="download variants with no hash and record it")
+    ap.add_argument("--max-mb", type=int, default=MAX_BYTES // (1024 * 1024),
+                    help="refuse any single file larger than this many MiB (default 150)")
     args = ap.parse_args(argv)
 
     m = load_manifest()
@@ -164,7 +198,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"{action:13} {label}")
             continue
         try:
-            digest, size = download(v["url"], cache_path(a, consumer, v), v.get("sha256"))
+            digest, size = download(v["url"], cache_path(a, consumer, v), v.get("sha256"),
+                                    set(m["allowedHosts"]), args.max_mb * 1024 * 1024)
         except (AssetError, OSError) as e:
             print(f"FAILED        {label}: {e}", file=sys.stderr)
             failed += 1
