@@ -195,7 +195,9 @@ source. Whatever the source, two checks must pass: the published checksum file
 `blender-<version>.sha256` (from the first source that serves it, logged in the job output) must
 list the hash committed in `ci/blender-linux.env`, and the downloaded archive must match that
 hash. The committed hash was taken from the published checksum file on two independent mirrors,
-which agreed (download.blender.org itself returned 403 to plain curl from the M5). A tampered
+which agreed (download.blender.org itself returned 403 to plain curl from the M5), and the first
+CI run confirmed it: GitHub's runner got both files from download.blender.org, and the official
+checksum file listed the same hash. A tampered
 mirror would have to forge both the archive and the checksum file to the committed value, which
 it can't.
 
