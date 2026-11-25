@@ -1,0 +1,35 @@
+{
+  "synthetic": true,
+  "notice": "SYNTHETIC: hand-written for renderq unit tests, NOT recorded from Onshape. Response shapes are guesses until spikes S4/S5 record real cassettes. All ids are fake.",
+  "description": "Synchronous glTF export of a version: 307 to a download URL on the same host, then the bytes. Two counted calls.",
+  "interactions": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://cad.onshape.com/api/partstudios/d/0123456789abcdef01234567/v/1111111111111111aaaaaaaa/e/eeeeeeeeeeeeeeee00000001/gltf",
+        "query": {
+          "outputSeparateFaceNodes": "false"
+        }
+      },
+      "response": {
+        "status": 307,
+        "headers": {
+          "Location": "https://cad.onshape.com/api/documents/d/0123456789abcdef01234567/externaldata/4444444444444444dddddddd"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://cad.onshape.com/api/documents/d/0123456789abcdef01234567/externaldata/4444444444444444dddddddd"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "model/gltf-binary"
+        },
+        "base64": "Z2xURgIAAABzeW50aGV0aWMtcGxhY2Vob2xkZXItYnl0ZXM="
+      }
+    }
+  ]
+}

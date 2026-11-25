@@ -63,6 +63,12 @@
         }
       }
     },
+    "palettePins": {
+      "description": "Palette colors frozen by `gen.py --pin-all` at a Render Prep release, keyed by palette key (family.tint or family.tint.level). A pinned color never moves, and CI fails if one changes or disappears. Works for shared tint sets too, where per-tint pins aren't allowed.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){1,2}$" },
+      "additionalProperties": { "$ref": "#/$defs/rgb" }
+    },
     "reservedColors": {
       "description": "Colors no palette entry may come near, such as Onshape's default part colors. Spike S1 fills this list.",
       "type": "array",

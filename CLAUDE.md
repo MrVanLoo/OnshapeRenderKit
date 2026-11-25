@@ -30,7 +30,12 @@ before changing anything architectural. Fixture build drawings are in docs/fixtu
 - One numbered ADR per decision in docs/adr/.
 - Resolver changes start with a new vector in shared/resolver/vectors/, then both implementations.
 - Commands: `pnpm -C booth dev|test|build`, `uv run --project render-queue pytest`,
-  `python shared/codegen/gen.py --check`.
+  `uv run --project render-queue python shared/codegen/gen.py --check`.
+  Run the pytest command from the repo root: it runs every Python test in the repo (render queue,
+  codegen, shared data, FeatureScript lint) using the root `pytest.ini`. Register new test folders
+  and markers there.
+- Palette colors are pinned at each Render Prep release with `gen.py --pin-all` (ADR 0001).
+  Never move or remove a pinned color; add a new tint instead. CI enforces this.
 - Work in small pull requests, one phase step at a time. Keep main protected and CI green.
 
 ## Where you're running

@@ -36,11 +36,8 @@ brew_install python@3.12 python3.12
 brew_install pnpm pnpm
 
 # Blender and ffmpeg aren't installed here; report them so nothing is silently missing.
-if [ -x /Applications/Blender.app/Contents/MacOS/Blender ]; then
-  echo "Blender: $(/Applications/Blender.app/Contents/MacOS/Blender --version 2>/dev/null | head -n 1)"
-else
-  echo "Blender: NOT FOUND. Install the LTS release from blender.org into /Applications."
-fi
+# where.sh lists every Blender install and flags the pinned LTS (ADR 0003).
+CLAUDE_PROJECT_DIR="$root" bash "$root/scripts/where.sh" | grep "^Blender"
 command -v ffmpeg >/dev/null 2>&1 && echo "ffmpeg: found" || echo "ffmpeg: NOT FOUND. Run: brew install ffmpeg"
 
 say "Render queue environment (render-queue/.venv, Python 3.12)"

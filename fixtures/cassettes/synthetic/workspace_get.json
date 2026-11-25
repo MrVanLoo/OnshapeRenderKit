@@ -1,0 +1,31 @@
+{
+  "synthetic": true,
+  "notice": "SYNTHETIC: hand-written for renderq unit tests, NOT recorded from Onshape. Response shapes are guesses until spikes S4/S5 record real cassettes. All ids are fake.",
+  "description": "A workspace-addressed read: not cacheable, so it counts every time.",
+  "interactions": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://cad.onshape.com/api/documents/d/0123456789abcdef01234567/w/2222222222222222bbbbbbbb/currentmicroversion"
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "microversion": "5555555555555555eeeeeeee"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://cad.onshape.com/api/documents/d/0123456789abcdef01234567/w/2222222222222222bbbbbbbb/currentmicroversion"
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "microversion": "5555555555555555eeeeeeee"
+        }
+      }
+    }
+  ]
+}

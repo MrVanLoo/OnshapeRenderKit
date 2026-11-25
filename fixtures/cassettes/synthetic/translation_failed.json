@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "notice": "SYNTHETIC: hand-written for renderq unit tests, NOT recorded from Onshape. Response shapes are guesses until spikes S4/S5 record real cassettes. All ids are fake.",
+  "description": "Asynchronous translation that fails on the first poll.",
+  "interactions": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://cad.onshape.com/api/translations/3333333333333333cccccccc"
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "id": "3333333333333333cccccccc",
+          "requestState": "FAILED",
+          "failureReason": "synthetic failure"
+        }
+      }
+    }
+  ]
+}
