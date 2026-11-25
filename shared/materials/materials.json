@@ -1,0 +1,517 @@
+{
+  "$schema": "./materials.schema.json",
+  "schemaVersion": 1,
+  "paletteRules": {
+    "matchTolerance": 2,
+    "minSeparation": 5,
+    "channelMin": 3,
+    "channelMax": 252,
+    "maxNudge": 16
+  },
+  "tintSets": {
+    "print_colors": {
+      "label": "Print colors",
+      "enumName": "PrintColor",
+      "tints": [
+        { "id": "white", "label": "White", "rgb": [240, 240, 236] },
+        { "id": "black", "label": "Black", "rgb": [34, 34, 36] },
+        { "id": "gray", "label": "Gray", "rgb": [140, 142, 144] },
+        { "id": "red", "label": "Red", "rgb": [200, 40, 40] },
+        { "id": "orange", "label": "Orange", "rgb": [240, 120, 30] },
+        { "id": "yellow", "label": "Yellow", "rgb": [244, 206, 40] },
+        { "id": "green", "label": "Green", "rgb": [50, 160, 80] },
+        { "id": "blue", "label": "Blue", "rgb": [40, 100, 200] },
+        { "id": "purple", "label": "Purple", "rgb": [120, 70, 170] }
+      ]
+    }
+  },
+  "families": [
+    {
+      "id": "al_machined",
+      "label": "Aluminum, machined",
+      "onshapeMaterial": { "name": "Aluminum 6061", "density_g_cm3": 2.7, "verified": false },
+      "pbr": {
+        "metalness": 1,
+        "roughness": 0.3,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.6,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": null,
+      "tints": [
+        { "id": "natural", "label": "Natural", "rgb": [196, 199, 203] }
+      ],
+      "notes": "Brushed look via anisotropy if the path tracer supports it (S8), otherwise roughness only."
+    },
+    {
+      "id": "al_anodized",
+      "label": "Aluminum, anodized",
+      "onshapeMaterial": { "name": "Aluminum 6061", "density_g_cm3": 2.7, "verified": false },
+      "pbr": {
+        "metalness": 1,
+        "roughness": 0.35,
+        "clearcoat": 0.3,
+        "clearcoatRoughness": 0.2,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": null,
+      "tintEnumName": "AnodizedColor",
+      "tints": [
+        { "id": "clear", "label": "Clear", "rgb": [182, 186, 191] },
+        { "id": "black", "label": "Black", "rgb": [38, 38, 42] },
+        { "id": "red", "label": "Red", "rgb": [168, 34, 41] },
+        { "id": "blue", "label": "Blue", "rgb": [36, 72, 160] },
+        { "id": "gold", "label": "Gold", "rgb": [196, 152, 60] },
+        { "id": "purple", "label": "Purple", "rgb": [104, 52, 140] },
+        { "id": "green", "label": "Green", "rgb": [40, 124, 72] }
+      ],
+      "notes": "Metal with a thin clearcoat."
+    },
+    {
+      "id": "steel",
+      "label": "Steel, machined",
+      "onshapeMaterial": { "name": "Steel 1018", "density_g_cm3": 7.87, "verified": false },
+      "pbr": {
+        "metalness": 1,
+        "roughness": 0.4,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": null,
+      "tints": [
+        { "id": "natural", "label": "Natural", "rgb": [140, 142, 146] }
+      ],
+      "notes": "Shafts, fasteners, gears."
+    },
+    {
+      "id": "stainless",
+      "label": "Stainless steel",
+      "onshapeMaterial": { "name": "Stainless Steel 304", "density_g_cm3": 8.0, "verified": false },
+      "pbr": {
+        "metalness": 1,
+        "roughness": 0.22,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": null,
+      "tints": [
+        { "id": "natural", "label": "Natural", "rgb": [172, 174, 178] }
+      ],
+      "notes": "Brighter, less rough than steel."
+    },
+    {
+      "id": "brass",
+      "label": "Brass",
+      "onshapeMaterial": { "name": "Brass", "density_g_cm3": 8.5, "verified": false },
+      "pbr": {
+        "metalness": 1,
+        "roughness": 0.3,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": null,
+      "tints": [
+        { "id": "natural", "label": "Natural", "rgb": [200, 164, 84] }
+      ],
+      "notes": "Bushings, fittings."
+    },
+    {
+      "id": "metal_painted",
+      "label": "Painted or powder-coated metal",
+      "onshapeMaterial": { "name": "Steel 1018", "density_g_cm3": 7.87, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.45,
+        "clearcoat": 0.2,
+        "clearcoatRoughness": 0.3,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": null,
+      "tintEnumName": "PaintColor",
+      "tints": [
+        { "id": "black", "label": "Black", "rgb": [30, 30, 32] },
+        { "id": "white", "label": "White", "rgb": [232, 232, 228] },
+        { "id": "gray", "label": "Gray", "rgb": [120, 122, 126] },
+        { "id": "red", "label": "Red", "rgb": [178, 36, 36] },
+        { "id": "blue", "label": "Blue", "rgb": [30, 70, 150] },
+        { "id": "yellow", "label": "Yellow", "rgb": [230, 180, 30] },
+        { "id": "orange", "label": "Orange", "rgb": [220, 100, 30] },
+        { "id": "green", "label": "Green", "rgb": [40, 120, 60] }
+      ],
+      "notes": "Dielectric paint over metal."
+    },
+    {
+      "id": "plastic_gloss",
+      "label": "Plastic, glossy (ABS, injection molded)",
+      "onshapeMaterial": { "name": "ABS", "density_g_cm3": 1.05, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.15,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": null,
+      "tintEnumName": "GlossColor",
+      "tints": [
+        { "id": "white", "label": "White", "rgb": [236, 236, 232] },
+        { "id": "black", "label": "Black", "rgb": [28, 28, 30] },
+        { "id": "gray", "label": "Gray", "rgb": [128, 130, 132] },
+        { "id": "red", "label": "Red", "rgb": [196, 30, 36] },
+        { "id": "orange", "label": "Orange", "rgb": [232, 108, 28] },
+        { "id": "yellow", "label": "Yellow", "rgb": [240, 196, 32] },
+        { "id": "green", "label": "Green", "rgb": [40, 150, 70] },
+        { "id": "blue", "label": "Blue", "rgb": [30, 90, 190] },
+        { "id": "purple", "label": "Purple", "rgb": [110, 60, 160] }
+      ]
+    },
+    {
+      "id": "plastic_matte",
+      "label": "PLA, 3D-printed",
+      "onshapeMaterial": { "name": "PLA", "density_g_cm3": 1.24, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.7,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": null,
+      "tintSet": "print_colors",
+      "notes": "Matte, high roughness."
+    },
+    {
+      "id": "petg_printed",
+      "label": "PETG, 3D-printed",
+      "onshapeMaterial": { "name": "PETG", "density_g_cm3": 1.27, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.25,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": null,
+      "tintSet": "print_colors",
+      "notes": "Glossier than PLA."
+    },
+    {
+      "id": "tpu_printed",
+      "label": "TPU, 3D-printed",
+      "onshapeMaterial": { "name": "TPU", "density_g_cm3": 1.21, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.8,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5,
+        "sheen": 0.3,
+        "sheenRoughness": 0.6
+      },
+      "texture": null,
+      "tintSet": "print_colors",
+      "notes": "Flexible filament look: high roughness with a soft sheen."
+    },
+    {
+      "id": "plastic_satin",
+      "label": "Plastic, satin",
+      "onshapeMaterial": { "name": "ABS", "density_g_cm3": 1.05, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.45,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": null,
+      "tintMode": "partColor",
+      "notes": "The fallback family. It takes the part's own color, not a palette tint."
+    },
+    {
+      "id": "rubber",
+      "label": "Rubber",
+      "onshapeMaterial": { "name": "Rubber", "density_g_cm3": 1.2, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.85,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5,
+        "sheen": 0.2,
+        "sheenRoughness": 0.8
+      },
+      "texture": null,
+      "tintEnumName": "RubberColor",
+      "tints": [
+        { "id": "black", "label": "Black", "rgb": [32, 32, 34] },
+        { "id": "gray", "label": "Gray", "rgb": [96, 98, 100] }
+      ],
+      "notes": "Wheels, belts, grips."
+    },
+    {
+      "id": "acrylic",
+      "label": "Acrylic, laser-cut",
+      "onshapeMaterial": { "name": "Acrylic", "density_g_cm3": 1.18, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.03,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 1.0,
+        "ior": 1.49
+      },
+      "texture": null,
+      "viewportAlpha": 0.5,
+      "tintEnumName": "AcrylicColor",
+      "tints": [
+        { "id": "clear", "label": "Clear", "rgb": [230, 234, 236] },
+        { "id": "smoke", "label": "Smoke", "rgb": [80, 82, 86] },
+        { "id": "red", "label": "Red", "rgb": [200, 30, 40] },
+        { "id": "blue", "label": "Blue", "rgb": [40, 90, 200] },
+        { "id": "green", "label": "Green", "rgb": [40, 170, 90] },
+        { "id": "orange", "label": "Orange", "rgb": [240, 120, 30] }
+      ],
+      "notes": "Transmission material. The tint drives attenuation color."
+    },
+    {
+      "id": "polycarb",
+      "label": "Polycarbonate sheet",
+      "onshapeMaterial": { "name": "Polycarbonate", "density_g_cm3": 1.2, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.05,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 1.0,
+        "ior": 1.585
+      },
+      "texture": null,
+      "viewportAlpha": 0.5,
+      "tints": [
+        { "id": "clear", "label": "Clear", "rgb": [224, 230, 232] }
+      ],
+      "notes": "FTC shielding."
+    },
+    {
+      "id": "plywood_birch",
+      "label": "Birch plywood",
+      "onshapeMaterial": { "name": "Birch plywood", "density_g_cm3": 0.68, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.6,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": "tex_plywood_birch",
+      "tints": [
+        { "id": "natural", "label": "Natural", "rgb": [214, 184, 140] }
+      ],
+      "notes": "Wood texture on the faces. Visible plies on cut edges are out of scope for v1."
+    },
+    {
+      "id": "mdf",
+      "label": "MDF",
+      "onshapeMaterial": { "name": "MDF", "density_g_cm3": 0.75, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.7,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": "tex_mdf",
+      "tints": [
+        { "id": "natural", "label": "Natural", "rgb": [176, 140, 100] }
+      ],
+      "notes": "Flat texture."
+    },
+    {
+      "id": "wood_walnut",
+      "label": "Walnut",
+      "onshapeMaterial": { "name": "Walnut", "density_g_cm3": 0.61, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.5,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": "tex_wood_walnut",
+      "tints": [
+        { "id": "natural", "label": "Natural", "rgb": [92, 62, 44] }
+      ],
+      "notes": "Dark brown, open grain."
+    },
+    {
+      "id": "wood_maple",
+      "label": "Maple",
+      "onshapeMaterial": { "name": "Maple", "density_g_cm3": 0.7, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.45,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": "tex_wood_maple",
+      "tints": [
+        { "id": "natural", "label": "Natural", "rgb": [226, 200, 160] }
+      ],
+      "notes": "Pale, tight grain."
+    },
+    {
+      "id": "wood_birch",
+      "label": "Birch, solid",
+      "onshapeMaterial": { "name": "Birch", "density_g_cm3": 0.66, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.5,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": "tex_wood_birch",
+      "tints": [
+        { "id": "natural", "label": "Natural", "rgb": [222, 196, 150] }
+      ],
+      "notes": "Pale yellow. Separate from birch plywood."
+    },
+    {
+      "id": "wood_balsa",
+      "label": "Balsa",
+      "onshapeMaterial": { "name": "Balsa", "density_g_cm3": 0.16, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.8,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": "tex_wood_fine_generic",
+      "tints": [
+        { "id": "natural", "label": "Natural", "rgb": [236, 222, 190] }
+      ],
+      "notes": "Very pale, soft look from high roughness. Tinted generic fine-grain texture."
+    },
+    {
+      "id": "wood_basswood",
+      "label": "Basswood",
+      "onshapeMaterial": { "name": "Basswood", "density_g_cm3": 0.42, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.6,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": "tex_wood_fine_generic",
+      "tints": [
+        { "id": "natural", "label": "Natural", "rgb": [230, 212, 176] }
+      ],
+      "notes": "Pale and nearly grainless. Tinted generic fine-grain texture."
+    },
+    {
+      "id": "wood_pine",
+      "label": "Pine",
+      "onshapeMaterial": { "name": "Pine", "density_g_cm3": 0.5, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.55,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": "tex_wood_pine",
+      "tints": [
+        { "id": "natural", "label": "Natural", "rgb": [220, 180, 120] }
+      ],
+      "notes": "Yellow, strong grain."
+    },
+    {
+      "id": "light",
+      "label": "Light (emissive)",
+      "onshapeMaterial": { "name": "Polycarbonate", "density_g_cm3": 1.2, "verified": false },
+      "pbr": {
+        "metalness": 0,
+        "roughness": 0.4,
+        "clearcoat": 0.0,
+        "clearcoatRoughness": 0.0,
+        "anisotropy": 0.0,
+        "transmission": 0.0,
+        "ior": 1.5
+      },
+      "texture": null,
+      "tintEnumName": "LightColor",
+      "tints": [
+        { "id": "warm_white", "label": "Warm white", "rgb": [250, 214, 170] },
+        { "id": "cool_white", "label": "Cool white", "rgb": [220, 232, 250] },
+        { "id": "red", "label": "Red", "rgb": [230, 40, 40] },
+        { "id": "green", "label": "Green", "rgb": [40, 220, 80] },
+        { "id": "blue", "label": "Blue", "rgb": [50, 90, 240] },
+        { "id": "amber", "label": "Amber", "rgb": [250, 170, 30] }
+      ],
+      "levels": {
+        "enumName": "LightBrightness",
+        "items": [
+          { "id": "low", "label": "Low", "emissiveStrength": 2.0 },
+          { "id": "medium", "label": "Medium", "emissiveStrength": 10.0 },
+          { "id": "high", "label": "High", "emissiveStrength": 40.0 }
+        ]
+      },
+      "notes": "Emissive color and strength. Glows only in renders. emissiveStrength values are placeholders until S8 and S9."
+    }
+  ],
+  "onshapeMaterialAliases": {},
+  "knownCotsColors": [],
+  "reservedColors": [],
+  "fallback": {
+    "family": "plastic_satin",
+    "transparentFamily": "acrylic"
+  }
+}

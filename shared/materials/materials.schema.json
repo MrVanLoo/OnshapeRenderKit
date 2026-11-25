@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://billvanloo.com/renderkit/materials.schema.json",
+  "title": "Render Kit material library",
+  "description": "Single source of truth for render materials. Edit materials.json, then run shared/codegen/gen.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "paletteRules", "tintSets", "families", "onshapeMaterialAliases", "knownCotsColors", "reservedColors", "fallback"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "paletteRules": {
+      "description": "Numbers codegen and both resolvers read. minSeparation is the smallest allowed max-channel distance between two palette colors; it must exceed 2 x matchTolerance so match windows never overlap.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["matchTolerance", "minSeparation", "channelMin", "channelMax", "maxNudge"],
+      "properties": {
+        "matchTolerance": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "minSeparation": { "type": "integer", "minimum": 1, "maximum": 32 },
+        "channelMin": { "type": "integer", "minimum": 1, "maximum": 127 },
+        "channelMax": { "type": "integer", "minimum": 128, "maximum": 254 },
+        "maxNudge": { "type": "integer", "minimum": 0, "maximum": 64 }
+      }
+    },
+    "tintSets": {
+      "description": "Shared tint lists, such as print_colors. A family names one with tintSet instead of listing tints.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "enumName", "tints"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1 },
+          "enumName": { "$ref": "#/$defs/enumName" },
+          "tints": { "$ref": "#/$defs/tintList" }
+        }
+      }
+    },
+    "families": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/family" }
+    },
+    "onshapeMaterialAliases": {
+      "description": "Onshape material name -> family id. Used by resolver step 3 (queue only).",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/id" }
+    },
+    "knownCotsColors": {
+      "description": "Vendor part colors (resolver step 4). Stays empty until fixture RK-05 shows which colors to add.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["vendor", "label", "rgb", "family"],
+        "properties": {
+          "vendor": { "type": "string" },
+          "label": { "type": "string" },
+          "rgb": { "$ref": "#/$defs/rgb" },
+          "family": { "$ref": "#/$defs/id" },
+          "tint": { "$ref": "#/$defs/id" }
+        }
+      }
+    },
+    "reservedColors": {
+      "description": "Colors no palette entry may come near, such as Onshape's default part colors. Spike S1 fills this list.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "rgb"],
+        "properties": {
+          "label": { "type": "string" },
+          "rgb": { "$ref": "#/$defs/rgb" }
+        }
+      }
+    },
+    "fallback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["family", "transparentFamily"],
+      "properties": {
+        "family": { "$ref": "#/$defs/id", "description": "Opaque parts with no match. Must use tintMode partColor." },
+        "transparentFamily": { "$ref": "#/$defs/id", "description": "Parts with opacity below 1 and no match: tinted clear plastic in the part's own color." }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "enumName": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+    "rgb": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 0, "maximum": 255 },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "tint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "rgb"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "type": "string", "minLength": 1 },
+        "rgb": { "$ref": "#/$defs/rgb", "description": "Nominal color in 8-bit sRGB. Codegen assigns the palette color near it." },
+        "pin": {
+          "description": "Optional fixed palette color (or, for families with levels, one per level id). Pin colors once they ship to students so later library edits can't move them.",
+          "oneOf": [
+            { "$ref": "#/$defs/rgb" },
+            { "type": "object", "propertyNames": { "$ref": "#/$defs/id" }, "additionalProperties": { "$ref": "#/$defs/rgb" } }
+          ]
+        }
+      }
+    },
+    "tintList": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/tint" }
+    },
+    "pbr": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metalness", "roughness", "clearcoat", "clearcoatRoughness", "anisotropy", "transmission", "ior"],
+      "properties": {
+        "metalness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "roughness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "clearcoat": { "type": "number", "minimum": 0, "maximum": 1 },
+        "clearcoatRoughness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "anisotropy": { "type": "number", "minimum": 0, "maximum": 1 },
+        "transmission": { "type": "number", "minimum": 0, "maximum": 1 },
+        "ior": { "type": "number", "minimum": 1, "maximum": 3 },
+        "sheen": { "type": "number", "minimum": 0, "maximum": 1 },
+        "sheenRoughness": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "family": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "onshapeMaterial", "pbr", "texture"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string" },
+        "onshapeMaterial": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "density_g_cm3", "verified"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "density_g_cm3": { "type": "number", "exclusiveMinimum": 0, "maximum": 25 },
+            "verified": { "type": "boolean", "description": "False until spike S5 confirms the exact Onshape library name." }
+          }
+        },
+        "pbr": { "$ref": "#/$defs/pbr" },
+        "texture": {
+          "description": "Asset id from shared/assets/manifest.json, or null.",
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id" }]
+        },
+        "viewportAlpha": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "description": "Appearance opacity Render Material sets. Defaults to 1." },
+        "tintMode": { "enum": ["palette", "partColor"], "description": "partColor: the family takes the part's own color and gets no palette entries." },
+        "tintSet": { "$ref": "#/$defs/id" },
+        "tintEnumName": { "$ref": "#/$defs/enumName", "description": "FeatureScript enum name for this family's own tints." },
+        "tints": { "$ref": "#/$defs/tintList" },
+        "levels": {
+          "description": "Optional brightness levels (Light family). Codegen crosses tints with levels.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enumName", "items"],
+          "properties": {
+            "enumName": { "$ref": "#/$defs/enumName" },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "label", "emissiveStrength"],
+                "properties": {
+                  "id": { "$ref": "#/$defs/id" },
+                  "label": { "type": "string" },
+                  "emissiveStrength": { "type": "number", "exclusiveMinimum": 0 }
+                }
+              }
+            }
+          }
+        }
+      },
+      "oneOf": [
+        { "required": ["tints"], "not": { "anyOf": [{ "required": ["tintSet"] }, { "required": ["tintMode"], "properties": { "tintMode": { "const": "partColor" } } }] } },
+        { "required": ["tintSet"], "not": { "anyOf": [{ "required": ["tints"] }, { "required": ["tintMode"], "properties": { "tintMode": { "const": "partColor" } } }] } },
+        { "required": ["tintMode"], "properties": { "tintMode": { "const": "partColor" } }, "not": { "anyOf": [{ "required": ["tints"] }, { "required": ["tintSet"] }, { "required": ["levels"] }] } }
+      ]
+    }
+  }
+}
