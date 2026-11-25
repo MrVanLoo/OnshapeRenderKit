@@ -1,11 +1,11 @@
-FeatureScript 0;
+FeatureScript 3132;
 // DEV ONLY. Builds the RK-02 full sampler (docs/plan.md, "Fixture build specs"). Never ships to students.
 // One swatch per family and tint (and per brightness level for Light): a diameter 40 sphere on a
 // 50 x 50 x 5 matte gray plinth, sphere center at Z 25. 60 mm grid: rows in materials.json family order
 // from Y 0, columns in tint order (tint-major, then level) from X 0. Dimensions in mm, origin
 // front-left-bottom, +Z up. Rows come from the generated RENDER_SWATCH_ROWS, so regenerate the
 // library (and this Part Studio) whenever materials.json changes.
-import(path : "onshape/std/common.fs", version : "0.0");
+import(path : "onshape/std/common.fs", version : "3132.0");
 
 // RenderMaterial.fs re-exports the generated library (RENDER_SWATCH_ROWS, enums).
 // rk-import: RenderMaterial.fs

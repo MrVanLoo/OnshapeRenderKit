@@ -45,9 +45,9 @@ OUT_PY = ROOT / "render-queue" / "src" / "renderq" / "generated" / "materials.py
 OUT_MD = ROOT / "shared" / "materials" / "palette.md"
 OUT_SVG = ROOT / "shared" / "materials" / "palette.svg"
 
-# FeatureScript std version. Phase 2 pins the real value in docs/adr/ and updates it here.
-# "0" makes Onshape reject the paste loudly instead of silently using a wrong version.
-FS_STD_VERSION = "0"
+# FeatureScript std version, pinned 2026-11-25 (docs/adr/0002-featurescript-std-version.md).
+# Bump it only as that ADR describes; lint_fs.py keeps every .fs header in step with it.
+FS_STD_VERSION = "3132"
 
 Rgb = Tuple[int, int, int]
 

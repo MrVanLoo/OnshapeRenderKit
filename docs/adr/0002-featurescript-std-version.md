@@ -1,6 +1,6 @@
 # ADR 0002: Pinning the FeatureScript std version
 
-Date: 2026-11-24. Status: **Proposed**. Bill pins the number in Phase 2's first paste session.
+Date: 2026-11-24. Status: **Accepted** (2026-11-25): std version **3132**.
 
 ## Context
 
@@ -45,7 +45,7 @@ How Bill pins it:
    `uv run --directory render-queue python ../shared/codegen/gen.py --check`.
 7. Fill in the number below, change the status to Accepted, and commit everything in one commit.
 
-Pinned version: `____` (fill in at step 7).
+Pinned version: **`3132`** (Bill read it from a new Feature Studio on 2026-11-25).
 
 ## Bumping later
 
@@ -55,7 +55,8 @@ checklist in `featurescript/README.md`, then publish a new Render Prep version.
 
 ## Consequences
 
-- Until step 7, every paste fails at line 1 on purpose. That is the expected first error.
+- Before the pin, every file carried version 0 so a paste failed at line 1 on purpose. Since 2026-11-25
+  every file carries 3132.
 - The generated library and the hand-written features always carry the same version, enforced by the
   lint in CI.
 - If Onshape ever retires the pinned version, Feature Studios keep working at their saved version,

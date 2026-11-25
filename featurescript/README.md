@@ -17,11 +17,11 @@ Onshape, so everything here is a draft until Bill pastes it into a Feature Studi
 Every guess about the std library is marked `// VERIFY:`. Run `grep -rn "VERIFY" featurescript/src featurescript/dev`
 for the list to check during the first paste session.
 
-## Before the first paste: pin the std version
+## The std version (pinned)
 
-Every file starts with `FeatureScript 0;` on purpose, so the paste fails until the version is pinned.
-Follow `docs/adr/0002-featurescript-std-version.md` (create a scratch Feature Studio, read the number on
-line 1, set it in `gen.py`, regenerate, update the headers, run the lint).
+Every file starts with `FeatureScript 3132;` and imports std `"3132.0"`, the version pinned on
+2026-11-25 (`docs/adr/0002-featurescript-std-version.md`). To bump it later, follow "Bumping later" in
+that ADR. The lint fails if any header disagrees with `FS_STD_VERSION` in `shared/codegen/gen.py`.
 
 ## Paste steps
 

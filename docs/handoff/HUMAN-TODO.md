@@ -8,8 +8,8 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 
 **Can do now (no fixtures needed)**
 - [ ] 1. [Run spike S8 on a student M4](#1-run-spike-s8-on-a-student-m4)
-- [ ] 2. [Pin the FeatureScript std version and paste-test Render Prep](#2-pin-the-featurescript-std-version-and-paste-test-render-prep)
-- [ ] 3. [Finish spike S7: where the API key lives](#3-finish-spike-s7-where-the-api-key-lives)
+- [ ] 2. [Paste-test Render Prep](#2-paste-test-render-prep) (std version pinned: 3132)
+- [ ] 3. [Store the API key in the Keychain](#3-store-the-api-key-in-the-keychain) (S7 answered)
 - [ ] 4. [Protect `main` on GitHub](#4-protect-main-on-github)
 - [ ] 5. [Run spike S3: which appearance wins](#5-run-spike-s3-which-appearance-wins)
 
@@ -41,29 +41,56 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 - The results decide whether the booth's BVH build moves to a worker, and they confirm that the
   sample rates are usable on student hardware.
 
-## 2. Pin the FeatureScript std version and paste-test Render Prep
+## 2. Paste-test Render Prep
 
-- In Onshape, create a new Feature Studio and read the version number in its first line. Record
-  it as described in [ADR 0002](../adr/0002-featurescript-std-version.md). Claude then updates
-  `FS_STD_VERSION` and regenerates the files.
+- Done 2026-11-25: the std version is pinned at **3132**
+  ([ADR 0002](../adr/0002-featurescript-std-version.md)), and every `.fs` file carries it.
 - Paste the Render Prep features onto any part using the steps in
   [featurescript/README.md](../../featurescript/README.md).
 - 24 `// VERIFY:` comments mark std-library calls that only Onshape can confirm. Note any errors
   for Claude.
 
-## 3. Finish spike S7: where the API key lives
+## 3. Store the API key in the Keychain
 
-- Decide whether to create the API key under the AAPS organization (Company settings) or your
-  own account (My Account), and whether that key draws from the 10,000-call district pool.
-- Confirm the exact cycle start date (about Aug 21) on the organization's API usage page.
-- Store the key with `renderq keys set`. It goes into the Keychain, never into git. Open
-  questions are listed in [docs/spikes/S7.md](../spikes/S7.md).
+- Done 2026-11-25 ([docs/spikes/S7.md](../spikes/S7.md)): the key is on your account and draws
+  from the district's 10,000-call pool, and the cycle starts August 21.
+- Left: on the M5, run `uv run --project render-queue renderq keys set` and paste the access and
+  secret keys at the hidden prompts. They go into the Keychain, never into git. Then
+  `renderq doctor` should stop warning about a missing key.
 
 ## 4. Protect `main` on GitHub
 
-- In [the repo's branch settings](https://github.com/MrVanLoo/OnshapeRenderKit/settings/branches),
-  add a rule for `main` that requires a pull request and passing CI checks before merging.
-- Claude can't change repo settings. CLAUDE.md already assumes `main` is protected.
+This makes GitHub refuse any change to `main` that didn't come through a pull request with green
+CI, including a mistaken direct push by Claude. Steps (about 5 minutes, using rulesets):
+
+1. Open the repo's [Rulesets page](https://github.com/MrVanLoo/OnshapeRenderKit/settings/rules):
+   **Settings → Rules → Rulesets**.
+2. Click **New ruleset → New branch ruleset**.
+3. **Ruleset name:** `Protect main`. **Enforcement status:** **Active**.
+4. Leave **Bypass list** empty, or add **Repository admin** if you want an emergency override.
+5. Under **Target branches**, click **Add target → Include default branch**. This targets `main`.
+6. Under **Rules**, set:
+   - **Restrict deletions:** on (the default).
+   - **Block force pushes:** on (the default).
+   - **Require a pull request before merging:** on. Set **Required approvals** to **0**. You're the
+     only reviewer, and GitHub never lets an author approve their own PR.
+   - **Require status checks to pass:** on. Click **Add checks** and add these four by name:
+     - `Python (codegen, pins, lint, all Python tests)`
+     - `Booth (unit tests, builds, Chromium and WebKit smoke tests)`
+     - `S8 prototype page (spike)`
+     - `Detect Blender-relevant changes`
+
+     Leave **Require branches to be up to date before merging** off, so a PR doesn't need a
+     rebase every time another one merges. Leave out the Blender smoke test, because it only runs
+     when `render-queue/` or `shared/` change.
+7. Click **Create**.
+
+To check it worked, open any PR: the merge box should list the four required checks.
+
+**If GitHub says rules won't be enforced:** protected branches on a *private* repo need GitHub
+Pro or higher. Teachers can get Pro free through
+[GitHub Education's teacher benefits](https://github.com/education/teachers). Apply, wait for
+approval, then reopen the ruleset; it starts enforcing on its own.
 
 ## 5. Run spike S3: which appearance wins
 

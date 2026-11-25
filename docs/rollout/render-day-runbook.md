@@ -189,8 +189,8 @@ Rules for link jobs, once they exist:
 - `--deliver` adds Onshape delivery uploads. TODO (spike S6): confirm the per-upload cost.
 - Keys stay in the M5's Keychain (`renderq keys set`, service `renderkit-onshape`). Never put
   them in a cloud session.
-- TODO (spike S7): confirm whether Bill's development key draws from the organization pool or his
-  personal allowance.
+- Bill's key draws from the AAPS organization's 10,000-call pool, whose cycle starts August 21
+  (spike S7). Every Render Kit call also spends from that district-wide pool.
 
 ## Quick reference
 
