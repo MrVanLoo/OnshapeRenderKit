@@ -3,9 +3,60 @@ on:
   pull_request:
   push:
     branches: [main]
+
+permissions:
+  contents: read
+
 jobs:
-  placeholder:
+  shared:
+    name: Shared core (codegen check, data tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: echo "Codegen check and test suites are added in Phase 1."
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install "jsonschema>=4.23" "pytest>=8"
+      - name: Codegen is up to date
+        run: python shared/codegen/gen.py --check
+      - name: Regenerate and diff
+        run: |
+          python shared/codegen/gen.py
+          git diff --exit-code
+      - name: Palette vectors are up to date
+        run: |
+          python shared/resolver/tools/palette_vectors.py
+          git diff --exit-code
+      - run: python -m pytest -q shared/codegen shared/tests
+
+  booth:
+    name: Booth (TypeScript resolver)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: booth/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: booth/pnpm-lock.yaml
+      - run: pnpm -C booth install --frozen-lockfile
+      - run: pnpm -C booth typecheck
+      - run: pnpm -C booth test
+
+  render-queue:
+    name: Render queue (Python resolver)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: render-queue
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest
