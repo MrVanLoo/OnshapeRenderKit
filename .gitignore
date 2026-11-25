@@ -15,3 +15,5 @@ __pycache__/
 fixtures/glb/*_fine_*.glb
 test-results/
 playwright-report/
+# Agent worktrees
+.claude/worktrees/
