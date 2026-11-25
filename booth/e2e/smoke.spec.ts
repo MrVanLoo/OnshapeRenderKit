@@ -1,0 +1,85 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { readTextChunks } from '../src/png/png-text';
+import { smokeModel } from './make-glb';
+
+interface Watch {
+  afterLoad: string[];
+  cspErrors: string[];
+  pageErrors: string[];
+}
+
+async function open(page: Page): Promise<Watch> {
+  const w: Watch = { afterLoad: [], cspErrors: [], pageErrors: [] };
+  let loaded = false;
+  page.on('load', () => {
+    loaded = true;
+  });
+  page.on('request', (r) => {
+    // blob: and data: never leave the machine; anything else after load breaks the no-network rule.
+    if (loaded && !/^(blob|data):/.test(r.url())) w.afterLoad.push(r.url());
+  });
+  page.on('console', (m) => {
+    if (/Content.Security.Policy/i.test(m.text())) w.cspErrors.push(m.text());
+  });
+  page.on('pageerror', (e) => w.pageErrors.push(String(e)));
+  const url = test.info().project.use.baseURL;
+  if (!url) throw new Error('project has no baseURL');
+  await page.goto(url);
+  await page.waitForLoadState('load');
+  return w;
+}
+
+async function loadModel(page: Page): Promise<void> {
+  const glb = await smokeModel();
+  await page.getByTestId('file-input').setInputFiles({ name: 'smoke.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(glb) });
+}
+
+const samples = async (page: Page): Promise<number> => Number(await page.getByTestId('samples').getAttribute('data-samples'));
+
+test('loads a GLB, lists parts with resolver steps, and the sample counter rises', async ({ page }) => {
+  const w = await open(page);
+  await loadModel(page);
+
+  const rows = page.getByTestId('part-row');
+  await expect(rows).toHaveCount(4);
+  await expect(page.getByTestId('model-stats')).toHaveText(/4 parts · 48 triangles/);
+
+  const row = (key: string) => page.locator(`[data-testid=part-row][data-part-key="${key}"]`);
+  await expect(row('Base plate').getByTestId('part-step')).toHaveText('palette match');
+  await expect(row('Base plate').getByTestId('part-material')).toHaveText('Aluminum, anodized, Red');
+  await expect(row('Upright').getByTestId('part-step')).toHaveText('fallback');
+  await expect(row('Window').getByTestId('part-material')).toHaveText(/Acrylic/);
+
+  // Override a part and see the list update.
+  await row('Upright').getByLabel('Material family for Upright').selectOption('brass');
+  await expect(row('Upright').getByTestId('part-step')).toHaveText('your override');
+
+  // The path tracer is sampling.
+  await expect.poll(() => samples(page), { timeout: 120_000 }).toBeGreaterThan(0);
+  const first = await samples(page);
+  await expect.poll(() => samples(page), { timeout: 120_000 }).toBeGreaterThan(first);
+
+  expect(w.pageErrors).toEqual([]);
+  expect(w.cspErrors).toEqual([]);
+  expect(w.afterLoad).toEqual([]);
+});
+
+test('saves a PNG at the output size with the provenance chunk', async ({ page }) => {
+  const w = await open(page);
+  await loadModel(page);
+  await expect(page.getByTestId('part-row')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Render', exact: true }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save PNG' }).click();
+  const file = await (await download).path();
+  const png = new Uint8Array(readFileSync(file));
+  const view = new DataView(png.buffer, png.byteOffset);
+  expect([view.getUint32(16), view.getUint32(20)]).toEqual([1920, 1080]);
+  const meta = JSON.parse(readTextChunks(png).RenderKit ?? '{}') as { boothVersion?: string; parts?: unknown[]; output?: { id: string } };
+  expect(meta.boothVersion).toMatch(/^\d+\.\d+\.\d+$/);
+  expect(meta.output?.id).toBe('slide_16x9');
+  expect(meta.parts).toHaveLength(4);
+  expect(w.afterLoad).toEqual([]);
+  expect(w.pageErrors).toEqual([]);
+});

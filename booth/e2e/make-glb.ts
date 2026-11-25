@@ -1,0 +1,83 @@
+// Builds small synthetic GLBs at test time, so no binaries go into git.
+import { Document, NodeIO } from '@gltf-transform/core';
+import { PALETTE } from '../src/generated/materials';
+
+export interface BoxSpec {
+  /** Node name; "" leaves the node unnamed. */
+  readonly name: string;
+  /** 8-bit sRGB color. */
+  readonly rgb: readonly [number, number, number];
+  readonly alpha?: number;
+  /** Center and size in meters, glTF frame (Y up). */
+  readonly center: readonly [number, number, number];
+  readonly size: readonly [number, number, number];
+}
+
+const toLinear = (c: number): number => {
+  const s = c / 255;
+  return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+};
+
+export function paletteRgb(key: string): readonly [number, number, number] {
+  const p = PALETTE.find((e) => e.key === key);
+  if (!p) throw new Error(`no palette entry ${key}`);
+  return p.rgb;
+}
+
+/** 24 vertices (flat normals), 12 triangles. */
+function boxArrays(size: readonly [number, number, number]): { pos: Float32Array; nrm: Float32Array; idx: Uint16Array } {
+  const [hx, hy, hz] = size.map((s) => s / 2) as [number, number, number];
+  const faces: Array<{ n: [number, number, number]; c: Array<[number, number, number]> }> = [
+    { n: [1, 0, 0], c: [[hx, -hy, -hz], [hx, hy, -hz], [hx, hy, hz], [hx, -hy, hz]] },
+    { n: [-1, 0, 0], c: [[-hx, -hy, hz], [-hx, hy, hz], [-hx, hy, -hz], [-hx, -hy, -hz]] },
+    { n: [0, 1, 0], c: [[-hx, hy, -hz], [-hx, hy, hz], [hx, hy, hz], [hx, hy, -hz]] },
+    { n: [0, -1, 0], c: [[-hx, -hy, hz], [-hx, -hy, -hz], [hx, -hy, -hz], [hx, -hy, hz]] },
+    { n: [0, 0, 1], c: [[-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]] },
+    { n: [0, 0, -1], c: [[hx, -hy, -hz], [-hx, -hy, -hz], [-hx, hy, -hz], [hx, hy, -hz]] },
+  ];
+  const pos: number[] = [];
+  const nrm: number[] = [];
+  const idx: number[] = [];
+  faces.forEach((f, i) => {
+    for (const c of f.c) {
+      pos.push(...c);
+      nrm.push(...f.n);
+    }
+    const b = i * 4;
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  });
+  return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), idx: new Uint16Array(idx) };
+}
+
+export async function makeBoxesGlb(boxes: readonly BoxSpec[]): Promise<Uint8Array> {
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const scene = doc.createScene('Scene');
+  for (const b of boxes) {
+    const { pos, nrm, idx } = boxArrays(b.size);
+    const material = doc
+      .createMaterial()
+      .setBaseColorFactor([toLinear(b.rgb[0]), toLinear(b.rgb[1]), toLinear(b.rgb[2]), b.alpha ?? 1])
+      .setAlphaMode((b.alpha ?? 1) < 1 ? 'BLEND' : 'OPAQUE');
+    const prim = doc
+      .createPrimitive()
+      .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(pos).setBuffer(buffer))
+      .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(nrm).setBuffer(buffer))
+      .setIndices(doc.createAccessor().setType('SCALAR').setArray(idx).setBuffer(buffer))
+      .setMaterial(material);
+    const mesh = doc.createMesh().addPrimitive(prim);
+    const node = doc.createNode(b.name).setMesh(mesh).setTranslation([...b.center]);
+    scene.addChild(node);
+  }
+  return new NodeIO().writeBinary(doc);
+}
+
+/** The smoke-test model: a palette-matched part, a fallback part, a transparent part, an unnamed part. */
+export function smokeModel(): Promise<Uint8Array> {
+  return makeBoxesGlb([
+    { name: 'Base plate', rgb: paletteRgb('al_anodized.red'), center: [0, 0.005, 0], size: [0.2, 0.01, 0.12] },
+    { name: 'Upright', rgb: [123, 45, 67], center: [-0.06, 0.06, 0], size: [0.02, 0.1, 0.06] },
+    { name: 'Window', rgb: [200, 210, 220], alpha: 0.5, center: [0.05, 0.05, 0], size: [0.06, 0.08, 0.004] },
+    { name: '', rgb: [60, 60, 60], center: [0.07, 0.02, 0.04], size: [0.03, 0.03, 0.03] },
+  ]);
+}
