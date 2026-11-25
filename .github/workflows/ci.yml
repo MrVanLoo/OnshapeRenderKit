@@ -8,28 +8,48 @@ permissions:
   contents: read
 
 jobs:
-  shared:
-    name: Shared core (codegen check, data tests)
+  python:
+    name: Python (codegen, pins, lint, all Python tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - run: python -m pip install "jsonschema>=4.23" "pytest>=8"
+          fetch-depth: 0 # the pin check compares against the base branch
+      - uses: astral-sh/setup-uv@v5
+        with:
+          cache-dependency-glob: render-queue/uv.lock
+      - run: uv python install 3.12
+      - run: uv sync --locked --project render-queue
       - name: Codegen is up to date
-        run: python shared/codegen/gen.py --check
+        run: uv run --project render-queue python shared/codegen/gen.py --check
       - name: Regenerate and diff
         run: |
-          python shared/codegen/gen.py
+          uv run --project render-queue python shared/codegen/gen.py
           git diff --exit-code
       - name: Palette vectors are up to date
         run: |
-          python shared/resolver/tools/palette_vectors.py
+          uv run --project render-queue python shared/resolver/tools/palette_vectors.py
           git diff --exit-code
-      - run: python -m pytest -q shared/codegen shared/tests featurescript/tools
+      - name: Pinned palette colors never move
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: |
+          if git cat-file -e "$BASE:shared/materials/materials.json" 2>/dev/null; then
+            git show "$BASE:shared/materials/materials.json" > "$RUNNER_TEMP/base-materials.json"
+            uv run --project render-queue python shared/codegen/gen.py --check-pins "$RUNNER_TEMP/base-materials.json"
+          else
+            echo "No earlier materials.json at $BASE; nothing to compare."
+          fi
       - name: FeatureScript static lint
-        run: python featurescript/tools/lint_fs.py
+        run: uv run --project render-queue python featurescript/tools/lint_fs.py
+      - name: All Python tests (root pytest.ini)
+        run: uv run --project render-queue pytest
+      - name: Render queue ruff and mypy
+        working-directory: render-queue
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run mypy
 
   booth:
     name: Booth (TypeScript resolver)
@@ -47,19 +67,3 @@ jobs:
       - run: pnpm -C booth install --frozen-lockfile
       - run: pnpm -C booth typecheck
       - run: pnpm -C booth test
-
-  render-queue:
-    name: Render queue (Python resolver)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: render-queue
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - run: uv python install 3.12
-      - run: uv sync --locked
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run mypy
-      - run: uv run pytest
