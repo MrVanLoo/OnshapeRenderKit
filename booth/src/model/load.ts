@@ -6,7 +6,9 @@ import { GLTFLoader, type GLTF, type GLTFParser } from 'three/examples/jsm/loade
 import { threeBoxToPreset, type Box3Like, type Vec3 } from '../framing/framing';
 import { mergePrimitivesPerPart } from '../glb/merge';
 import { normalize, type NormalizeResult } from '../glb/normalize';
+import { preloadWoodTextures } from '../materials/wood';
 import { resolve, toSrgb8 } from '../resolver/resolve';
+import { applyWoodCoords } from '../uv/wood-geometry';
 import { partKey, type PartInfo, type PrimitiveInfo } from './parts';
 
 export interface LoadedModel {
@@ -101,6 +103,11 @@ export async function loadGlb(input: Uint8Array): Promise<LoadedModel> {
     const triangles = g.prims.reduce((n, p) => n + p.triangles, 0);
     return { key: partKey(g.name, box, triangles), name: g.name, triangles, bbox: box, primitives: g.prims };
   });
+
+  // Wood coordinates for every part, so any part can be switched to a wood family later
+  // (shared/materials/WOOD.md), and the embedded wood maps decoded before materials are built.
+  for (const part of parts) applyWoodCoords(part.primitives.map((p) => meshes[p.index]!), part.key);
+  await preloadWoodTextures();
 
   return {
     root,

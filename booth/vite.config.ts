@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { boothWood } from './scripts/wood-plugin.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '..');
@@ -121,6 +122,7 @@ export default defineConfig(({ command, mode }) => {
     define: { __BOOTH_VERSION__: JSON.stringify(pkg.version) },
     plugins: [
       boothAssets(),
+      boothWood(repo), // wood maps from the texture zips (shared/materials/WOOD.md)
       csp(command === 'serve' ? 'dev' : single ? 'single' : 'build'),
       ...(single ? [viteSingleFile(), singleFinish(join(here, outDir))] : []),
     ],

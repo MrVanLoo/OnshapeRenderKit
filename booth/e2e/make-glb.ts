@@ -81,3 +81,19 @@ export function smokeModel(): Promise<Uint8Array> {
     { name: '', rgb: [60, 60, 60], center: [0.07, 0.02, 0.04], size: [0.03, 0.03, 0.03] },
   ]);
 }
+
+/**
+ * Wood boards in palette colors, so each resolves to its wood family by palette match. Long axes
+ * differ (x, z, and an upright along y) so the grain direction shows (shared/materials/WOOD.md).
+ */
+export function woodModel(): Promise<Uint8Array> {
+  return makeBoxesGlb([
+    { name: 'Pine shelf', rgb: paletteRgb('wood_pine.natural'), center: [0, 0.01, 0], size: [0.24, 0.02, 0.08] },
+    { name: 'Walnut rail', rgb: paletteRgb('wood_walnut.natural'), center: [0, 0.035, -0.06], size: [0.24, 0.03, 0.03] },
+    { name: 'Maple block', rgb: paletteRgb('wood_maple.natural'), center: [-0.08, 0.045, 0.01], size: [0.05, 0.05, 0.05] },
+    { name: 'Basswood post', rgb: paletteRgb('wood_basswood.natural'), center: [0.1, 0.1, 0.02], size: [0.025, 0.16, 0.025] },
+    { name: 'Balsa stick', rgb: paletteRgb('wood_balsa.natural'), center: [0.02, 0.026, 0.02], size: [0.12, 0.012, 0.012] },
+    { name: 'Birch plywood', rgb: paletteRgb('plywood_birch.natural'), center: [0, 0.003, 0.09], size: [0.2, 0.006, 0.06] },
+    { name: 'MDF base', rgb: paletteRgb('mdf.natural'), center: [-0.06, 0.065, -0.03], size: [0.08, 0.01, 0.05] },
+  ]);
+}
