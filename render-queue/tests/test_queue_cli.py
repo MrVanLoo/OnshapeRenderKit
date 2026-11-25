@@ -244,7 +244,7 @@ def test_dry_run_prints_estimate_only(fakes: Fakes, sample_glb: Path) -> None:
     cli("add-glb", str(sample_glb))
     code, out = cli("run", "--dry-run")
     assert code == 0
-    assert "job 1: 3 view(s) 3m 00s" in out
+    assert "job 1: 3 view(s) 2m 15s" in out
     assert queue().get(1).status == JobStatus.QUEUED
     assert fakes.calls == 0
 

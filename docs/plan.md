@@ -484,7 +484,7 @@ The job proves the scene builds and renders. It doesn't judge the look, because 
 
 ## Onshape API budget
 
-Plan for 2,500 calls a year and treat each one as spent money. After development and a reserve, that leaves roughly 250 link-based render jobs a year. GLB jobs are unlimited because they make no calls, which is why the GLB road is the default for students.
+Plan for 2,500 calls a year and treat each one as spent money. Bill confirmed on November 25, 2026 that the API allowance belongs to the AAPS organization: 10,000 calls a year, shared by everyone in the district, with a billing cycle that starts around August 21 (day 96 of 365 that day, 0 calls used). Render Kit keeps its own 2,500-call budget inside that pool, because other district users draw from it too and a 402 stops everyone. Details in `docs/spikes/S7.md`. After development and a reserve, that leaves roughly 250 link-based render jobs a year. GLB jobs are unlimited because they make no calls, which is why the GLB road is the default for students.
 
 ### Rules that shape the design
 
@@ -496,6 +496,8 @@ From Onshape's [API limits page](https://onshape-public.github.io/docs/auth/limi
 - When the allocation runs out, every call fails with HTTP 402 until the next cycle.
 
 It's unclear whether each classroom gets its own 2,500-call pool. Spike S7 asks Onshape's education team. If each one does, use a classroom-owned key per class in production and Bill's personal key for development.
+
+Update, November 25, 2026: the AAPS organization's usage page shows one pool of 10,000 calls a year for the whole organization. Whether Bill's development key counts against that pool or his own personal allowance depends on where the key is created (Company settings or My Account). That part of S7 is still open; see `docs/spikes/S7.md`.
 
 ### Yearly plan
 

@@ -256,7 +256,7 @@ def run(
         typer.echo("nothing queued")
         return
     est = RunEstimate([estimate_job(j.spec, ctx.presets, ctx.config.estimate, j.id, preset) for j in jobs])
-    typer.echo("Estimated render time (placeholder numbers until spike S9):")
+    typer.echo("Estimated render time (from spike S9 on the M5; see docs/spikes/S9.md):")
     for e in est.jobs:
         tt = (
             f", turntable {e.turntable_frames} frames {fmt_duration(e.turntable_seconds)}" if e.turntable_frames else ""
@@ -358,7 +358,11 @@ def budget() -> None:
     y = ledger.year()
     used = ledger.used()
     typer.echo(f"Budget year {y.start} to {y.end} (year_start {api.year_start})")
-    typer.echo(f"Allocation {api.annual_allocation}, cap {cap}. Used {used}, left {max(0, cap - used)}.")
+    typer.echo(
+        f"Render Kit budget {api.annual_allocation} (of the organization's {api.org_allocation}), cap {cap}. "
+        f"Used {used}, left {max(0, cap - used)}."
+    )
+    typer.echo("Other AAPS users share the organization's pool; Onshape's usage page shows the total.")
     endpoints = ledger.by_endpoint()
     if not endpoints:
         typer.echo("No calls recorded this year.")
