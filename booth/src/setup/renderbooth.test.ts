@@ -24,8 +24,9 @@ function part(name: string, rgb: Rgb, bbox: Box3Like = { min: [0, 0, 0], max: [0
 
 describe('part keys', () => {
   it('uses the node name when there is one', () => {
-    expect(partKey('Bracket <1>', { min: [0, 0, 0], max: [1, 1, 1] }, 10)).toBe('n:Bracket <1>');
-    expect(partKey('  Plate ', { min: [0, 0, 0], max: [1, 1, 1] }, 10)).toBe('n:Plate');
+    expect(partKey('Bracket <1>', { min: [0, 0, 0], max: [1, 1, 1] }, 10)).toBe('Bracket <1>');
+    expect(partKey('  Plate ', { min: [0, 0, 0], max: [1, 1, 1] }, 10)).toBe('  Plate ');
+    expect(partKey('   ', { min: [0, 0, 0], max: [1, 1, 1] }, 10)).toMatch(/^h:/);
   });
 
   it('hashes bbox and triangle count when the name is missing', () => {
@@ -62,7 +63,7 @@ describe('effectiveChoice', () => {
 
   it('prefers a part override over a color override', () => {
     const o: Overrides = {
-      parts: { 'n:Arm': { family: 'steel', tint: 'natural', level: null } },
+      parts: { 'Arm': { family: 'steel', tint: 'natural', level: null } },
       colors: { '#7b2d43': { family: 'rubber', tint: 'black', level: null } },
     };
     expect(effectiveChoice(p, prim, o).source).toBe('part_override');
@@ -77,7 +78,7 @@ describe('.renderbooth.json', () => {
   const state: SceneState = {
     ...defaultSceneState(),
     overrides: {
-      parts: { 'n:Wheel': { family: 'rubber', tint: 'gray', level: null }, 'h:0badf00d': { family: 'light', tint: 'red', level: 'high' } },
+      parts: { 'Wheel': { family: 'rubber', tint: 'gray', level: null }, 'h:0badf00d': { family: 'light', tint: 'red', level: 'high' } },
       colors: { '#7b2d43': { family: 'acrylic', tint: 'smoke', level: null } },
     },
     camera: { view: 'custom', azimuthDeg: 120, elevationDeg: 30, focalLengthMm: 85, margin: 0.2 },
@@ -98,12 +99,30 @@ describe('.renderbooth.json', () => {
 
   it('writes override keys in sorted order so diffs stay small', () => {
     const json = JSON.parse(serialize(state, '0.1.0')) as { overrides: Record<string, unknown> };
-    expect(Object.keys(json.overrides)).toEqual(['h:0badf00d', 'n:Wheel']);
+    expect(Object.keys(json.overrides)).toEqual(['Wheel', 'h:0badf00d']);
+  });
+
+  it('reads the render queue sidecar shape (no format key, unknown keys ignored)', () => {
+    const r = parse(
+      JSON.stringify({
+        schemaVersion: 1,
+        overrides: { 'Base plate': { family: 'al_anodized', tint: 'blue', level: null } },
+        camera: { view: 'front', azimuthDeg: 0, elevationDeg: 0, focalLengthMm: 50, margin: 0.08 },
+        environment: { id: 'workshop', rotationDeg: 45, backdrop: { enabled: false, rgb: [128, 128, 128] }, shadowCatcher: true },
+        output: { id: 'square', quality: 'good' },
+        queueOnly: { anything: true },
+      }),
+    );
+    expect(r.warnings).toEqual([]);
+    expect(r.state.overrides.parts).toEqual({ 'Base plate': { family: 'al_anodized', tint: 'blue', level: null } });
+    expect(r.state.environment.rotationDeg).toBe(45);
+    expect(r.state.output).toEqual({ id: 'square', quality: 'good' });
   });
 
   it('rejects files that are not renderbooth files', () => {
     expect(() => parse('nope')).toThrow(/JSON/);
-    expect(() => parse('{"format":"other"}')).toThrow(/not a .renderbooth.json/);
+    expect(() => parse('{"format":"other","schemaVersion":1}')).toThrow(/not a .renderbooth.json/);
+    expect(() => parse('{}')).toThrow(/not a .renderbooth.json/);
     expect(() => parse('{"format":"renderbooth","schemaVersion":99}')).toThrow(/version 99/);
   });
 
@@ -113,10 +132,10 @@ describe('.renderbooth.json', () => {
         format: 'renderbooth',
         schemaVersion: 1,
         overrides: {
-          'n:A': { family: 'unobtainium' },
-          'n:B': { family: 'acrylic', tint: 'plaid' },
-          'n:C': { family: 'light' },
-          'n:D': 'steel',
+          'A': { family: 'unobtainium' },
+          'B': { family: 'acrylic', tint: 'plaid' },
+          'C': { family: 'light' },
+          'D': 'steel',
         },
         colorOverrides: { red: { family: 'steel' }, '#AABBCC': { family: 'steel' } },
         camera: { view: 'hero', azimuthDeg: 'x' },
@@ -124,7 +143,7 @@ describe('.renderbooth.json', () => {
         output: { id: 'poster', quality: 'ultra' },
       }),
     );
-    expect(r.state.overrides.parts).toEqual({ 'n:C': { family: 'light', tint: 'warm_white', level: 'low' } });
+    expect(r.state.overrides.parts).toEqual({ 'C': { family: 'light', tint: 'warm_white', level: 'low' } });
     expect(r.state.overrides.colors).toEqual({ '#aabbcc': { family: 'steel', tint: 'natural', level: null } });
     const d = defaultSceneState();
     expect(r.state.camera).toEqual(d.camera);
@@ -152,8 +171,8 @@ describe('reapply after re-export', () => {
   if (!unnamed) throw new Error('fixture');
   const overrides: Overrides = {
     parts: {
-      'n:Base plate': { family: 'al_anodized', tint: 'blue', level: null },
-      'n:Wheel': { family: 'rubber', tint: 'black', level: null },
+      'Base plate': { family: 'al_anodized', tint: 'blue', level: null },
+      'Wheel': { family: 'rubber', tint: 'black', level: null },
       [unnamed.key]: { family: 'brass', tint: null, level: null },
     },
     colors: { '#0b1621': { family: 'plastic_matte', tint: null, level: null } },
@@ -170,8 +189,8 @@ describe('reapply after re-export', () => {
 
   it('reapplies name keys across a dimension change and reports what no longer matches', () => {
     const r = reapplyReport(after, overrides);
-    expect(r.matched).toEqual(['n:Base plate']);
-    expect([...r.unmatched].sort()).toEqual([unnamed.key, 'n:Wheel'].sort());
+    expect(r.matched).toEqual(['Base plate']);
+    expect([...r.unmatched].sort()).toEqual([unnamed.key, 'Wheel'].sort());
     expect(r.matchedColors).toEqual(['#0b1621']);
     expect(r.unmatchedColors).toEqual([]);
   });
@@ -190,7 +209,7 @@ describe('reapply after re-export', () => {
 
   it('matches everything when nothing changed', () => {
     const r = reapplyReport(before, overrides);
-    expect(r.unmatched).toEqual(['n:Wheel'].filter((k) => !before.some((p) => p.key === k)));
+    expect(r.unmatched).toEqual(['Wheel'].filter((k) => !before.some((p) => p.key === k)));
     expect(r.matched.length).toBe(3);
   });
 });

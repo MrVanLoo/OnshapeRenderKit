@@ -138,7 +138,10 @@ export function parse(text: string): ParseResult {
   } catch {
     throw new Error('This file is not valid JSON.');
   }
-  if (!isObj(raw) || raw.format !== FORMAT) throw new Error('This is not a .renderbooth.json file.');
+  // "format" is optional so sidecars written by the render queue (which omit it) still load.
+  if (!isObj(raw) || (raw.format !== undefined && raw.format !== FORMAT) || raw.schemaVersion === undefined) {
+    throw new Error('This is not a .renderbooth.json file.');
+  }
   if (raw.schemaVersion !== SCHEMA_VERSION) {
     throw new Error(`This .renderbooth.json uses schema version ${String(raw.schemaVersion)}; this booth reads version ${SCHEMA_VERSION}.`);
   }

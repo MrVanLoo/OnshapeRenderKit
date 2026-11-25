@@ -73,13 +73,13 @@ export function geometryHash(bbox: Box3Like, triangles: number): string {
 }
 
 /**
- * A part's key in .renderbooth.json: its node name, or a hash of its bounding box and triangle
- * count when the name is missing. Name keys survive a dimension change; hash keys don't.
- * Parts sharing a name share a key, so one override covers every instance of a named part.
+ * A part's key in .renderbooth.json: its glTF node name as written (the render queue reads the
+ * same key), or "h:" plus a hash of its bounding box and triangle count when the name is empty.
+ * Name keys survive a dimension change; hash keys don't. Parts sharing a name share a key, so one
+ * override covers every instance of a named part.
  */
 export function partKey(name: string, bbox: Box3Like, triangles: number): string {
-  const trimmed = name.trim();
-  return trimmed !== '' ? `n:${trimmed}` : geometryHash(bbox, triangles);
+  return name.trim() !== '' ? name : geometryHash(bbox, triangles);
 }
 
 /** Part override, then color override, then the resolver. */

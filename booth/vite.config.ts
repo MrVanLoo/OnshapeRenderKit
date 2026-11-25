@@ -33,8 +33,11 @@ function boothAssets(): Plugin {
         const format = manifest.assets.find((a) => a.id === assetId)?.variants?.booth?.format;
         if (!format) continue;
         const file = join(dir, `${assetId}.${format}`);
-        this.addWatchFile(file);
-        if (embed && existsSync(file)) out[assetId] = { format, base64: readFileSync(file).toString('base64') };
+        // Only watch files that exist: in dev a watched file becomes an import of this module.
+        if (embed && existsSync(file)) {
+          this.addWatchFile(file);
+          out[assetId] = { format, base64: readFileSync(file).toString('base64') };
+        }
       }
       const found = Object.keys(out);
       this.info?.(`HDRIs embedded: ${found.length ? found.join(', ') : 'none (neutral fallback)'}`);

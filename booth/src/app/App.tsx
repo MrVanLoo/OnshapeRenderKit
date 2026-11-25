@@ -66,13 +66,14 @@ export function App(): JSX.Element {
   const [dragging, setDragging] = useState(false);
   const [webglError, setWebglError] = useState<string | null>(null);
   const orbiting = useRef(false);
+  const [preparing, setPreparing] = useState(false);
 
   // Renderer lifetime.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     try {
-      boothRef.current = new Booth(canvas);
+      boothRef.current = new Booth(canvas, setPreparing);
     } catch (e) {
       setWebglError(`This browser couldn't start WebGL 2 (${String(e)}).`);
       return;
@@ -136,7 +137,7 @@ export function App(): JSX.Element {
         if (m.normalize.provisional) msgs.push('Using provisional GLB rules (Y up, meters) until spike S1 writes shared/glb/GLB.md.');
         const rep = reapplyReport(m.parts, nextOverrides);
         if (rep.matched.length + rep.matchedColors.length > 0) msgs.push(`Reapplied ${rep.matched.length} part and ${rep.matchedColors.length} color overrides.`);
-        if (rep.unmatched.length > 0) msgs.push(`No part matches ${rep.unmatched.length} saved override(s): ${rep.unmatched.map((k) => k.replace(/^n:/, '')).join(', ')}.`);
+        if (rep.unmatched.length > 0) msgs.push(`No part matches ${rep.unmatched.length} saved override(s): ${rep.unmatched.join(', ')}.`);
       } catch (e) {
         setError(`Couldn't read ${glb.name}: ${e instanceof Error ? e.message : String(e)}`);
       } finally {
@@ -261,6 +262,11 @@ export function App(): JSX.Element {
       {webglError && <p class="error">{webglError}</p>}
       {error && <p class="error" data-testid="error">{error}</p>}
       {loading && <p class="note">Loading…</p>}
+      {preparing && (
+        <p class="note" data-testid="preparing">
+          Preparing model…
+        </p>
+      )}
       {notes.map((n) => (
         <p class="note" key={n}>
           {n}

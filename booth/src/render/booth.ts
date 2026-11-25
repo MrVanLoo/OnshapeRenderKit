@@ -18,6 +18,7 @@ import {
   type Material,
 } from 'three';
 import { WebGLPathTracer } from 'three-gpu-pathtracer';
+import { afterNextPaint, buildPathTracerScene } from './bvh';
 import { placeCamera, presetToThree, type Box3Like, type CameraParams } from '../framing/framing';
 import type { Rgb } from '../generated/materials';
 import { buildMaterial, type MaterialSpec } from '../materials/physical';
@@ -35,6 +36,7 @@ export interface BoothStatus {
   readonly target: number;
   readonly elapsedMs: number;
   readonly rendering: boolean;
+  readonly preparing: boolean;
 }
 
 export type SaveCallback = (blob: Blob | null, samples: number) => void;
@@ -62,13 +64,21 @@ export class Booth {
   private target = PREVIEW_SAMPLES;
   private rendering = false;
   private startedAt = performance.now();
-  private sceneDirty = true;
+  private buildPending = false;
+  private buildRequested = false;
   private pendingSave: SaveCallback | null = null;
   private frame = 0;
   private disposed = false;
   private materialCache = new Map<string, Material>();
 
-  constructor(readonly canvas: HTMLCanvasElement) {
+  /**
+   * @param onPreparing called with true before a BVH build (after which the build waits for one
+   *   paint, so a "Preparing model…" message is visible) and with false when it finishes.
+   */
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    private readonly onPreparing: (preparing: boolean) => void = () => undefined,
+  ) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(1);
     this.renderer.toneMapping = AgXToneMapping; // look.json: AgX in both renderers
@@ -179,7 +189,7 @@ export class Booth {
   }
 
   status(): BoothStatus {
-    return { samples: this.tracer.samples, target: this.target, elapsedMs: performance.now() - this.startedAt, rendering: this.rendering };
+    return { samples: this.tracer.samples, target: this.target, elapsedMs: performance.now() - this.startedAt, rendering: this.rendering, preparing: this.buildPending };
   }
 
   environmentInfo(): LoadedEnvironment | null {
@@ -244,8 +254,29 @@ export class Booth {
     }
     if (env) this.applyBackdropLook(env, envPreset(env.id).backdrop.roughness);
     this.updateCamera();
-    this.tracer.setScene(this.scene, this.camera);
-    this.restart();
+    this.requestBuild();
+  }
+
+  /** Coalesces BVH builds: announce, wait for a paint, build once with the latest stage. */
+  private requestBuild(): void {
+    this.buildRequested = true;
+    if (this.buildPending) return;
+    this.buildPending = true;
+    this.onPreparing(true);
+    void (async () => {
+      try {
+        while (this.buildRequested && !this.disposed) {
+          this.buildRequested = false;
+          await afterNextPaint();
+          if (this.disposed) return;
+          await buildPathTracerScene(this.tracer, this.scene, this.camera);
+        }
+      } finally {
+        this.buildPending = false;
+        this.restart();
+        this.onPreparing(false);
+      }
+    })();
   }
 
   private applyBackdropLook(env: EnvironmentState, roughness: number): void {
@@ -261,6 +292,7 @@ export class Booth {
   private loop = (): void => {
     if (this.disposed) return;
     this.frame = requestAnimationFrame(this.loop);
+    if (this.buildPending) return; // the tracer's scene is out of date until the build lands
     const save = this.pendingSave;
     if (this.tracer.samples < this.target || save) {
       this.tracer.pausePathTracing = this.tracer.samples >= this.target;
