@@ -356,7 +356,7 @@ The booth is a static single-page app that path traces on the student's own GPU.
 - Vite and strict TypeScript, with Preact for the UI to keep the bundle small.
 - three.js, pinned to the version the current three-gpu-pathtracer release supports. The [three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer) package ships both a WebGL path tracer and a WebGPU one. Ship the WebGL `WebGLPathTracer` in v1, unless spike S8 shows WebGPU is stable in both Safari and Chrome on an M4.
 - `@gltf-transform/core` to merge Onshape's per-face primitives into one mesh per part and material. Fewer objects means faster BVH builds and a part list that reads as parts.
-- Vitest for the resolver, normalizer, and framing math. Playwright smoke tests in Chromium load fixture GLBs and check the part list and that the sample counter rises. Full path traces are too slow for CI.
+- Vitest for the resolver, normalizer, and framing math. Playwright smoke tests in Chromium and WebKit (not a stand-in for checking Safari by hand) load fixture GLBs and check the part list and that the sample counter rises. Full path traces are too slow for CI.
 
 ### Student flow
 

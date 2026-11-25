@@ -3,11 +3,25 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const PORT = 4317;
+// BOOTH_E2E_PORT moves the preview server, so two checkouts can run e2e at once without one
+// reusing the other's server.
+const PORT = Number(process.env.BOOTH_E2E_PORT ?? 4317);
+const distURL = `http://127.0.0.1:${PORT}/`;
+const singleURL = `file://${join(here, 'dist-single', 'booth.html')}`;
 
-// Smoke tests run against both production builds: dist/ through `vite preview`, and the
-// single-file dist-single/booth.html opened from disk. Install the browser once with
-// `pnpm exec playwright install chromium`.
+const chromium = {
+  ...devices['Desktop Chrome'],
+  // Headless Chromium on CI has no GPU; SwiftShader gives it WebGL 2.
+  launchOptions: { args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
+};
+// Playwright's WebKit build: the engine under Safari, not Safari itself (README, "Browsers").
+const webkit = { ...devices['Desktop Safari'] };
+// The smoke and feature tests run on both engines. env-compare is a Chromium-only measurement.
+const bothEngines = /(smoke|features)\.spec\.ts$/;
+
+// Every test runs against both production builds: dist/ through `vite preview`, and the
+// single-file dist-single/booth.html opened from disk. Smoke and feature tests also run in
+// WebKit. Install the browsers once with `pnpm exec playwright install chromium webkit`.
 export default defineConfig({
   testDir: 'e2e',
   timeout: 180_000,
@@ -15,18 +29,15 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: [['list']],
-  use: {
-    ...devices['Desktop Chrome'],
-    // Headless Chromium on CI has no GPU; SwiftShader gives it WebGL 2.
-    launchOptions: { args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
-  },
   projects: [
-    { name: 'dist', use: { baseURL: `http://127.0.0.1:${PORT}/` } },
-    { name: 'single', use: { baseURL: `file://${join(here, 'dist-single', 'booth.html')}` } },
+    { name: 'dist', use: { ...chromium, baseURL: distURL } },
+    { name: 'single', use: { ...chromium, baseURL: singleURL } },
+    { name: 'webkit-dist', testMatch: bothEngines, use: { ...webkit, baseURL: distURL } },
+    { name: 'webkit-single', testMatch: bothEngines, use: { ...webkit, baseURL: singleURL } },
   ],
   webServer: {
     command: `pnpm build && pnpm build:single && pnpm preview --host 127.0.0.1 --port ${PORT} --strictPort`,
-    url: `http://127.0.0.1:${PORT}/`,
+    url: distURL,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   },
