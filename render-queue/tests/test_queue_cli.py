@@ -111,9 +111,10 @@ def test_add_glb_rejects_turntable_output(fakes: Fakes, sample_glb: Path) -> Non
     assert code == 1
 
 
-def test_link_road_stubs() -> None:
+def test_add_rejects_a_bad_link() -> None:
     code, out = cli("add", "https://cad.onshape.com/documents/abc")
-    assert code == 0 and "Phase 5b" in out
+    assert code == 1 and "expected /documents/" in out
+    assert queue().jobs() == []
 
 
 # -- run --------------------------------------------------------------------------------------

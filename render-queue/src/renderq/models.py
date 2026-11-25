@@ -18,6 +18,8 @@ class JobStatus(StrEnum):
     RUNNING = "running"
     DONE = "done"
     FAILED = "failed"
+    NEEDS_FETCH = "needs fetch (Phase 5b)"
+    """A queued Onshape link. `run` skips it until the Phase 5b fetch exists."""
 
 
 class MaterialOverride(BaseModel):
@@ -140,6 +142,19 @@ class Sidecar(BaseModel):
         return cls.model_validate(data)
 
 
+class LinkRef(BaseModel):
+    """A parsed Onshape link (renderq.onshape.links.DocRef), stored with a link job."""
+
+    model_config = ConfigDict(extra="forbid")
+    did: str
+    wvm: Literal["w", "v", "m"]
+    wvmid: str
+    eid: str
+    host: str | None = None
+    kind: Literal["unknown", "partstudio", "assembly"] = "unknown"
+    """Part Studio or assembly: deferred to the Phase 5b fetch."""
+
+
 class JobSpec(BaseModel):
     """Everything a job needs, decided at intake. Stored as JSON in the queue."""
 
@@ -147,6 +162,8 @@ class JobSpec(BaseModel):
     source: str
     """Absolute path of the GLB (GLB road) or the Onshape link (link road)."""
     kind: str = "glb"
+    link: LinkRef | None = None
+    """Link jobs only: the parsed link. `source` holds its canonical URL."""
     student: str
     class_name: str = "unsorted"
     views: list[str]

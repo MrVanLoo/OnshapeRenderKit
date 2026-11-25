@@ -26,7 +26,7 @@ import re
 import secrets
 import string
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from email.utils import format_datetime
@@ -197,6 +197,14 @@ class OnshapeClient:
     def estimate(self, planned: list[PlannedCall] | None = None) -> Estimate:
         calls = self.planned if planned is None else planned
         return Estimate(sum(c.hops for c in calls), self.used(), self.cap)
+
+    def rehearse(self, calls: Iterable[PlannedCall]) -> Estimate:
+        """Send a call plan through request()'s dry-run path and estimate it. Dry-run clients only."""
+        if not self.dry_run:
+            raise OnshapeError("rehearse() only runs on a dry-run client; it would spend calls")
+        for c in calls:
+            self.request(c.method, c.endpoint, expected_hops=c.hops, note=c.note)
+        return self.estimate()
 
     def _check_budget(self, hops: int, endpoint: str) -> None:
         used = self.used()

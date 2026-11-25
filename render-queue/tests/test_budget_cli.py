@@ -11,7 +11,9 @@ from typer.testing import CliRunner
 
 from renderq.cli import app
 from renderq.config import Paths
+from renderq.models import JobStatus
 from renderq.onshape.ledger import ApiLedger
+from renderq.queue import JobQueue
 
 runner = CliRunner()
 DID = "0123456789abcdef01234567"
@@ -63,17 +65,25 @@ def test_add_batch_dry_run(tmp_path: Path) -> None:
     code, out = cli("add-batch", str(batch_file(tmp_path, 4)), "--dry-run")
     assert code == 0, out
     assert "4 link(s), about 3.5 API calls each" in out
-    assert "Estimated calls: 14" in out
+    assert "Estimated calls: 14" in out and "nothing queued" in out
+    assert JobQueue(Paths().queue_db).jobs() == []
     assert ApiLedger(Paths().ledger_db).total_all_time() == 0
 
 
-def test_add_batch_confirm_flow(tmp_path: Path) -> None:
+def test_add_batch_queues_links_without_calls(tmp_path: Path) -> None:
     f = batch_file(tmp_path, 2)
-    code, out = cli("add-batch", str(f), input="n\n")
-    assert code == 1 and "Spend about 7 calls?" in out
-    code, out = cli("add-batch", str(f), input="y\n")
-    assert code == 0 and "no calls were made" in out
+    code, out = cli("add-batch", str(f), "--class", "Period 3")
+    assert code == 0, out
+    assert "Estimated calls: 7" in out and "No API calls were made" in out
+    jobs = JobQueue(Paths().queue_db).jobs()
+    assert [j.status for j in jobs] == [JobStatus.NEEDS_FETCH] * 2
+    assert [j.spec.student for j in jobs] == ["Student 0", "Student 1"]
+    assert {j.spec.class_name for j in jobs} == {"Period 3"}
     assert ApiLedger(Paths().ledger_db).total_all_time() == 0
+    # Running the batch again doesn't queue the same links twice.
+    code, out = cli("add-batch", str(f))
+    assert code == 0 and out.count("already queued") == 2
+    assert len(JobQueue(Paths().queue_db).jobs()) == 2
 
 
 def test_add_batch_refuses_past_cap(tmp_path: Path, renderkit_home: Path) -> None:
@@ -82,6 +92,7 @@ def test_add_batch_refuses_past_cap(tmp_path: Path, renderkit_home: Path) -> Non
     code, out = cli("add-batch", str(batch_file(tmp_path, 1)), "--yes")
     assert code == 1
     assert "pass the cap" in out
+    assert JobQueue(Paths().queue_db).jobs() == []
 
 
 def test_add_batch_bad_link(tmp_path: Path) -> None:

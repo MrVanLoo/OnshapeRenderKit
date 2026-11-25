@@ -28,13 +28,19 @@ uv run --directory render-queue mypy
 | --- | --- |
 | `doctor` | Checks Blender and its version, the Metal device (headless probe, macOS only), ffmpeg with libx264, the Onshape key's presence in the Keychain (never its value), fetched HDRIs, and the API budget |
 | `add-glb <file or folder>` | Queues GLBs, zero API calls. Flags: `-v/--view` (repeat), `--env`, `--output`, `--quality`, `--turntable`, `--class`, `--student`, `--background sweep\|transparent`, `--ground-shadow/--no-ground-shadow`, `--fstop N` (below) |
-| `add <url>` | Link road (Phase 5b); prints a stub message |
-| `add-batch <urls.txt> [--dry-run] [--deliver] [--yes]` | Reads `<link> [student]` per line, prints the API-call estimate against the remaining budget, refuses if it passes the cap, and asks before spending. Until Phase 5b it then stops without queuing or calling anything |
+| `add <url> [--student S] [--class C] [--dry-run] [--deliver]` | Parses and validates an Onshape link (below), prints the calls the Phase 5b fetch would spend through the client's dry-run path, refuses if that passes the cap, and queues a `link` job with status `needs fetch (Phase 5b)`. Zero API calls. `run` skips these jobs and `retry` refuses them until Phase 5b |
+| `add-batch <urls.txt> [--class C] [--dry-run] [--deliver]` | The same for a file of `<link> [student name]` lines (blank lines and `#` comments skipped). One bad line queues nothing; a link already waiting is not queued twice |
 | `run [--max N] [--dry-run] [--preset ci] [--yes]` | Renders queued jobs one at a time. Prints a render-time estimate first and asks before a batch with turntables or longer than `confirm_over_minutes` |
 | `status [--all]`, `retry <id>` | Report on jobs; queue a failed job again, resuming at its first unfinished stage |
 | `budget` | Onshape API calls this budget year against the cap, by endpoint and by month |
 | `keys set [--profile P]`, `keys delete` | Store or remove the Onshape API key in the Keychain from hidden prompts |
 | `purge --older-than 120d [--yes]` | Deletes old job folders, copied GLBs, renders, and their outbox folders |
+
+Links: `https://cad.onshape.com/documents/<did>/<w|v|m>/<id>/e/<eid>`, with or without a query string
+or fragment, with or without the scheme or host (`documents/...` alone uses `[api] base_url`), and
+on an enterprise subdomain (`https://<name>.onshape.com/...`, which needs a matching `base_url`).
+Ids are 24 hex characters. Whether the element is a Part Studio or an assembly is left to the fetch.
+The call estimate is a placeholder until spike S4 (`docs/spikes/S4.md`) picks the export method.
 
 Defaults: views `hero`, `front`, `iso`; the presets' default environment and output; quality
 `good`. Precedence is flags, then the `.renderbooth.json` sidecar, then the presets.
