@@ -1,0 +1,157 @@
+// Runs shared/glb/vectors/ against normalize(). The render queue runs the same vectors against
+// render_job.py (render-queue/tests/test_normalize_vectors.py, and through Blender's importer in
+// test_real_blender.py). Each case is built the way GLTFLoader builds a scene: a Group holding the
+// scene's root nodes, one Object3D per glTF node (a Mesh when it has one) with its TRS.
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Box3, BufferGeometry, Float32BufferAttribute, Group, Mesh, Object3D, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { boundingSphere, placeCamera, threeBoxToPreset, threeToPreset, type Vec3 } from '../framing/framing';
+import { focusCosine, resolveFocusDistance, DEFAULT_DOF } from '../framing/focus';
+import { normalize, PROVISIONAL_RULES } from './normalize';
+
+const VECTORS = join(dirname(fileURLToPath(import.meta.url)), '../../../shared/glb/vectors');
+
+type V3 = [number, number, number];
+interface VectorNode {
+  name: string;
+  mesh?: number;
+  translation?: V3;
+  rotation?: [number, number, number, number];
+  scale?: V3;
+  children?: number[];
+}
+interface VectorCase {
+  name: string;
+  meshes: { name: string; positions: V3[] }[];
+  nodes: VectorNode[];
+  scene: number[];
+  expected: {
+    translation: V3;
+    bboxMin: V3;
+    bboxMax: V3;
+    center: V3;
+    radius: number;
+    naiveBboxMin?: V3;
+    naiveBboxMax?: V3;
+    vertices?: { node: string; index: number; at: V3 }[];
+  };
+}
+interface VectorFile {
+  kind: 'normalize';
+  description: string;
+  rules: { upAxis: 'Y' | 'Z'; metersPerUnit: number };
+  tolerance: number;
+  cases: VectorCase[];
+}
+
+const files = readdirSync(VECTORS)
+  .filter((f) => f.endsWith('.json'))
+  .sort();
+
+function build(c: VectorCase): { root: Group; byName: Map<string, Mesh> } {
+  const geoms = c.meshes.map((m) => {
+    const g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute(m.positions.flat(), 3));
+    return g;
+  });
+  const byName = new Map<string, Mesh>();
+  const make = (i: number): Object3D => {
+    const n = c.nodes[i]!;
+    const o = n.mesh !== undefined ? new Mesh(geoms[n.mesh]) : new Object3D();
+    o.name = n.name;
+    if (n.translation) o.position.fromArray(n.translation);
+    if (n.rotation) o.quaternion.fromArray(n.rotation);
+    if (n.scale) o.scale.fromArray(n.scale);
+    if (o instanceof Mesh) byName.set(n.name, o);
+    for (const child of n.children ?? []) o.add(make(child));
+    return o;
+  };
+  const root = new Group();
+  for (const i of c.scene) root.add(make(i));
+  return { root, byName };
+}
+
+function close(got: readonly number[], want: readonly number[], tol: number, what: string): void {
+  expect(got.length, what).toBe(want.length);
+  got.forEach((g, i) => {
+    expect(Math.abs(g - want[i]!), `${what}[${i}]: got ${g}, want ${want[i]}`).toBeLessThanOrEqual(tol);
+  });
+}
+
+function presetBox(b: Box3): { min: Vec3; max: Vec3 } {
+  return threeBoxToPreset({ min: [b.min.x, b.min.y, b.min.z], max: [b.max.x, b.max.y, b.max.z] });
+}
+
+describe('normalizer vectors', () => {
+  it('finds vector files', () => {
+    expect(files.length).toBeGreaterThan(0);
+  });
+
+  for (const file of files) {
+    const doc = JSON.parse(readFileSync(join(VECTORS, file), 'utf8')) as VectorFile;
+    describe(file, () => {
+      it('is written for the provisional rules', () => {
+        expect(doc.rules).toEqual(PROVISIONAL_RULES);
+      });
+      for (const c of doc.cases) {
+        it(c.name, () => {
+          const tol = doc.tolerance;
+          const exp = c.expected;
+          const { root, byName } = build(c);
+          const result = normalize(root);
+          expect(result.provisional).toBe(true);
+
+          const box = presetBox(result.box);
+          close(box.min, exp.bboxMin, tol, 'bboxMin');
+          close(box.max, exp.bboxMax, tol, 'bboxMax');
+          close(threeToPreset([root.position.x, root.position.y, root.position.z]), exp.translation, tol, 'translation');
+
+          // Framing: the camera target and radius the booth uses (and the queue's center/radius).
+          const sphere = boundingSphere(box);
+          close(sphere.center, exp.center, tol, 'center');
+          close([sphere.radius], [exp.radius], tol, 'radius');
+
+          // The naive box (each mesh's local bbox corners moved to world) must be the one recorded.
+          const naive = presetBox(new Box3().setFromObject(root, false));
+          close(naive.min, exp.naiveBboxMin ?? exp.bboxMin, tol, 'naiveBboxMin');
+          close(naive.max, exp.naiveBboxMax ?? exp.bboxMax, tol, 'naiveBboxMax');
+
+          // Vertices: the presets frame the booth picks a DoF focusPoint in (pickFocusPoint).
+          for (const v of exp.vertices ?? []) {
+            const mesh = byName.get(v.node)!;
+            const p = new Vector3().fromBufferAttribute(mesh.geometry.getAttribute('position') as Float32BufferAttribute, v.index);
+            mesh.localToWorld(p);
+            close(threeToPreset([p.x, p.y, p.z]), v.at, tol, `${v.node}[${v.index}]`);
+          }
+        });
+      }
+    });
+  }
+});
+
+describe('focus frame after normalizing', () => {
+  // The rotated vectors are where the old queue bbox (local corners) moved the framing center.
+  const doc = JSON.parse(readFileSync(join(VECTORS, 'rotated.json'), 'utf8')) as VectorFile;
+  for (const c of doc.cases) {
+    it(`${c.name}: a clicked vertex is in focus around the shared framing target`, () => {
+      const { root } = build(c);
+      const box = presetBox(normalize(root).box);
+      const cam = { azimuthDeg: 35, elevationDeg: 20, focalLengthMm: 50, margin: 0.08 };
+      const p = placeCamera(box, cam, 1920, 1080);
+      close(p.target, c.expected.center, doc.tolerance, 'target');
+      for (const v of c.expected.vertices ?? []) {
+        const dof = { ...DEFAULT_DOF, enabled: true, focusPoint: v.at };
+        const d = resolveFocusDistance(dof, p.position, p.target);
+        // The queue focuses Cycles at the point's depth along the view axis; the booth at the
+        // straight-line distance. They are the same point: depth = distance * cos(off-axis angle).
+        const depth = d * focusCosine(p.position, p.target, v.at);
+        const axis = p.target.map((t, i) => t - p.position[i]!);
+        const len = Math.hypot(...axis);
+        const want = v.at.reduce((s, a, i) => s + (a - p.position[i]!) * axis[i]!, 0) / len;
+        expect(Math.abs(depth - want)).toBeLessThan(1e-9);
+      }
+    });
+  }
+});

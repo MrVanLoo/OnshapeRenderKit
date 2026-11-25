@@ -23,7 +23,10 @@ import os
 import re
 import sys
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 try:  # Unix only; used for the peak-memory figure in blender_info.json.
     import resource
@@ -180,6 +183,85 @@ def sweep_profile(radius: float, segments: int = 16) -> list[tuple[float, float]
     pts.append((bend_start + bend_r, bend_r))
     pts.append((bend_start + bend_r, wall_top))
     return pts
+
+
+# ---------------------------------------------------------------------------------------------
+# GLB normalizer math (provisional until spike S1). Pure, tested against shared/glb/vectors/ in
+# tests/test_normalize_vectors.py; the booth's src/glb/normalize.ts passes the same vectors.
+# Matrices are anything indexable as m[row][col] with 3 rows of 4 (a Blender Matrix works).
+# ---------------------------------------------------------------------------------------------
+
+Box = tuple[list[float], list[float]]
+
+
+def empty_box() -> Box:
+    return [math.inf] * 3, [-math.inf] * 3
+
+
+def union_box(a: Box, b: Box) -> Box:
+    return [min(a[0][i], b[0][i]) for i in range(3)], [max(a[1][i], b[1][i]) for i in range(3)]
+
+
+def axis_aligned(m: Any, rel_eps: float = 1e-9) -> bool:
+    """True when the 3x3 part only scales and permutes axes (no real rotation), so a box moved
+    through `m` is still the box of the moved points."""
+    scale = max(abs(m[i][j]) for i in range(3) for j in range(3))
+    if scale == 0.0:
+        return True
+    return all(sum(1 for j in range(3) if abs(m[i][j]) > rel_eps * scale) <= 1 for i in range(3))
+
+
+def transform_box(m: Any, lo: list[float] | Vec3, hi: list[float] | Vec3) -> Box:
+    """Box of a local box's 8 corners moved through `m`. Exact only when axis_aligned(m)."""
+    out = empty_box()
+    for i in range(3):
+        a, b, c, d = m[i][0], m[i][1], m[i][2], m[i][3]
+        # Each output axis is a sum of independent terms: take each term's min and max.
+        terms = [(a * lo[0], a * hi[0]), (b * lo[1], b * hi[1]), (c * lo[2], c * hi[2])]
+        out[0][i] = d + sum(min(t) for t in terms)
+        out[1][i] = d + sum(max(t) for t in terms)
+    return out
+
+
+def transform_points_box(m: Any, coords: Any) -> Box:
+    """Box of flat xyz `coords` (x0, y0, z0, x1, ...) moved through `m`: the world-space vertex
+    box, like three's Box3.setFromObject(obj, true)."""
+    lo, hi = empty_box()
+    for i in range(3):
+        a, b, c, d = m[i][0], m[i][1], m[i][2], m[i][3]
+        vals = [a * x + b * y + c * z for x, y, z in zip(coords[0::3], coords[1::3], coords[2::3], strict=True)]
+        if vals:
+            lo[i], hi[i] = min(vals) + d, max(vals) + d
+    return lo, hi
+
+
+def mesh_world_box(m: Any, local_box: Box, coords: Callable[[], Any]) -> Box:
+    """World box of one mesh's vertices. `local_box` is the box of its local vertices and
+    `coords()` returns them as flat xyz. A mesh that is only scaled or axis-permuted takes the fast
+    path through its local box; a rotated one moves every vertex, because its local box's corners
+    would give a larger box (shared/glb/vectors/rotated.json)."""
+    if axis_aligned(m):
+        return transform_box(m, *local_box)
+    return transform_points_box(m, coords())
+
+
+def normalize_frame(lo: list[float], hi: list[float]) -> dict[str, Any]:
+    """The provisional normalize, in the presets frame (Z up, meters): center the box on x and y
+    and put its floor at z = 0. Returns the translation that does it and the framing that
+    follows (center and radius, as the booth's boundingSphere computes them)."""
+    if not all(math.isfinite(v) for v in (*lo, *hi)):
+        raise RuntimeError("the GLB has no vertices")
+    t = [-(lo[0] + hi[0]) / 2.0, -(lo[1] + hi[1]) / 2.0, -lo[2]]
+    bmin = [lo[i] + t[i] for i in range(3)]
+    bmax = [hi[i] + t[i] for i in range(3)]
+    size = [hi[i] - lo[i] for i in range(3)]
+    return {
+        "translation": t,
+        "bboxMin": bmin,
+        "bboxMax": bmax,
+        "center": [(bmin[i] + bmax[i]) / 2.0 for i in range(3)],
+        "radius": 0.5 * math.sqrt(sum(s * s for s in size)),
+    }
 
 
 # ---------------------------------------------------------------------------------------------
@@ -657,17 +739,23 @@ def apply_materials(
 
 
 def world_bbox(objs: list[Any]) -> tuple[list[float], list[float]]:
-    lo = [math.inf] * 3
-    hi = [-math.inf] * 3
+    """Box of the meshes' world-space vertices (mesh_world_box), like the booth's Box3."""
+    import array
+
+    box = empty_box()
     for obj in objs:
-        mw = obj.matrix_world
-        for corner in obj.bound_box:
-            x, y, z = corner[0], corner[1], corner[2]
-            for i in range(3):
-                v = mw[i][0] * x + mw[i][1] * y + mw[i][2] * z + mw[i][3]
-                lo[i] = min(lo[i], v)
-                hi[i] = max(hi[i], v)
-    return lo, hi
+        verts = obj.data.vertices
+        if len(verts) == 0:
+            continue
+
+        def coords(verts: Any = verts) -> array.array[float]:
+            out = array.array("f", bytes(4 * 3 * len(verts)))
+            verts.foreach_get("co", out)
+            return out
+
+        local = bbox([(c[0], c[1], c[2]) for c in obj.bound_box])
+        box = union_box(box, mesh_world_box(obj.matrix_world, local, coords))
+    return box
 
 
 def import_and_normalize(glb: str) -> tuple[Any, list[Any], dict[str, Any]]:
@@ -678,16 +766,18 @@ def import_and_normalize(glb: str) -> tuple[Any, list[Any], dict[str, Any]]:
     if not meshes:
         raise RuntimeError("the GLB has no meshes")
     bpy.context.view_layer.update()
-    lo, hi = world_bbox(meshes)
-    center_floor = ((lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, lo[2])
+    frame = normalize_frame(*world_bbox(meshes))
+    t = frame["translation"]
 
-    # Placeholder normalize: center on x and y, rest on z = 0. The glTF importer already turns
-    # glTF's Y-up meters into Blender's Z-up meters.
+    # Provisional normalize (normalize_frame): center on x and y, rest on z = 0. The glTF
+    # importer already turns glTF's Y-up meters into Blender's Z-up meters, the presets frame.
     # TODO(S1): apply shared/glb/GLB.md (Onshape up axis, units, and joining per-face meshes
-    # into one object per part) once spike S1 writes it.
+    # into one object per part) once spike S1 writes it. Start with new shared/glb/vectors/.
     root = bpy.data.objects.new("RK_Root", None)
     bpy.context.scene.collection.objects.link(root)
-    root.location = center_floor
+    # Parent at -t, then move the root to the origin: everything shifts by t, and the root (the
+    # turntable pivot) sits at the normalized model's floor center.
+    root.location = (-t[0], -t[1], -t[2])
     bpy.context.view_layer.update()
     for o in imported:
         if o.parent is None:
@@ -697,16 +787,9 @@ def import_and_normalize(glb: str) -> tuple[Any, list[Any], dict[str, Any]]:
             o.matrix_world = mw
     root.location = (0.0, 0.0, 0.0)
     bpy.context.view_layer.update()
-    lo, hi = world_bbox(meshes)
-    size = [hi[i] - lo[i] for i in range(3)]
-    info = {
-        "objects": len(imported),
-        "meshes": len(meshes),
-        "bboxMin": lo,
-        "bboxMax": hi,
-        "radius": 0.5 * math.sqrt(sum(s * s for s in size)),
-        "center": [(lo[i] + hi[i]) / 2.0 for i in range(3)],
-    }
+    # bboxMin/Max, center, radius, and translation, all in the normalized presets frame. The
+    # booth's DoF focusPoint is picked in this same frame, so it goes to Cycles unconverted.
+    info = {"objects": len(imported), "meshes": len(meshes), **frame}
     return root, meshes, info
 
 

@@ -8,6 +8,7 @@ version the queue renders with. The turntable part also needs ffmpeg.
 from __future__ import annotations
 
 import json
+import math
 import os
 import shutil
 import sys
@@ -278,3 +279,66 @@ def test_real_blender_depth_of_field(renderkit_home: Path, tmp_path: Path) -> No
     assert near > 0.7, (near, far)
     assert far < 0.6, (near, far)
     assert far < near - 0.2, (near, far)
+
+
+# -- normalizer vectors through the real glTF importer ------------------------------------------
+
+_VECTOR_DRIVER = """
+import json, sys
+sys.path.insert(0, sys.argv[sys.argv.index("--") + 1])
+import bpy
+import render_job as rj
+cases = json.load(open(sys.argv[-2]))
+out = {}
+for key, glb in cases.items():
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+    root, meshes, info = rj.import_and_normalize(glb)
+    bpy.context.view_layer.update()
+    verts = {o.name: [list(o.matrix_world @ v.co) for v in o.data.vertices] for o in meshes}
+    out[key] = {"info": info, "vertices": verts}
+json.dump(out, open(sys.argv[-1], "w"))
+"""
+
+
+def test_real_blender_normalizer_vectors(tmp_path: Path) -> None:
+    """Every case in shared/glb/vectors/ through Blender's glTF importer and import_and_normalize.
+    No render: one Blender launch imports each case's GLB and reports the normalized frame."""
+    import subprocess
+
+    from glbgen import write_vector_glb
+    from test_normalize_vectors import FILES
+
+    assert BLENDER is not None
+    expected: dict[str, tuple[float, dict[str, Any]]] = {}
+    glbs: dict[str, str] = {}
+    for f in FILES:
+        doc = json.loads(f.read_text(encoding="utf-8"))
+        for i, case in enumerate(doc["cases"]):
+            key = f"{f.stem}#{i} {case['name']}"
+            glbs[key] = str(write_vector_glb(tmp_path / f"{f.stem}_{i}.glb", case))
+            expected[key] = (doc["tolerance"], case["expected"])
+    (tmp_path / "cases.json").write_text(json.dumps(glbs))
+    (tmp_path / "driver.py").write_text(_VECTOR_DRIVER)
+    blender_dir = Path(__file__).resolve().parents[1] / "blender"
+    cmd = [BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "-P", str(tmp_path / "driver.py")]
+    cmd += ["--", str(blender_dir), str(tmp_path / "cases.json"), str(tmp_path / "out.json")]
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
+    got = json.loads((tmp_path / "out.json").read_text())
+
+    for key, (tol, exp) in expected.items():
+        info, verts = got[key]["info"], got[key]["vertices"]
+        for k in ("translation", "bboxMin", "bboxMax", "center"):
+            assert info[k] == pytest.approx(exp[k], abs=tol), (key, k)
+        assert info["radius"] == pytest.approx(exp["radius"], abs=tol), key
+        # The real vertex box after normalizing, independent of what normalize_frame reported.
+        every = [p for ps in verts.values() for p in ps]
+        lo = [min(p[i] for p in every) for i in range(3)]
+        hi = [max(p[i] for p in every) for i in range(3)]
+        assert lo == pytest.approx(exp["bboxMin"], abs=tol), key
+        assert hi == pytest.approx(exp["bboxMax"], abs=tol), key
+        for v in exp.get("vertices", []):
+            # The importer may reorder vertices, so look for the expected point on that object.
+            near = min(math.dist(p, v["at"]) for p in verts[v["node"]])
+            assert near <= tol, (key, v)

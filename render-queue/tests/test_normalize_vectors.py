@@ -1,0 +1,181 @@
+"""Runs shared/glb/vectors/ against the normalizer math in blender/render_job.py, without Blender.
+
+Blender's glTF importer turns glTF's Y-up data into Z-up by conjugating every node matrix with the
+axis change C, (x, y, z) -> (x, -z, y), and converting vertex positions with C. This test builds
+the same matrices, so render_job's pure functions see what they see inside Blender. The booth runs
+the same vectors in booth/src/glb/normalize.test.ts; tests/test_real_blender.py runs them through
+the real importer.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+import pytest
+from test_render_job_math import rj
+
+VECTORS = Path(__file__).resolve().parents[2] / "shared" / "glb" / "vectors"
+FILES = sorted(VECTORS.glob("*.json"))
+
+Mat = list[list[float]]
+C: Mat = [[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0]]  # glTF Y up -> Z up
+C_INV: Mat = [[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0]]
+
+
+def mul(a: Mat, b: Mat) -> Mat:
+    out = []
+    for i in range(3):
+        row = [sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)]
+        row.append(sum(a[i][k] * b[k][3] for k in range(3)) + a[i][3])
+        out.append(row)
+    return out
+
+
+def apply(m: Mat, p: list[float]) -> list[float]:
+    return [m[i][0] * p[0] + m[i][1] * p[1] + m[i][2] * p[2] + m[i][3] for i in range(3)]
+
+
+def trs(node: dict[str, Any]) -> Mat:
+    """glTF node matrix T * R * S."""
+    t = node.get("translation", [0.0, 0.0, 0.0])
+    x, y, z, w = node.get("rotation", [0.0, 0.0, 0.0, 1.0])
+    s = node.get("scale", [1.0, 1.0, 1.0])
+    r = [
+        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+    ]
+    return [[r[i][0] * s[0], r[i][1] * s[1], r[i][2] * s[2], t[i]] for i in range(3)]
+
+
+class ImportedMesh:
+    """A mesh object as Blender's importer leaves it: Z-up local vertices and matrix_world."""
+
+    def __init__(self, node: str, matrix_world: Mat, local: list[list[float]]):
+        self.node = node
+        self.matrix_world = matrix_world
+        self.local = local
+        self.flat = [c for p in local for c in p]
+        self.local_box = rj.bbox(local)  # what obj.bound_box spans
+
+
+def import_case(case: dict[str, Any]) -> list[ImportedMesh]:
+    out: list[ImportedMesh] = []
+    ident: Mat = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]
+
+    def walk(i: int, parent: Mat) -> None:
+        node = case["nodes"][i]
+        world = mul(parent, mul(C, mul(trs(node), C_INV)))
+        if "mesh" in node:
+            local = [apply(C, [float(c) for c in p]) for p in case["meshes"][node["mesh"]]["positions"]]
+            out.append(ImportedMesh(node["name"], world, local))
+        for child in node.get("children", []):
+            walk(child, world)
+
+    for root in case["scene"]:
+        walk(root, ident)
+    return out
+
+
+def normalize(meshes: list[ImportedMesh]) -> dict[str, Any]:
+    box = rj.empty_box()
+    for m in meshes:
+        box = rj.union_box(box, rj.mesh_world_box(m.matrix_world, m.local_box, lambda m=m: m.flat))
+    frame: dict[str, Any] = rj.normalize_frame(*box)
+    return frame
+
+
+def cases() -> list[Any]:
+    out = []
+    for f in FILES:
+        doc = json.loads(f.read_text(encoding="utf-8"))
+        out += [pytest.param(doc, c, id=f"{f.stem}: {c['name']}") for c in doc["cases"]]
+    return out
+
+
+def test_vectors_exist() -> None:
+    assert FILES, "no normalizer vectors in shared/glb/vectors/"
+
+
+@pytest.mark.parametrize("doc,case", cases())
+def test_normalize_vector(doc: dict[str, Any], case: dict[str, Any]) -> None:
+    tol = doc["tolerance"]
+    exp = case["expected"]
+    assert doc["rules"] == {"upAxis": "Y", "metersPerUnit": 1}, "render_job implements only the provisional rules"
+    meshes = import_case(case)
+    frame = normalize(meshes)
+    for key in ("translation", "bboxMin", "bboxMax", "center"):
+        assert frame[key] == pytest.approx(exp[key], abs=tol), key
+    assert frame["radius"] == pytest.approx(exp["radius"], abs=tol)
+
+    t = frame["translation"]
+    by_node = {m.node: m for m in meshes}
+    for v in exp.get("vertices", []):
+        m = by_node[v["node"]]
+        at = [a + b for a, b in zip(apply(m.matrix_world, m.local[v["index"]]), t, strict=True)]
+        assert at == pytest.approx(v["at"], abs=tol), v
+
+    # The naive box (local box corners moved to world space) is what the old render_job computed.
+    naive = rj.empty_box()
+    for m in meshes:
+        naive = rj.union_box(naive, rj.transform_box(m.matrix_world, *m.local_box))
+    naive_min = [naive[0][i] + t[i] for i in range(3)]
+    naive_max = [naive[1][i] + t[i] for i in range(3)]
+    if "naiveBboxMin" in exp:
+        assert naive_min == pytest.approx(exp["naiveBboxMin"], abs=tol)
+        assert naive_max == pytest.approx(exp["naiveBboxMax"], abs=tol)
+        assert naive_min != pytest.approx(exp["bboxMin"], abs=tol) or naive_max != pytest.approx(
+            exp["bboxMax"], abs=tol
+        )
+    else:
+        assert naive_min == pytest.approx(exp["bboxMin"], abs=tol)
+        assert naive_max == pytest.approx(exp["bboxMax"], abs=tol)
+
+
+@pytest.mark.parametrize("doc,case", cases())
+def test_focus_frame_matches_booth(doc: dict[str, Any], case: dict[str, Any]) -> None:
+    """The booth sends its DoF focusPoint in its normalized presets frame and frames the camera on
+    its box's bounding sphere. With the same frame here, every vertex the booth could click gets the
+    focus distance the expected values give (the booth's frame, from the same vectors)."""
+    exp = case["expected"]
+    frame = normalize(import_case(case))
+    views = [
+        {"id": "hero", "azimuthDeg": 35, "elevationDeg": 20, "focalLengthMm": 50, "margin": 0.08},
+        {"id": "top", "azimuthDeg": 0, "elevationDeg": 90, "focalLengthMm": 50, "margin": 0.08},
+    ]
+    for v in exp.get("vertices", []):
+        got = rj.view_focus_distances(frame["center"], frame["radius"], views, 1920, 1080, v["at"])
+        want = rj.view_focus_distances(exp["center"], exp["radius"], views, 1920, 1080, v["at"])
+        assert got == pytest.approx(want, abs=1e-5)
+
+
+def test_axis_aligned() -> None:
+    assert rj.axis_aligned([[2, 0, 0, 1], [0, 0, -3, 0], [0, 1, 0, 0]])
+    s = math.sqrt(0.5)
+    assert not rj.axis_aligned([[s, 0, s, 0], [0, 1, 0, 0], [-s, 0, s, 0]])
+    # A 90 degree turn from a quaternion leaves ~1e-17 off-axis terms: still axis-aligned.
+    assert rj.axis_aligned(trs({"rotation": [0, s, 0, s]}))
+
+
+def test_rotated_mesh_reads_vertices_and_aligned_mesh_does_not() -> None:
+    calls: list[int] = []
+
+    def coords() -> list[float]:
+        calls.append(1)
+        return [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+
+    local = ([0.0, 0.0, 0.0], [1.0, 1.0, 0.0])
+    rj.mesh_world_box([[1, 0, 0, 0], [0, 2, 0, 0], [0, 0, 1, 0]], local, coords)
+    assert calls == []
+    s = math.sqrt(0.5)
+    lo, hi = rj.mesh_world_box([[s, -s, 0, 0], [s, s, 0, 0], [0, 0, 1, 0]], local, coords)
+    assert calls == [1]
+    assert lo == pytest.approx([-s, 0, 0]) and hi == pytest.approx([s, s, 0])
+
+
+def test_no_vertices_is_an_error() -> None:
+    with pytest.raises(RuntimeError, match="no vertices"):
+        rj.normalize_frame(*rj.empty_box())

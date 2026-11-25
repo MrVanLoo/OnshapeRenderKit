@@ -114,7 +114,8 @@ S1 hasn't run, so nothing here knows how Onshape writes GLBs yet. `shared/glb/GL
 the rules. Until then:
 
 - `src/glb/normalize.ts` applies glTF defaults (Y up, meters), then puts the model on the floor and
-  centers it. The UI says the rules are provisional.
+  centers it. The UI says the rules are provisional. It passes `shared/glb/vectors/`, as the
+  queue's `render_job.py` does.
 - `src/glb/merge.ts` is a pass-through. It will merge Onshape's per-face primitives into one mesh
   per part and material.
 - Parts are the glTF nodes that own meshes (`src/model/load.ts`).
