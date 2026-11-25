@@ -61,23 +61,24 @@ the environment "(neutral)" in the menu, and records `"hdri": "fallback"` in PNG
   in dev, so the page is unstyled and doesn't hot-reload. That's why dev gets a
   relaxed policy (`connect-src 'self' ws: wss:`, `style-src 'unsafe-inline'`) and builds don't.
 
-Single-file sizes measured 2026-11-25 (512 px wood with normal maps): Ultra HDR 3.54 MB (the
-default), `.hdr` 10.18 MB, no HDRIs 2.32 MB. `check-size` fails the build over 15 MB.
+Single-file sizes measured 2026-11-25: with 1024 px wood and Ultra HDR (the defaults) 9.98 MB;
+with 512 px wood, Ultra HDR 3.54 MB, `.hdr` 10.18 MB, no HDRIs 2.32 MB. `check-size` fails the build over 15 MB.
 
 ## Wood textures
 
 `shared/materials/WOOD.md` is the spec. `scripts/wood-plugin.ts` reads the Color, Roughness and
 NormalGL JPGs out of the 1K zips in `assets-cache/booth/` (never the bundled `.blend`), downscales
-them to 512 px with macOS `sips`, and embeds them as `virtual:booth-wood`. Without the zips, or
+them to 1024 px with macOS `sips` (re-encoding at quality 80), and embeds them as `virtual:booth-wood`. Without the zips, or
 without `sips`, the build embeds none and wood parts render in their flat tint. At load time every
 part gets box-projected wood coordinates (`src/uv/`), so any part can be switched to a wood.
 
-Single-file sizes measured 2026-11-25 with `.hdr` environments: no wood 8.73 MB; 512 px with
-normal maps 10.16 MB (the default); 1024 px 16.59 MB, over the limit. Ultra HDR environments take
-6.6 MB off each of these.
+Single-file sizes measured 2026-11-25 with Ultra HDR environments: 1024 px with normal maps
+9.98 MB (the default, Bill's choice); 512 px 3.54 MB; the 1K originals embedded as they are
+(`BOOTH_WOOD_SIZE=0`) 26.15 MB, over the limit. `.hdr` environments add about 6.6 MB.
 
 - `BOOTH_EMBED_WOOD=0` leaves the wood maps out.
-- `BOOTH_WOOD_SIZE=1024` changes the size (`0` embeds the 1K originals as they are, no `sips`).
+- `BOOTH_WOOD_SIZE=512` changes the size (`0` embeds the 1K originals as they are, no `sips`, too big
+  for the single file).
 - `BOOTH_WOOD_QUALITY=80` sets the JPEG quality of the downscaled maps.
 - `BOOTH_WOOD_NORMALS=0` leaves out the normal maps.
 
