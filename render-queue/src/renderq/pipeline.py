@@ -36,6 +36,8 @@ from renderq.shading import legend, resolve_gltf
 
 Echo = Callable[[str], None]
 
+TURNTABLE_SWEEP_NOTE = "stills are transparent, but the turntable renders on the sweep (an MP4 has no alpha)"
+
 
 class StageError(RuntimeError):
     pass
@@ -156,6 +158,8 @@ class Pipeline:
                 shutil.rmtree(job_dir / stale, ignore_errors=True)
         (job_dir / "render").mkdir(parents=True, exist_ok=True)
         hash_file.write_text(h, encoding="utf-8")
+        if bjob.get("turntable") and bjob["environment"]["background"] == "transparent":
+            self.echo(f"  job {job.id}: note: {TURNTABLE_SWEEP_NOTE}")
         self._mark_done(job_dir, "scene", {"hash": h})
 
     def stage_render(self, job: Job, job_dir: Path) -> None:
@@ -236,6 +240,8 @@ class Pipeline:
                 "environment": bjob["environment"],
                 "look": bjob["look"],
                 "turntable": {k: v for k, v in tt.items() if k != "view"} if tt else None,
+                "background": background_provenance(bjob),
+                "depthOfField": dof_provenance(bjob, info),
                 "presetsSha256": self.presets.files_sha256,
                 "materialsSha256": resolved.get("materialsSha256"),
                 "materials": {
@@ -265,6 +271,36 @@ class Pipeline:
             if p.exists():
                 shutil.copy2(p, out / name)
         self._mark_done(job_dir, "deliver", {"outbox": str(out)})
+
+
+def background_provenance(bjob: dict[str, Any]) -> dict[str, Any]:
+    """Background mode for the stills and the turntable, and how the ground shadow was made."""
+    env = bjob["environment"]
+    mode = env.get("background", "sweep")
+    tt = bjob.get("turntable")
+    shadow = "shadowCatcher" if mode == "transparent" and env.get("shadowCatcher") else "none"
+    out: dict[str, Any] = {"mode": mode, "groundShadow": shadow if mode == "transparent" else None}
+    out["turntable"] = tt.get("background", "sweep") if tt else None
+    if tt and mode == "transparent":
+        out["note"] = TURNTABLE_SWEEP_NOTE
+    return out
+
+
+def dof_provenance(bjob: dict[str, Any], info: dict[str, Any]) -> dict[str, Any] | None:
+    """Depth of field for the stills (as Blender applied it, when blender_info has it)."""
+    dof = bjob.get("dof")
+    if not dof:
+        return None
+    out: dict[str, Any] = {
+        "fStop": dof["fStop"],
+        "focusPoint": dof["focusPoint"],
+        "focus": "point" if dof["focusPoint"] is not None else "modelCenter",
+        "turntable": "off" if bjob.get("turntable") else None,
+    }
+    applied = info.get("dof")
+    if isinstance(applied, dict):
+        out["focusDistances"] = applied.get("focusDistances")
+    return out
 
 
 def job_age_cutoff(days: int) -> datetime:

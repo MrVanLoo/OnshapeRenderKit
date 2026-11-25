@@ -27,7 +27,7 @@ uv run --directory render-queue mypy
 | Command | What it does |
 | --- | --- |
 | `doctor` | Checks Blender and its version, the Metal device (headless probe, macOS only), ffmpeg with libx264, the Onshape key's presence in the Keychain (never its value), fetched HDRIs, and the API budget |
-| `add-glb <file or folder>` | Queues GLBs, zero API calls. Flags: `-v/--view` (repeat), `--env`, `--output`, `--quality`, `--turntable`, `--class`, `--student` |
+| `add-glb <file or folder>` | Queues GLBs, zero API calls. Flags: `-v/--view` (repeat), `--env`, `--output`, `--quality`, `--turntable`, `--class`, `--student`, `--background sweep\|transparent`, `--ground-shadow/--no-ground-shadow`, `--fstop N` (below) |
 | `add <url>` | Link road (Phase 5b); prints a stub message |
 | `add-batch <urls.txt> [--dry-run] [--deliver] [--yes]` | Reads `<link> [student]` per line, prints the API-call estimate against the remaining budget, refuses if it passes the cap, and asks before spending. Until Phase 5b it then stops without queuing or calling anything |
 | `run [--max N] [--dry-run] [--preset ci] [--yes]` | Renders queued jobs one at a time. Prints a render-time estimate first and asks before a batch with turntables or longer than `confirm_over_minutes` |
@@ -42,20 +42,71 @@ Defaults: views `hero`, `front`, `iso`; the presets' default environment and out
 ### `.renderbooth.json` sidecar
 
 Looked up next to each GLB as `<name>.renderbooth.json` or `<name>.glb.renderbooth.json` (or the
-only `*.renderbooth.json` in a folder holding one GLB). Provisional schema until the booth writes
-it; unknown keys are ignored:
+only `*.renderbooth.json` in a folder holding one GLB). The booth writes it
+(`booth/src/setup/renderbooth.ts`, example in `booth/README.md`); the queue reads this much of it
+and ignores every other key (`format`, `boothVersion`, `savedAt`, `colorOverrides`, ...):
 
 ```json
 {
   "schemaVersion": 1,
   "overrides": { "<part key = glTF node name>": { "family": "al_anodized", "tint": "red", "level": null } },
-  "camera": { "view": "hero", "azimuthDeg": 40, "elevationDeg": 20, "focalLengthMm": 50, "margin": 0.08 },
-  "environment": { "id": "studio_soft", "rotationDeg": 0, "backdrop": { "enabled": true, "rgb": [240, 240, 240] }, "shadowCatcher": false },
+  "camera": {
+    "view": "hero", "azimuthDeg": 40, "elevationDeg": 20, "focalLengthMm": 50, "margin": 0.08,
+    "dof": { "enabled": true, "fStop": 2.8, "focusDistanceM": 0.412, "focusPoint": [0.01, -0.02, 0.03] }
+  },
+  "environment": {
+    "id": "studio_soft", "rotationDeg": 0, "backdrop": { "enabled": true, "rgb": [240, 240, 240] },
+    "shadowCatcher": true, "background": "transparent"
+  },
   "output": { "id": "slide_16x9", "quality": "good" }
 }
 ```
 
-The camera block replaces the first view (usually hero).
+| Booth field | Queue | Missing or invalid |
+| --- | --- | --- |
+| `overrides` | Material per part key | none |
+| `camera.view`, `azimuthDeg`, `elevationDeg`, `focalLengthMm`, `margin` | Replace the first view (usually hero) | the view preset |
+| `camera.dof.enabled` | Depth of field for every still view; only `true` turns it on | off |
+| `camera.dof.fStop` | Blender `aperture_fstop`, round bokeh (`aperture_blades` 0) | f/5.6 (the booth's default) |
+| `camera.dof.focusPoint` | The point kept in focus in every view: presets frame (Z up, meters, after the normalizer: centered on x/y, floor at z = 0) | the model center (bounding-box center, the framing target) |
+| `camera.dof.focusDistanceM` | Ignored: it is the booth's distance for its own camera only | |
+| `environment.id`, `rotationDeg`, `backdrop` | Environment preset and its overrides | the preset |
+| `environment.background` | `"sweep"` or `"transparent"` (unknown values: sweep, as in the booth) | sweep |
+| `environment.shadowCatcher` | Sweep: catcher floor when the backdrop is off. Transparent: "Keep the ground shadow" | sweep: the preset; transparent: on |
+| `output.id`, `output.quality` | Output size and samples | presets' default, `good` |
+
+Precedence is flags, then the sidecar, then the presets:
+
+- `--background transparent|sweep` replaces `environment.background`. Switching to transparent
+  with the flag turns the ground shadow on (what the booth does when a student picks Transparent);
+  `--no-ground-shadow` turns it off, `--ground-shadow` on.
+- `--fstop N` turns depth of field on at f/N (or changes the sidecar's f-stop), focused on the
+  sidecar's `focusPoint` if it has one, else the model center. `--fstop 0` turns it off.
+
+### Transparent background
+
+Stills: Cycles film transparent, the sweep hidden, the HDRI still lighting the model and showing
+in reflections, and with the ground shadow on a floor plane marked `is_shadow_catcher`, so the
+PNG keeps the shadow as partly transparent black. Stills are RGBA PNGs with straight alpha.
+
+- **Turntables stay opaque.** An H.264 `yuv420p` MP4 has no alpha, so turntable frames render
+  with the sweep (or, for an environment without a backdrop, the HDRI plus the shadow catcher, as
+  in a sweep job). `renderq run` prints a note, the Blender log says so, and provenance records
+  `background.turntable: "sweep"` with a `note`.
+- **Contact sheet.** Transparent stills are composited over white on the sheet; the full PNGs in
+  the outbox keep their alpha.
+- **Provenance.** `background: {mode, groundShadow: "shadowCatcher"|"none"|null, turntable}`;
+  `blender_info.json` has `background: {stills, shadowCatcher}` and `turntable.background`.
+
+### Depth of field
+
+One focus point (from the sidecar, or the model center) is used for every still view. Each
+view's camera gets `dof.focus_distance` = the depth of that point along the camera's view axis
+(Cycles' thin lens focuses on a plane perpendicular to the axis, so this, not the straight-line
+distance, keeps the point sharp). `view_focus_distances()` in `blender/render_job.py` computes it
+and is tested without Blender. Turntables render without depth of field: a spinning model moves
+through a fixed focal plane. Provenance has `depthOfField: {fStop, focusPoint, focus:
+"point"|"modelCenter", focusDistances, turntable: "off"|null}`; `blender_info.json` has `dof`.
 
 ## Runtime data
 
@@ -157,8 +208,12 @@ Tests use a temporary `RENDERKIT_HOME`, an in-memory keyring, a fake Blender and
 Onshape tests replay the hand-written, clearly synthetic cassettes in
 `fixtures/cassettes/synthetic/` through `httpx.MockTransport` (`tests/cassette.py`) and never read
 the real Keychain.
-`tests/test_real_blender.py` renders a synthetic GLB (written by `tests/glbgen.py`) with the real
-Blender; it skips when Blender isn't found (set `RENDERQ_TEST_BLENDER` to point at one).
+`tests/test_real_blender.py` renders synthetic GLBs (written by `tests/glbgen.py`) with the real
+Blender; it skips when Blender isn't found (set `RENDERQ_TEST_BLENDER` to point at one). Besides
+the full job, it renders a tiny transparent still with the ground shadow (RGBA, alpha 0 in the
+corner, 255 on the model, partial in the shadow; the turntable frames are RGB) and a pair of
+f/1.4 stills (the in-focus cube keeps its edges, the one 0.3 m behind it goes soft). They need no
+fetched assets and take a few seconds.
 
 `src/renderq/generated/materials.py` is written by `shared/codegen/gen.py`. Don't edit it.
 
@@ -176,7 +231,7 @@ What it checks:
    `src/renderq/config.py` (ADR 0003), or if the unpacked binary reports another version.
 2. **Real-Blender test.** `tests/test_real_blender.py` with `RENDERQ_TEST_BLENDER` pointing at the
    downloaded binary (two views, contact sheet, material overrides, a 4-frame turntable through
-   apt's ffmpeg).
+   apt's ffmpeg; a transparent still with a shadow catcher; depth of field).
 3. **CLI smoke render.** `ci/blender_smoke.py prepare` writes a synthetic GLB (`tests/glbgen.py`),
    a config.toml with `blender_path` set to the download and `device = "cpu"` under a temporary
    `RENDERKIT_HOME`. Then `renderq add-glb` and `renderq run --preset ci --yes` (hero only,

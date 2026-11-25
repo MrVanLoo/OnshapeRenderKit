@@ -124,6 +124,10 @@ def build_blender_job(
             "samples": spec.samples or tt.turntable.samples,
             "denoise": tt.turntable.denoise,
             "view": None,
+            # An H.264 yuv420p MP4 has no alpha, and a spinning model drifts through a fixed
+            # focal plane, so turntables always use the sweep and no depth of field.
+            "background": "sweep",
+            "dof": False,
         }
 
     views = resolve_views(spec, presets, view_ids)
@@ -158,7 +162,16 @@ def build_blender_job(
                 "roughness": env.backdrop.roughness,
             },
             "shadowCatcher": spec.shadow_catcher if spec.shadow_catcher is not None else env.shadow_catcher,
+            "background": spec.background,
         },
+        "dof": (
+            None
+            if spec.dof_fstop is None
+            else {
+                "fStop": spec.dof_fstop,
+                "focusPoint": list(spec.dof_focus_point) if spec.dof_focus_point is not None else None,
+            }
+        ),
         "look": {
             "toneMapping": presets.look.tone_mapping,
             "agxLook": presets.look.agx_look,

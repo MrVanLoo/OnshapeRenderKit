@@ -13,7 +13,7 @@ import typer
 from renderq.config import Config, Paths, load_config
 from renderq.doctor import FAIL, run_doctor
 from renderq.estimate import RunEstimate, estimate_job, fmt_duration, needs_confirm
-from renderq.models import JobSpec, JobStatus, Sidecar
+from renderq.models import BACKGROUNDS, JobSpec, JobStatus, Sidecar
 from renderq.onshape import make_client, make_ledger
 from renderq.onshape.client import plan_link_job
 from renderq.onshape.keys import ApiKeys, delete_keys, store_keys
@@ -100,12 +100,32 @@ def spec_for_glb(
     class_name: str | None,
     student: str | None,
     single_in_folder: bool,
+    background: str | None = None,
+    fstop: float | None = None,
+    ground_shadow: bool | None = None,
 ) -> JobSpec:
     """Flags beat the sidecar, and the sidecar beats the presets' defaults."""
     sidecar_path = find_sidecar(glb, single_in_folder)
     sc = Sidecar.load(sidecar_path) if sidecar_path else Sidecar()
     sc_env = sc.environment
     sc_out = sc.output
+    sc_dof = sc.camera.dof if sc.camera else None
+    if background is not None and background not in BACKGROUNDS:
+        raise ValueError(f"unknown background {background!r}; choose from {', '.join(BACKGROUNDS)}")
+    if fstop is not None and not (0 <= fstop < float("inf")):
+        raise ValueError(f"--fstop must be a positive number (0 turns depth of field off), got {fstop}")
+    sc_background = sc_env.background if sc_env and sc_env.background else "sweep"
+    bg = background or sc_background
+    shadow = sc_env.shadow_catcher if sc_env else None
+    if bg == "transparent" and (shadow is None or sc_background != "transparent"):
+        # The booth turns "Keep the ground shadow" on whenever a student picks Transparent.
+        shadow = True
+    if ground_shadow is not None:
+        shadow = ground_shadow
+    dof_fstop = sc_dof.f_stop if sc_dof and sc_dof.enabled else None
+    if fstop is not None:
+        dof_fstop = fstop or None
+    focus_point = sc_dof.focus_point if sc_dof and dof_fstop is not None else None
     spec = JobSpec(
         source=str(glb.resolve()),
         kind="glb",
@@ -117,11 +137,14 @@ def spec_for_glb(
         quality=quality or (sc_out.quality if sc_out and sc_out.quality else "good"),
         turntable=turntable,
         overrides=sc.overrides,
-        camera=sc.camera,
+        camera=sc.camera.model_copy(update={"dof": None}) if sc.camera else None,
         env_rotation_deg=sc_env.rotation_deg if sc_env else None,
         backdrop_enabled=sc_env.backdrop.enabled if sc_env and sc_env.backdrop else None,
         backdrop_rgb=sc_env.backdrop.rgb if sc_env and sc_env.backdrop else None,
-        shadow_catcher=sc_env.shadow_catcher if sc_env else None,
+        shadow_catcher=shadow,
+        background=bg,
+        dof_fstop=dof_fstop,
+        dof_focus_point=focus_point,
         sidecar=str(sidecar_path.resolve()) if sidecar_path else None,
     )
     validate_spec(spec, presets)
@@ -150,6 +173,20 @@ def add_glb(
     turntable: Annotated[bool, typer.Option("--turntable", help="Also render a turntable MP4")] = False,
     class_name: Annotated[str | None, typer.Option("--class", help="Class name for the outbox")] = None,
     student: Annotated[str | None, typer.Option("--student", help="Student name (default: file name)")] = None,
+    background: Annotated[
+        str | None,
+        typer.Option("--background", help="sweep, or transparent (RGBA PNG stills; turntables keep the sweep)"),
+    ] = None,
+    ground_shadow: Annotated[
+        bool | None,
+        typer.Option(
+            "--ground-shadow/--no-ground-shadow", help="With a transparent background, keep the ground shadow"
+        ),
+    ] = None,
+    fstop: Annotated[
+        float | None,
+        typer.Option("--fstop", help="Depth of field for stills at this f-stop (0 turns it off)"),
+    ] = None,
 ) -> None:
     """Queue GLB files. Zero API calls. Settings come from flags, then a .renderbooth.json sidecar."""
     ctx = Ctx()
@@ -175,6 +212,9 @@ def add_glb(
                 class_name=class_name,
                 student=student,
                 single_in_folder=single,
+                background=background,
+                fstop=fstop,
+                ground_shadow=ground_shadow,
             )
         except ValueError as e:
             raise fail(f"{glb.name}: {e}") from e

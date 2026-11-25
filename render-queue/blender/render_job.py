@@ -80,6 +80,40 @@ def camera_position(
     return (center[0] + dist * d[0], center[1] + dist * d[1], center[2] + dist * d[2])
 
 
+def focus_distance(
+    cam_pos: tuple[float, float, float] | list[float],
+    target: tuple[float, float, float] | list[float],
+    point: tuple[float, float, float] | list[float],
+) -> float:
+    """Depth of the focus point along the camera's view axis (camera toward target), in meters.
+
+    Cycles' thin-lens camera focuses on a plane perpendicular to the view axis, so this (not the
+    straight-line distance) puts `point` in focus. Blender computes the same depth itself for
+    `dof.focus_object`. Points at or behind the camera clamp to 0.1 mm.
+    """
+    axis = [target[i] - cam_pos[i] for i in range(3)]
+    length = math.sqrt(sum(a * a for a in axis))
+    if length == 0.0:
+        return max(math.dist(cam_pos, point), 1e-4)
+    depth = sum((point[i] - cam_pos[i]) * axis[i] for i in range(3)) / length
+    return max(depth, 1e-4)
+
+
+def view_focus_distances(
+    center: tuple[float, float, float] | list[float],
+    radius: float,
+    views: list[dict[str, Any]],
+    width: int,
+    height: int,
+    point: tuple[float, float, float] | list[float] | None,
+) -> dict[str, float]:
+    """Per view id: the focus distance that keeps one presets-frame point (or the model center,
+    the framing target, when None) in focus. Every camera looks at `center`."""
+    c = (center[0], center[1], center[2])
+    p = c if point is None else (point[0], point[1], point[2])
+    return {v["id"]: focus_distance(camera_position(c, radius, v, width, height), c, p) for v in views}
+
+
 def srgb8_to_linear(c: int) -> float:
     s = c / 255.0
     return s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4
@@ -695,17 +729,52 @@ def join_per_part(root: Any, meshes: list[Any]) -> tuple[list[Any], int]:
     return survivors, len(groups)
 
 
-def build_backdrop(env: dict[str, Any], radius: float) -> Any | None:
+def build_ground(env: dict[str, Any], radius: float) -> tuple[Any | None, Any | None]:
+    """The sweep (when the backdrop is on) and a shadow-catcher floor (when one may be needed).
+
+    Sweep mode shows the sweep, or the catcher over the HDRI when the backdrop is off. Transparent
+    mode hides the sweep and shows the catcher only with "keep the ground shadow" on
+    (set_background). A transparent job builds both, since its turntable renders on the sweep.
+    """
+    transparent = env.get("background") == "transparent"
+    sweep = build_sweep(env, radius) if env["backdrop"]["enabled"] else None
+    catcher = None
+    if env.get("shadowCatcher") and (transparent or sweep is None):
+        s = 40.0 * radius
+        mesh = bpy.data.meshes.new("RK_ShadowCatcher")
+        mesh.from_pydata([(-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0)], [], [(0, 1, 2, 3)])
+        catcher = bpy.data.objects.new("RK_ShadowCatcher", mesh)
+        bpy.context.scene.collection.objects.link(catcher)
+        catcher.is_shadow_catcher = True
+    return sweep, catcher
+
+
+def set_background(mode: str, sweep: Any | None, catcher: Any | None) -> None:
+    """Transparent: film transparent, no sweep, the catcher (if any) keeps the ground shadow; the
+    HDRI still lights the model and shows in reflections. Sweep: the sweep, or the catcher over
+    the HDRI when there is no sweep."""
+    transparent = mode == "transparent"
+    scene = bpy.context.scene
+    scene.render.film_transparent = transparent
+    scene.render.image_settings.color_mode = "RGBA" if transparent else "RGB"
+    if sweep is not None:
+        sweep.hide_render = transparent
+    if catcher is not None:
+        catcher.hide_render = not transparent and sweep is not None
+
+
+def set_dof(cam: Any, f_stop: float | None, distance: float | None) -> None:
+    dof = cam.data.dof
+    dof.use_dof = f_stop is not None
+    if f_stop is not None and distance is not None:
+        dof.aperture_fstop = float(f_stop)
+        dof.aperture_blades = 0  # round bokeh, like the booth
+        dof.focus_object = None
+        dof.focus_distance = float(distance)
+
+
+def build_sweep(env: dict[str, Any], radius: float) -> Any:
     backdrop = env["backdrop"]
-    if not backdrop["enabled"]:
-        if env.get("shadowCatcher"):
-            s = 40.0 * radius
-            mesh = bpy.data.meshes.new("RK_ShadowCatcher")
-            mesh.from_pydata([(-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0)], [], [(0, 1, 2, 3)])
-            obj = bpy.data.objects.new("RK_ShadowCatcher", mesh)
-            bpy.context.scene.collection.objects.link(obj)
-            obj.is_shadow_catcher = True
-        return None
     profile = sweep_profile(radius)
     w = 30.0 * radius
     verts = [(x, y, z) for (y, z) in profile for x in (-w, w)]
@@ -807,7 +876,7 @@ def setup_cycles(render: dict[str, Any]) -> dict[str, Any]:
     scene.render.resolution_x = int(render["width"])
     scene.render.resolution_y = int(render["height"])
     scene.render.resolution_percentage = 100
-    scene.render.film_transparent = False
+    scene.render.film_transparent = False  # set_background() turns it on for transparent stills
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
     scene.render.image_settings.color_depth = "8"
@@ -897,7 +966,7 @@ def main(job_path: str) -> int:
     }
     timings["materials"] = round(time.monotonic() - t, 2)
     t = time.monotonic()
-    backdrop = build_backdrop(job["environment"], norm["radius"])
+    backdrop, catcher = build_ground(job["environment"], norm["radius"])
     info["world"] = build_world(job["environment"])
     info["viewTransform"] = setup_look(job["look"])
     info["device"] = setup_cycles(job["render"])
@@ -912,6 +981,19 @@ def main(job_path: str) -> int:
     mark("scene-ready", info["device"]["device"])
 
     w, h = int(job["render"]["width"]), int(job["render"]["height"])
+    mode = job["environment"].get("background", "sweep")
+    set_background(mode, backdrop, catcher)
+    info["background"] = {"stills": mode, "shadowCatcher": catcher is not None and not catcher.hide_render}
+    dof = job.get("dof")
+    focus: dict[str, float] = {}
+    if dof:
+        focus = view_focus_distances(norm["center"], norm["radius"], job["views"], w, h, dof.get("focusPoint"))
+        info["dof"] = {
+            "fStop": float(dof["fStop"]),
+            "apertureBlades": 0,
+            "focusPoint": dof.get("focusPoint"),
+            "focusDistances": {k: round(v, 5) for k, v in focus.items()},
+        }
     for view in job["views"]:
         path = os.path.join(out_dir, f"{view['id']}.png")
         if os.path.exists(path):
@@ -920,6 +1002,7 @@ def main(job_path: str) -> int:
         if backdrop is not None:
             backdrop.rotation_euler = (0.0, 0.0, math.radians(view["azimuthDeg"]))
         place_camera(cam, norm["center"], norm["radius"], view, w, h)
+        set_dof(cam, dof["fStop"] if dof else None, focus.get(view["id"]))
         tmp = path + ".part.png"
         secs = render_to(tmp)
         os.replace(tmp, path)
@@ -940,6 +1023,11 @@ def main(job_path: str) -> int:
             }
         )
         scene.render.use_persistent_data = True
+        tt_mode = tt.get("background", "sweep")
+        if mode == "transparent" and tt_mode != "transparent":
+            print("renderq: stills are transparent, but the turntable renders on the sweep (an MP4 has no alpha)")
+        set_background(tt_mode, backdrop, catcher)
+        set_dof(cam, None, None)  # stills only
         view = tt["view"]
         if backdrop is not None:
             backdrop.rotation_euler = (0.0, 0.0, math.radians(view["azimuthDeg"]))
@@ -956,7 +1044,12 @@ def main(job_path: str) -> int:
             frame_secs.append(round(secs, 2))
             mark("frame-done", i, f"{secs:.1f}")
         root.rotation_euler = (0.0, 0.0, 0.0)
-        info["turntable"] = {"frames": int(tt["frames"]), "frameSeconds": frame_secs}
+        info["turntable"] = {
+            "frames": int(tt["frames"]),
+            "frameSeconds": frame_secs,
+            "background": tt_mode,
+            "dof": False,
+        }
 
     if job.get("sustain") and job["views"]:
         info["sustain"] = sustain(cam, backdrop, norm, job, out_dir)
