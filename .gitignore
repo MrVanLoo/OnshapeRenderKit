@@ -1,5 +1,5 @@
 .DS_Store
-assets-cache/
+assets-cache
 node_modules/
 dist/
 dist-single/
