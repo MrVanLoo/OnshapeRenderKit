@@ -41,7 +41,11 @@ gain-map JPEG that restores the HDR range; `scripts/ultrahdr.ts`, ported from sp
 with `jpeg-js` for the JPEGs). The page decodes it with three's `UltraHDRLoader` from memory. At
 quality 95 with a full-size gain map the four HDRIs shrink from 6.2 MB to 0.95 MB, and the
 lighting stays within about 2% (`scripts/ultrahdr-report.ts`: floor irradiance error 0.4% to 2.1%,
-median pixel error 0.4% to 1.9%; the brightest softbox pixels are off by up to 10%). The UI shows
+median pixel error 0.4% to 1.9%; the brightest softbox pixels are off by up to 10%). Rendered
+(`e2e/env-compare.spec.ts`, wood scene, 1920×1080, 64 samples, M5, 2026-11-25), the mean absolute
+difference between `.hdr` and Ultra HDR renders is 2.8 to 9.3 of 255 per channel, under the noise
+floor of the same build rendered twice (10.1); mean brightness moves by +1.6% (studio_soft),
+−6.8% (studio_dark, 29.5 → 27.5 of 255), −2.4% (workshop), and −0.3% (outdoor_overcast). The UI shows
 which encoding is in use under the Environment menu, and PNG provenance records it
 (`environment.encoding`).
 Missing HDRIs are normal (fresh clone, CI): the booth uses a neutral gradient environment, marks
