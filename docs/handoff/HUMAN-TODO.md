@@ -7,7 +7,7 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 ## Checklist
 
 **Can do now (no fixtures needed)**
-- [ ] 1. [Run spike S8 on a student M4](#1-run-spike-s8-on-a-student-m4)
+- [ ] 1. [Run spike S8 on your M5](#1-run-spike-s8-on-your-m5) (scaled to a student M4)
 - [ ] 2. [Paste-test Render Prep](#2-paste-test-render-prep) (std version pinned: 3132)
 - [ ] 3. [Store the API key in the Keychain](#3-store-the-api-key-in-the-keychain) (S7 answered)
 - [ ] 4. [Protect `main` on GitHub](#4-protect-main-on-github)
@@ -32,14 +32,18 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 
 ---
 
-## 1. Run spike S8 on a student M4
+## 1. Run spike S8 on your M5
 
-- Build the page with `pnpm -C spikes/s8 build`, then copy `spikes/s8/dist-single/s8.html` to a
-  student M4 MacBook Air.
+- No student M4 is available, so run it on your M5 MacBook Air. Build the page with
+  `pnpm -C spikes/s8 build` and open `spikes/s8/dist-single/s8.html`. Plug in the charger, turn
+  Low Power Mode off, and quit other heavy apps.
 - Follow the run sheet in [spikes/s8/README.md](../../spikes/s8/README.md), first in Safari and
   then in Chrome, and fill in the tables in [docs/spikes/S8.md](../spikes/S8.md).
-- The results decide whether the booth's BVH build moves to a worker, and they confirm that the
-  sample rates are usable on student hardware.
+- Record the raw M5 numbers, and give Claude the downloaded `s8-results-*.json` files. Claude
+  converts them to M4 estimates with the factors in S8.md (GPU × 1.4, CPU × 1.15, 20% margin).
+  The results decide whether the booth's BVH build moves to a worker.
+- If you know whether the student Airs have an 8-core or 10-core GPU, say so; it changes the GPU
+  factor.
 
 ## 2. Paste-test Render Prep
 

@@ -76,8 +76,9 @@ bash scripts/where.sh                                                 # environm
 The full human-only checklist, with links, is in [HUMAN-TODO.md](HUMAN-TODO.md).
 
 - **Merge the open PRs** above.
-- **Spike S8 on a student M4:** copy `spikes/s8/dist-single/s8.html` over, follow
-  `spikes/s8/README.md` in Safari and then Chrome, and fill in `docs/spikes/S8.md`.
+- **Spike S8 on Bill's M5** (no student M4 available): open `spikes/s8/dist-single/s8.html`, follow
+  `spikes/s8/README.md` in Safari and then Chrome, and record the raw numbers in
+  `docs/spikes/S8.md`, which converts them to M4 estimates.
 - **FeatureScript:** paste and test on any part per `featurescript/README.md`. The std version is
   pinned at 3132 (ADR 0002, 2026-11-25).
 - **API key:** store it with `renderq keys set`. S7 is answered: the key is on Bill's account and
