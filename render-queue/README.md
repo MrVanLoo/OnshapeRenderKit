@@ -101,7 +101,7 @@ and the process's peak RSS. Two optional job keys exist only for spike S9 (`spik
 `joinPerPart` (a provisional join of per-face meshes per part) and `sustain` (render the first view
 back to back for N seconds); the scene stage never writes them.
 
-Render-time estimates use `[estimate]` in config.toml. They are placeholders until spike S9.
+Render-time estimates use `[estimate]` in config.toml. The defaults come from spike S9 on the M5 (`docs/spikes/S9.md`): sustained numbers on a 350-part, 1M-triangle model, plus 10%. An existing config.toml keeps its old values until you edit it.
 
 ## Onshape client and API ledger
 
@@ -110,10 +110,13 @@ Render-time estimates use `[estimate]` in config.toml. They are placeholders unt
 - **Ledger.** `api-ledger.sqlite` gets one row per 2xx or 3xx response: time, day, method,
   endpoint with ids templated (`/api/partstudios/d/{did}/v/{vid}/e/{eid}/gltf`), host, status,
   hop, and job id. 4xx and 5xx responses don't count, as on Onshape's side.
-- **Cap.** `[api]` in config.toml: `annual_allocation = 2500`, `cap_fraction = 0.8` (or an
-  explicit `cap`), and `year_start = "MM-DD"` for the allocation's reset date (UTC). A call that
-  would pass the cap raises `BudgetExceeded` before anything is sent; an export reserves both hops.
-  An HTTP 402 raises `AllocationExhausted`.
+- **Cap.** `[api]` in config.toml: `annual_allocation = 2500` is Render Kit's own yearly budget,
+  inside the AAPS organization's shared pool (`org_allocation = 10000`, informational: other
+  district users spend from it too, and only Onshape's usage page shows the total).
+  `cap_fraction = 0.8` (or an explicit `cap`) gives the default cap of 2,000. `year_start = "08-21"`
+  is the organization's billing-cycle start (UTC). A call that would pass the cap raises
+  `BudgetExceeded` before anything is sent; an export reserves both hops. An HTTP 402 (the whole
+  organization's pool is spent) raises `AllocationExhausted`.
 - **Redirects.** Exports answer 307. The client follows redirects by hand, records each hop, and
   only sends credentials to the configured Onshape host.
 - **Cache.** GETs addressed by a version or microversion (`/v/<id>` or `/m/<id>`), and

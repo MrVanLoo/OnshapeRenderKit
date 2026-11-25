@@ -39,12 +39,17 @@ class _Strict(BaseModel):
 
 
 class ApiConfig(_Strict):
+    org_allocation: int = 10000
+    """The AAPS organization's yearly Onshape API pool, shared by everyone in the district. Render
+    Kit's ledger only sees its own calls, so this is informational (docs/spikes/S7.md)."""
     annual_allocation: int = 2500
+    """Render Kit's own yearly budget, carved out of the organization's pool."""
     cap_fraction: float = Field(default=0.8, gt=0, le=1)
     cap: int | None = None
     """Explicit cap; overrides annual_allocation * cap_fraction when set."""
-    year_start: str = "01-01"
-    """MM-DD on which the yearly allocation resets. Set it to Onshape's real cycle date."""
+    year_start: str = "08-21"
+    """MM-DD on which the organization's billing cycle resets (UTC). Day 96 of 365 on 2026-11-25
+    puts the start on August 21, within a day; confirm it on Onshape's usage page."""
     base_url: str = "https://cad.onshape.com"
     auth: str = "hmac"
     key_profile: str = "default"
@@ -57,9 +62,10 @@ class ApiConfig(_Strict):
 
 
 class EstimateConfig(_Strict):
-    """Render-time estimate inputs. Placeholders until spike S9 measures the M5."""
+    """Render-time estimate inputs, from spike S9 on the M5 (docs/spikes/S9.md, 2026-11-25): a
+    350-part, 1M-triangle synthetic robot, sustained (thermal) numbers plus 10 %. Rerun S9 on RK-05."""
 
-    view_seconds_1080p: dict[str, float] = Field(default_factory=lambda: {"draft": 20.0, "good": 60.0, "final": 240.0})
+    view_seconds_1080p: dict[str, float] = Field(default_factory=lambda: {"draft": 15.0, "good": 45.0, "final": 145.0})
     turntable_frame_seconds: float = 6.0
     scene_seconds: float = 15.0
     confirm_over_minutes: float = 30.0
@@ -98,20 +104,21 @@ caffeinate = true          # wrap Blender in `caffeinate -i` on macOS
 device = "auto"            # auto | gpu | cpu
 
 [api]
-annual_allocation = 2500
-cap_fraction = 0.8         # OnshapeClient refuses calls past 80% of the allocation
-year_start = "01-01"       # MM-DD when the allocation resets
+org_allocation = 10000     # AAPS organization pool, shared district-wide (informational)
+annual_allocation = 2500   # Render Kit's own yearly budget inside that pool
+cap_fraction = 0.8         # OnshapeClient refuses calls past 80% of Render Kit's budget
+year_start = "08-21"       # MM-DD when the organization's billing cycle resets
 auth = "hmac"              # hmac | basic
 key_profile = "default"    # keyring username under service "renderkit-onshape"
 
-[estimate]                 # placeholders until spike S9
+[estimate]                 # from spike S9 on the M5 (docs/spikes/S9.md)
 turntable_frame_seconds = 6.0
 confirm_over_minutes = 30.0
 
 [estimate.view_seconds_1080p]
-draft = 20.0
-good = 60.0
-final = 240.0
+draft = 15.0
+good = 45.0
+final = 145.0
 
 [timeouts]
 scene_seconds = 600

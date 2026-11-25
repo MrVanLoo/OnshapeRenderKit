@@ -50,6 +50,14 @@ bash scripts/where.sh                                                 # environm
 - The booth BVH builds on the main thread with a "Preparing model…" status until spike S8 decides
   whether to move it to a worker (thresholds in `docs/spikes/S8.md`).
 
+- Onshape API: the AAPS organization has one 10,000-call yearly pool shared district-wide, cycle
+  starting about Aug 21 (`docs/spikes/S7.md`). Render Kit keeps its own 2,500-call budget inside
+  it; the queue caps at 2,000.
+- Queue render-time estimates come from spike S9 (`docs/spikes/S9.md`): draft 15 s, good 45 s,
+  final 145 s per 1080p view, 6 s per turntable frame.
+- Fixture blue for RK-02 S6 and RK-03 A's top face is 32, 82, 192 (was 40, 90, 200, which equaled
+  acrylic blue).
+
 ## Waiting on Bill
 
 - **Spike S8 on a student M4**: copy `spikes/s8/dist-single/s8.html` over and follow
@@ -59,7 +67,7 @@ bash scripts/where.sh                                                 # environm
   merge, wood UVs, and the queue's normalize step.
 - **FeatureScript**: pin the std version (ADR 0002), then paste and test per
   `featurescript/README.md`. 24 `// VERIFY:` comments mark std-library calls to check.
-- **Spike S7**: ask Onshape's education team whose API allocation production uses.
+- **Spike S7 (rest)**: check whether Bill's key will count against the organization pool or his own allowance; confirm the cycle start date.
 - **Protect `main`** in the GitHub settings.
 
 ## Open decisions (details in each PR)

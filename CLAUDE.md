@@ -8,7 +8,8 @@ before changing anything architectural. Fixture build drawings are in docs/fixtu
 
 ## Hard rules
 - Never call the live Onshape API without Bill's go-ahead in the current session. Name the
-  endpoint and the estimated call count first. The whole year's budget is 2,500 calls.
+  endpoint and the estimated call count first. Render Kit's yearly budget is 2,500 calls, inside
+  the AAPS organization's 10,000-call pool that the whole district shares (cycle starts Aug 21).
 - Every Onshape call goes through render-queue/src/renderq/onshape/client.py.
 - Tests replay cassettes from fixtures/cassettes/. Any test that reaches the network fails.
 - With the Onshape FeatureScript MCP server, keep a running call count and stop at 50 per session.

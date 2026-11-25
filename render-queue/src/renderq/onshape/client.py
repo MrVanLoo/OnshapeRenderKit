@@ -3,7 +3,8 @@
 Budget rules it enforces (docs/plan.md, "Onshape API budget"):
 
 - Every 2xx and 3xx response is written to the ledger, by endpoint and date.
-- A call that would go past the cap (default 80% of 2,500 a year) is refused before it is sent.
+- A call that would go past the cap (default 80% of Render Kit's 2,500 a year, inside the AAPS
+  organization's shared 10,000) is refused before it is sent.
 - Export endpoints answer 307 with a download URL. The client follows it by hand so both hops
   are recorded, and it only sends credentials to the configured Onshape host.
 - Responses addressed by a version or microversion id never change, so they are cached on disk
