@@ -6,12 +6,30 @@
   "description": "Render Kit booth: path traces Onshape GLBs in the student's browser",
   "packageManager": "pnpm@9.15.0",
   "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:single": "tsc --noEmit && vite build --mode single && node scripts/check-size.mjs",
+    "check-size": "node scripts/check-size.mjs",
+    "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "preact": "10.29.8",
+    "three": "0.187.0",
+    "three-gpu-pathtracer": "0.0.28",
+    "three-mesh-bvh": "0.9.18",
+    "xatlas-web": "0.1.0"
   },
   "devDependencies": {
-    "@types/node": "^22.10.0",
-    "typescript": "~5.7.2",
-    "vitest": "^2.1.8"
+    "@gltf-transform/core": "4.5.1",
+    "@playwright/test": "1.65.1",
+    "@types/node": "22.20.5",
+    "@types/three": "0.187.0",
+    "typescript": "5.9.3",
+    "vite": "8.3.8",
+    "vite-plugin-singlefile": "2.3.4",
+    "vitest": "5.1.1"
   }
 }

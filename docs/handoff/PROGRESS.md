@@ -1,74 +1,87 @@
 # Build progress (local M5 sessions)
 
-Updated 2026-11-24 (second session, run by the `renderkit-resume-build` scheduled task).
+Updated 2026-11-24, late evening. Repo: `MrVanLoo/OnshapeRenderKit` (private).
+
+## Pull requests (merge in this order)
+
+PRs #2 to #6 are stacked because they all edit `.github/workflows/ci.yml`. Merging one retargets
+the next to `main`. #1 is independent.
+
+| PR | What | Phase |
+| --- | --- | --- |
+| #1 | Verified CC0 assets: Poly Haven HDRIs, ambientCG wood, URLs and SHA-256 | Shared core |
+| #2 | Render Prep FeatureScript drafts (Material, Request, Check) and RK-02 fixture features | 2 |
+| #3 | Palette pins (`gen.py --pin-all`, CI pin check) and one root `pytest.ini` | 1 |
+| #4 | Render queue GLB-road skeleton, OnshapeClient + API ledger, Blender 5.2 LTS pin | 4, 5b |
+| #5 | Spike S8 prototype page and M4 run sheet | 0 |
+| #6 | Render Booth shell: materials, framing, PNG provenance, setup files, no-network builds | 3 |
 
 ## Done
 
-- Repo skeleton, git init on `main` (commit 9b7b84f).
-- **Phase 1 shared core**, all local commits, nothing pushed:
-  - `shared/materials/materials.schema.json` and `materials.json`: all 23 v1 families, the shared
-    `print_colors` set (PLA, PETG, TPU), Light with 6 colors × 3 levels, densities from the plan.
-    Onshape material names are guesses marked `"verified": false` until spike S5.
-  - `shared/codegen/gen.py` (stdlib + jsonschema, runs on Python 3.9+): validates, assigns 90
-    palette colors under the rules, writes `RenderKitMaterials.fs`, `materials.ts`,
-    `materials.py`, `palette.md`, `palette.svg`, each with the materials.json SHA-256. `--check`
-    works. Tests in `shared/codegen/test_gen.py`.
-  - `shared/resolver/RESOLVER.md` plus 7 vector files (139 cases), including
-    `palette_roundtrip.json` written by `shared/resolver/tools/palette_vectors.py`.
-  - TypeScript resolver `booth/src/resolver/` (Vitest, `tsc` strict): all vectors pass.
-  - Python resolver `render-queue/src/renderq/resolver.py`: all vectors pass; ruff and
-    `mypy --strict` clean.
-  - `shared/presets/` (environments, views, outputs incl. `ci` and provisional `turntable`, look)
-    with `PRESETS.md` holding the coordinate and framing math.
-  - `shared/assets/manifest.json` + `fetch_assets.py` (host allowlist, CC0 check, SHA-256
-    verification, `--record`). Nothing downloaded.
-  - `shared/tests/test_shared_data.py` checks presets, manifest, and cross-references.
-  - `.github/workflows/ci.yml`: codegen `--check` + diff, palette-vector freshness, shared tests,
-    booth typecheck + tests, render-queue ruff + mypy + pytest. Not yet run on GitHub.
-  - `docs/adr/0001-palette-assignment.md`.
+- **Phase 1 shared core** (on `main`): material library and schema, codegen for FeatureScript,
+  TypeScript and Python, resolver spec, vectors and both implementations, presets with the
+  framing math, asset manifest and fetch script, ADR 0001.
+- **Assets**: the verified HDRIs and wood textures (405 MB) are in `assets-cache/` in the main
+  checkout, gitignored. `fetch_assets.py` re-downloads them on another machine.
+- **Tooling**: `scripts/setup-m5.sh` installs uv, Python 3.12 and pnpm and runs the CI checks.
+  Python deps are locked in `render-queue/uv.lock`, booth deps in `booth/pnpm-lock.yaml`.
+- **Everything in the PRs above.** Built without the fixture models; nothing tested in Onshape
+  or Safari yet. Zero Onshape API or MCP calls so far.
 
-## How it was checked locally
+## Commands
 
-- `python3 shared/codegen/gen.py --check` (system Python 3.9.6 with jsonschema).
-- `python3 -m unittest discover -s shared/codegen` and `-s shared/tests`.
-- `PYTHONPATH=src python3 -m unittest discover -s tests` in `render-queue/`.
-- ruff, mypy, and pytest from a throwaway venv in the session scratchpad (not installed globally).
-- `npx pnpm@9.15.0 install|test|typecheck` in `booth/`. This wrote `booth/pnpm-lock.yaml`.
+```bash
+uv run --project render-queue pytest                                  # every Python test (root pytest.ini)
+uv run --project render-queue python shared/codegen/gen.py --check    # generated files current
+pnpm -C booth test && pnpm -C booth build:single && pnpm -C booth test:e2e
+pnpm -C spikes/s8 build                                               # S8 page -> dist-single/s8.html
+bash scripts/where.sh                                                 # environment, incl. Blender pin
+```
 
-## Next
+## Decided by Bill
 
-1. Bill pushes to GitHub so CI runs once for real. Fix anything CI finds.
-2. Phase 0 spikes S1, S2, S8 (need Bill's fixture GLBs). S1 fills `reservedColors` and writes
-   `shared/glb/GLB.md`; rerun `gen.py` and `palette_vectors.py` after.
-3. Phase 3 booth MVP (Vite, Preact, three.js, three-gpu-pathtracer) on top of the resolver.
+- Pin every palette color at the first Render Prep release (`gen.py --pin-all`, ADR 0001).
+- One Python test command from the repo root (`pytest.ini`), documented in CLAUDE.md.
+- Blender **5.2 LTS** for the render queue (ADR 0003). The queue finds the matching install among
+  `/Applications/Blender*.app`; `renderq doctor` fails on any other version. 5.2.5 LTS is
+  installed at `/Applications/Blender.app` (replacing 5.3.0). The real-Blender test passed on it
+  with the Metal GPU (about 2 minutes including the first kernel compile), and `renderq doctor`
+  passes.
+- The booth BVH builds on the main thread with a "Preparing model…" status until spike S8 decides
+  whether to move it to a worker (thresholds in `docs/spikes/S8.md`).
 
-## Decisions made without Bill (review please)
+## Waiting on Bill
 
-- **Palette separation is 5, not 4** (ADR 0001): with ±2 matching, 4 apart lets one color match
-  two entries. Channels stay in 3 to 252.
-- Renderers show the **nominal** tint color; the nudged palette color is only an identifier.
-- Fallback for transparent parts is `acrylic` in the part's own color ("tinted clear plastic").
-- Unverified starting colors, PBR values, and Light emissive strengths (2 / 10 / 40) are mine.
-- `studio_night` reuses the dark studio HDRI at −4 EV instead of a separate night HDRI.
-- HDRI names are Poly Haven candidates (`studio_small_09`, `studio_small_03`,
-  `industrial_workshop_foundry`, `kloofendal_overcast_puresky`) and texture URLs are empty.
-  Verify on polyhaven.com / ambientcg.com, then run `fetch_assets.py --record`.
-- `FS_STD_VERSION` in `gen.py` is `"0"` on purpose so the FeatureScript paste fails loudly until
-  Phase 2 pins the real std version in an ADR.
-- Booth dev deps are pinned to TypeScript 5.7, Vitest 2.1, pnpm 9.15 (known-good, not the newest).
-  Phase 3 can bump them alongside Vite.
+- **Spike S8 on a student M4**: copy `spikes/s8/dist-single/s8.html` over and follow
+  `spikes/s8/README.md` in Safari, then Chrome. Fill in `docs/spikes/S8.md`.
+- **Fixtures** RK-01 to RK-06 and their GLB exports, for spikes S1 and S2. S1 then fills
+  `reservedColors`, writes `shared/glb/GLB.md`, and unblocks the booth normalizer, per-part mesh
+  merge, wood UVs, and the queue's normalize step.
+- **FeatureScript**: pin the std version (ADR 0002), then paste and test per
+  `featurescript/README.md`. 24 `// VERIFY:` comments mark std-library calls to check.
+- **Spike S7**: ask Onshape's education team whose API allocation production uses.
+- **Protect `main`** in the GitHub settings.
 
-## Questions for Bill
+## Open decisions (details in each PR)
 
-- CLAUDE.md lists `uv run --project render-queue pytest`. From the repo root that runs pytest
-  with the root as its directory. CI uses `working-directory: render-queue` instead. Change the
-  CLAUDE.md command to `uv run --directory render-queue pytest`?
-- OK to pin every palette color at the first Render Prep release (ADR 0001)?
+- FeatureScript: four Feature Studios instead of one; `level` and `key` added to the tag; name
+  template wording; Plastic, satin still sets the ABS material.
+- Assets: the workshop HDRI swap to `university_workshop`; wood picks chosen by eye.
+- Queue: API year start (Jan 1 assumed); placeholder call plan (4 / 3 / 6 per link); purge keeps
+  the ledger; doctor treats a missing key or HDRI as a warning.
+- Booth: HDRIs embedded in the bundle (about 8 to 10 MB of the 15 MB single-file limit); shadow
+  catcher is a ground plane for now; preview at 35% up to 32 samples; parts with the same name
+  share one override.
+- S8 findings so far (Chromium only): the WebGL tracer ignores anisotropy and logs that it is
+  deprecated in favor of the WebGPU tracer; clearcoat, transparent PNG and Ultra HDR work.
+- Still open from the plan: Onshape delivery (S6), production API key (S7), purge retention days,
+  student-facing names.
 
-## Needs Bill
+## Earlier decisions made without Bill (review please)
 
-- Create the `onshape-render-kit` GitHub repo, push `main`, protect it.
-- Dev tools installed on the M5 with `scripts/setup-m5.sh` (uv, Python 3.12, pnpm; rerun it any time). Python dependencies are pinned in `render-queue/uv.lock`, booth dependencies in `booth/pnpm-lock.yaml`. Blender is pinned to **5.2 LTS** (ADR 0003); Bill is installing it next to 5.3.0, which is a regular release. `scripts/where.sh` shows which install matches the pin.
-- Build fixtures RK-01 to RK-06 and export GLBs for spikes S1, S2, S8. Once palette colors are
-  final, swap RK-01's stand-in red 168, 34, 41 for `al_anodized.red` from `palette.md`
-  (it's the same value today).
+- Palette separation is 5, not 4 (ADR 0001). Channels stay in 3 to 252.
+- Renderers draw the nominal tint color; the nudged palette color is only an identifier.
+- Transparent parts with no palette match fall back to `acrylic` in the part's own color.
+- Starting colors, PBR values, and Light emissive strengths (2 / 10 / 40) are placeholders.
+- `studio_night` reuses the dark studio HDRI at −4 EV.
+- Pin three-mesh-bvh to 0.9.18 until three-gpu-pathtracer supports 0.10.

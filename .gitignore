@@ -13,3 +13,5 @@ __pycache__/
 .claude/settings.local.json
 # Large GLBs stay in the cache, not git
 fixtures/glb/*_fine_*.glb
+test-results/
+playwright-report/

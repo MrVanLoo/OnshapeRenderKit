@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- No network after load: connect-src allows only blob:/data: (GLB textures, dropped files). -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>S8 path tracer spike</title>
+  </head>
+  <body>
+    <aside id="panel">
+      <h1>S8: path tracer on this Mac</h1>
+      <p class="muted" id="build-info"></p>
+
+      <section>
+        <h2>1. Setup</h2>
+        <label>Renderer
+          <select id="tracer">
+            <option value="webgl">WebGL path tracer (WebGLPathTracer)</option>
+            <option value="webgpu">WebGPU path tracer (WebGPUPathTracer)</option>
+          </select>
+        </label>
+        <p class="muted" id="webgpu-status">Checking WebGPU…</p>
+        <label>Scene
+          <select id="scene">
+            <option value="swatches">a. Swatch board (every library material)</option>
+            <option value="heavy">b. Heavy (many meshes, many triangles)</option>
+            <option value="light">c. Light test (LED in studio_night)</option>
+            <option value="materials">d. Materials (transmission, clearcoat, anisotropy)</option>
+            <option value="glb">Dropped GLB file</option>
+          </select>
+        </label>
+        <div id="heavy-opts" class="sub">
+          <label>Triangles
+            <select id="heavy-tris">
+              <option value="100000">100k</option>
+              <option value="500000">500k</option>
+              <option value="1000000" selected>1M</option>
+              <option value="2000000">2M</option>
+            </select>
+          </label>
+          <label>Meshes
+            <select id="heavy-meshes">
+              <option value="100">100</option>
+              <option value="500">500</option>
+              <option value="2000" selected>2,000</option>
+              <option value="5000">5,000</option>
+            </select>
+          </label>
+        </div>
+        <div id="light-opts" class="sub">
+          <label>LED color <select id="light-color"></select></label>
+          <label>Level <select id="light-level"></select></label>
+        </div>
+        <div id="glb-opts" class="sub">
+          <p class="muted" id="glb-status">No GLB yet. Drop a .glb anywhere on the page, or pick one:</p>
+          <input type="file" id="file" accept=".glb,.jpg,.jpeg,.hdr" />
+          <label class="check"><input type="checkbox" id="glb-yup" checked /> GLB is Y up (glTF standard)</label>
+        </div>
+        <label>Environment
+          <select id="env-preset"></select>
+        </label>
+        <label>Environment source
+          <select id="env-source">
+            <option value="procedural">Generated studio (no file)</option>
+            <option value="ultrahdr">Generated, round-tripped through Ultra HDR JPEG</option>
+            <option value="dropped" disabled>Dropped .jpg / .hdr (none yet)</option>
+          </select>
+        </label>
+        <label>Output size <select id="output"></select></label>
+        <label class="check"><input type="checkbox" id="transparent" /> Transparent background (no backdrop)</label>
+        <details>
+          <summary>Advanced</summary>
+          <label>WebGL tiles per side
+            <select id="tiles">
+              <option value="1" selected>1 (one call = one sample)</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+            </select>
+          </label>
+          <label>renderSample() calls per frame
+            <select id="calls">
+              <option value="1" selected>1</option>
+              <option value="2">2</option>
+              <option value="4">4</option>
+            </select>
+          </label>
+          <label>Bounces <input type="number" id="bounces" value="6" min="1" max="20" /></label>
+        </details>
+      </section>
+
+      <section>
+        <h2>2. Measure</h2>
+        <div class="buttons">
+          <button id="run" class="primary">Run to 1024 samples</button>
+          <button id="sustained">Sustained 10 min</button>
+          <button id="stop" disabled>Stop</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>3. Feature checks</h2>
+        <div class="buttons">
+          <button id="check-alpha">Transparent PNG</button>
+          <button id="check-uhdr">Ultra HDR env</button>
+          <button id="check-aniso">Anisotropy A/B</button>
+          <button id="check-coat">Clearcoat A/B</button>
+          <button id="check-trans">Transmission A/B</button>
+        </div>
+        <p class="muted">Each check uses the selected renderer. A/B checks render one sphere three times (off, off, on) at 64 samples.</p>
+      </section>
+
+      <section>
+        <h2>4. Save</h2>
+        <div class="buttons">
+          <button id="save-png">Save PNG of current image</button>
+          <button id="download" class="primary">Download results JSON</button>
+        </div>
+        <p class="muted">Nothing leaves this Mac. The JSON downloads to your Downloads folder.</p>
+      </section>
+    </aside>
+
+    <main>
+      <div id="stage">
+        <div id="canvas-slot"></div>
+        <div id="hud"></div>
+      </div>
+      <p id="legend" class="muted"></p>
+      <h2>Runs</h2>
+      <div class="table-wrap"><table id="runs"></table></div>
+      <h2>Sustained run, per minute</h2>
+      <div class="table-wrap"><table id="minutes"></table></div>
+      <h2>Feature checks</h2>
+      <div class="table-wrap"><table id="checks"></table></div>
+      <h2>This machine</h2>
+      <pre id="machine"></pre>
+      <h2>Log</h2>
+      <pre id="log"></pre>
+    </main>
+    <div id="drop-hint">Drop a .glb (model), .jpg (Ultra HDR) or .hdr (environment)</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

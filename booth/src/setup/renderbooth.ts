@@ -1,0 +1,216 @@
+// .renderbooth.json: a student's saved setup (docs/plan.md, Component B, "Save the setup").
+// After a design change the student re-exports the GLB, loads it with this file, and the booth
+// reapplies everything by part key.
+import { DEFAULT_ENVIRONMENT, DEFAULT_OUTPUT, DEFAULT_VIEW, ENVIRONMENTS, OUTPUTS, QUALITIES, VIEWS, view } from '../presets/presets';
+import type { Rgb } from '../generated/materials';
+import { normalizeChoice, rgbHex, type MaterialChoice } from '../materials/library';
+import type { Overrides, PartInfo } from '../model/parts';
+
+export const FORMAT = 'renderbooth';
+export const SCHEMA_VERSION = 1;
+
+export interface CameraState {
+  readonly view: string;
+  readonly azimuthDeg: number;
+  readonly elevationDeg: number;
+  readonly focalLengthMm: number;
+  readonly margin: number;
+}
+
+export interface EnvironmentState {
+  readonly id: string;
+  readonly rotationDeg: number;
+  readonly backdrop: { readonly enabled: boolean; readonly rgb: Rgb };
+  readonly shadowCatcher: boolean;
+}
+
+export interface OutputState {
+  readonly id: string;
+  readonly quality: string;
+}
+
+export interface RenderBoothFile {
+  readonly format: typeof FORMAT;
+  readonly schemaVersion: typeof SCHEMA_VERSION;
+  readonly boothVersion: string;
+  readonly savedAt: string;
+  readonly overrides: Readonly<Record<string, MaterialChoice>>;
+  readonly colorOverrides: Readonly<Record<string, MaterialChoice>>;
+  readonly camera: CameraState;
+  readonly environment: EnvironmentState;
+  readonly output: OutputState;
+}
+
+export interface SceneState {
+  readonly overrides: Overrides;
+  readonly camera: CameraState;
+  readonly environment: EnvironmentState;
+  readonly output: OutputState;
+}
+
+export function defaultCamera(viewId = DEFAULT_VIEW): CameraState {
+  const v = view(viewId);
+  return { view: v.id, azimuthDeg: v.azimuthDeg, elevationDeg: v.elevationDeg, focalLengthMm: v.focalLengthMm, margin: v.margin };
+}
+
+export function defaultEnvironment(id = DEFAULT_ENVIRONMENT): EnvironmentState {
+  const e = ENVIRONMENTS.find((x) => x.id === id) ?? ENVIRONMENTS[0];
+  if (!e) throw new Error('no environment presets');
+  return { id: e.id, rotationDeg: e.rotationDeg, backdrop: { enabled: e.backdrop.enabled, rgb: e.backdrop.rgb }, shadowCatcher: e.shadowCatcher };
+}
+
+export function defaultSceneState(): SceneState {
+  return {
+    overrides: { parts: {}, colors: {} },
+    camera: defaultCamera(),
+    environment: defaultEnvironment(),
+    output: { id: DEFAULT_OUTPUT, quality: QUALITIES[0]?.id ?? 'draft' },
+  };
+}
+
+export function toFile(state: SceneState, boothVersion: string, now: Date = new Date()): RenderBoothFile {
+  return {
+    format: FORMAT,
+    schemaVersion: SCHEMA_VERSION,
+    boothVersion,
+    savedAt: now.toISOString(),
+    overrides: sortKeys(state.overrides.parts),
+    colorOverrides: sortKeys(state.overrides.colors),
+    camera: state.camera,
+    environment: state.environment,
+    output: state.output,
+  };
+}
+
+export function serialize(state: SceneState, boothVersion: string, now?: Date): string {
+  return `${JSON.stringify(toFile(state, boothVersion, now), null, 2)}\n`;
+}
+
+function sortKeys<T>(rec: Readonly<Record<string, T>>): Record<string, T> {
+  return Object.fromEntries(Object.entries(rec).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
+export interface ParseResult {
+  readonly state: SceneState;
+  /** Things that were dropped or replaced with defaults. Shown to the student. */
+  readonly warnings: readonly string[];
+}
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+function parseChoices(raw: unknown, what: string, warnings: string[]): Record<string, MaterialChoice> {
+  const out: Record<string, MaterialChoice> = {};
+  if (raw === undefined) return out;
+  if (!isObj(raw)) {
+    warnings.push(`${what} is not an object; ignored`);
+    return out;
+  }
+  for (const [key, v] of Object.entries(raw)) {
+    if (!isObj(v) || typeof v.family !== 'string') {
+      warnings.push(`${what} "${key}" has no family; ignored`);
+      continue;
+    }
+    const tint = typeof v.tint === 'string' ? v.tint : null;
+    const level = typeof v.level === 'string' ? v.level : null;
+    const c = normalizeChoice({ family: v.family, tint, level });
+    if (!c) {
+      warnings.push(`${what} "${key}" names an unknown material ${[v.family, tint, level].filter(Boolean).join('.')}; ignored`);
+      continue;
+    }
+    out[key] = c;
+  }
+  return out;
+}
+
+function parseRgb(v: unknown): Rgb | null {
+  if (!Array.isArray(v) || v.length !== 3) return null;
+  if (!v.every((c) => Number.isInteger(c) && c >= 0 && c <= 255)) return null;
+  return [v[0] as number, v[1] as number, v[2] as number];
+}
+
+/** Parses and validates a .renderbooth.json text. Throws only when it isn't one at all. */
+export function parse(text: string): ParseResult {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new Error('This file is not valid JSON.');
+  }
+  // "format" is optional so sidecars written by the render queue (which omit it) still load.
+  if (!isObj(raw) || (raw.format !== undefined && raw.format !== FORMAT) || raw.schemaVersion === undefined) {
+    throw new Error('This is not a .renderbooth.json file.');
+  }
+  if (raw.schemaVersion !== SCHEMA_VERSION) {
+    throw new Error(`This .renderbooth.json uses schema version ${String(raw.schemaVersion)}; this booth reads version ${SCHEMA_VERSION}.`);
+  }
+  const warnings: string[] = [];
+  const base = defaultSceneState();
+
+  const parts = parseChoices(raw.overrides, 'override', warnings);
+  const colors: Record<string, MaterialChoice> = {};
+  for (const [k, v] of Object.entries(parseChoices(raw.colorOverrides, 'color override', warnings))) {
+    if (/^#[0-9a-f]{6}$/i.test(k)) colors[k.toLowerCase()] = v;
+    else warnings.push(`color override key "${k}" is not a #rrggbb color; ignored`);
+  }
+
+  let camera = base.camera;
+  if (isObj(raw.camera)) {
+    const c = raw.camera;
+    const v = typeof c.view === 'string' && VIEWS.some((x) => x.id === c.view) ? c.view : 'custom';
+    if (num(c.azimuthDeg) && num(c.elevationDeg) && num(c.focalLengthMm) && c.focalLengthMm > 0 && num(c.margin)) {
+      camera = { view: v, azimuthDeg: c.azimuthDeg, elevationDeg: Math.max(-89, Math.min(90, c.elevationDeg)), focalLengthMm: c.focalLengthMm, margin: c.margin };
+    } else warnings.push('camera settings are incomplete; using the default view');
+  } else if (raw.camera !== undefined) warnings.push('camera settings are not an object; using the default view');
+
+  let environment = base.environment;
+  if (isObj(raw.environment)) {
+    const e = raw.environment;
+    if (typeof e.id === 'string' && ENVIRONMENTS.some((x) => x.id === e.id)) {
+      const preset = defaultEnvironment(e.id);
+      const bd = isObj(e.backdrop) ? e.backdrop : {};
+      environment = {
+        id: e.id,
+        rotationDeg: num(e.rotationDeg) ? e.rotationDeg : preset.rotationDeg,
+        backdrop: {
+          enabled: typeof bd.enabled === 'boolean' ? bd.enabled : preset.backdrop.enabled,
+          rgb: parseRgb(bd.rgb) ?? preset.backdrop.rgb,
+        },
+        shadowCatcher: typeof e.shadowCatcher === 'boolean' ? e.shadowCatcher : preset.shadowCatcher,
+      };
+    } else warnings.push(`unknown environment "${String(e.id)}"; using the default`);
+  }
+
+  let output = base.output;
+  if (isObj(raw.output)) {
+    const o = raw.output;
+    const id = typeof o.id === 'string' && OUTPUTS.some((x) => x.id === o.id) ? o.id : null;
+    const q = typeof o.quality === 'string' && QUALITIES.some((x) => x.id === o.quality) ? o.quality : null;
+    if (!id) warnings.push(`unknown output "${String(o.id)}"; using the default`);
+    if (!q) warnings.push(`unknown quality "${String(o.quality)}"; using the default`);
+    output = { id: id ?? base.output.id, quality: q ?? base.output.quality };
+  }
+
+  return { state: { overrides: { parts, colors }, camera, environment, output }, warnings };
+}
+
+export interface ReapplyReport {
+  /** Part keys in the file that matched a loaded part. */
+  readonly matched: readonly string[];
+  /** Part keys in the file with no loaded part (renamed or, for hash keys, changed). */
+  readonly unmatched: readonly string[];
+  /** Color overrides that matched at least one loaded primitive. */
+  readonly matchedColors: readonly string[];
+  readonly unmatchedColors: readonly string[];
+}
+
+/** Which saved overrides apply to the loaded parts. All overrides are kept either way. */
+export function reapplyReport(parts: readonly PartInfo[], overrides: Overrides): ReapplyReport {
+  const keys = new Set(parts.map((p) => p.key));
+  const colors = new Set(parts.flatMap((p) => p.primitives.map((pr) => rgbHex(pr.partColor))));
+  const split = (list: string[], have: Set<string>): [string[], string[]] => [list.filter((k) => have.has(k)), list.filter((k) => !have.has(k))];
+  const [matched, unmatched] = split(Object.keys(overrides.parts), keys);
+  const [matchedColors, unmatchedColors] = split(Object.keys(overrides.colors), colors);
+  return { matched, unmatched, matchedColors, unmatchedColors };
+}

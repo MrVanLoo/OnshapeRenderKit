@@ -1,0 +1,110 @@
+// Builds three.js MeshPhysicalMaterial settings from the library's PBR values (docs/plan.md,
+// Component B, "Rendering details"). materialSpec() is pure so Vitest covers it; buildMaterial()
+// turns a spec into a three.js material.
+import { Color, MeshPhysicalMaterial, SRGBColorSpace } from 'three';
+import type { Rgb } from '../generated/materials';
+import { family, level, renderColor, type MaterialChoice } from './library';
+
+export interface MaterialFlags {
+  /**
+   * Brushed aluminum through anisotropy. Off until spike S8 shows the WebGL path tracer honors it
+   * (as of three-gpu-pathtracer 0.0.28 only the WebGPU tracer reads anisotropy).
+   */
+  readonly anisotropy: boolean;
+}
+
+export const DEFAULT_FLAGS: MaterialFlags = { anisotropy: false };
+
+/**
+ * Light absorption distance for transmission families, in model units (meters after the
+ * normalizer). A tinted 3 mm acrylic sheet should read clearly tinted. Look tuning in S8 may
+ * change it.
+ */
+export const ATTENUATION_DISTANCE_M = 0.02;
+
+/** Plain description of a MeshPhysicalMaterial. Colors are 8-bit sRGB. */
+export interface MaterialSpec {
+  readonly name: string;
+  readonly color: Rgb;
+  readonly metalness: number;
+  readonly roughness: number;
+  readonly clearcoat: number;
+  readonly clearcoatRoughness: number;
+  readonly anisotropy: number;
+  readonly transmission: number;
+  readonly ior: number;
+  readonly thickness: number;
+  readonly attenuationColor: Rgb;
+  readonly attenuationDistance: number;
+  readonly sheen: number;
+  readonly sheenRoughness: number;
+  readonly sheenColor: Rgb;
+  readonly emissive: Rgb;
+  readonly emissiveIntensity: number;
+}
+
+const WHITE: Rgb = [255, 255, 255];
+const BLACK: Rgb = [0, 0, 0];
+
+/**
+ * @param choice   the resolved (or overridden) family, tint, and level
+ * @param partColor the part's own 8-bit sRGB color, used by partColor families and fallbacks
+ */
+export function materialSpec(choice: MaterialChoice, partColor: Rgb, flags: MaterialFlags = DEFAULT_FLAGS): MaterialSpec {
+  const fam = family(choice.family);
+  if (!fam) throw new Error(`unknown material family "${choice.family}"`);
+  const pbr = fam.pbr;
+  const tintColor = renderColor(choice, partColor);
+  const transmissive = pbr.transmission > 0;
+  const lv = level(fam, choice.level);
+  const emissive = lv !== undefined;
+
+  return {
+    name: [choice.family, choice.tint, choice.level].filter((x) => x !== null).join('.'),
+    // Transmission families get a white surface; the tint goes into the volume as attenuation, so
+    // thick parts look darker than thin ones, as real tinted plastic does.
+    color: transmissive ? WHITE : tintColor,
+    metalness: pbr.metalness,
+    roughness: pbr.roughness,
+    clearcoat: pbr.clearcoat,
+    clearcoatRoughness: pbr.clearcoatRoughness,
+    anisotropy: flags.anisotropy ? pbr.anisotropy : 0,
+    transmission: pbr.transmission,
+    ior: pbr.ior,
+    thickness: transmissive ? ATTENUATION_DISTANCE_M : 0,
+    attenuationColor: transmissive ? tintColor : WHITE,
+    attenuationDistance: transmissive ? ATTENUATION_DISTANCE_M : Infinity,
+    sheen: pbr.sheen,
+    sheenRoughness: pbr.sheenRoughness,
+    sheenColor: pbr.sheen > 0 ? tintColor : BLACK,
+    emissive: emissive ? tintColor : BLACK,
+    emissiveIntensity: emissive ? lv.emissiveStrength : 0,
+  };
+}
+
+function srgb(rgb: Rgb): Color {
+  return new Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, SRGBColorSpace);
+}
+
+export function buildMaterial(spec: MaterialSpec): MeshPhysicalMaterial {
+  const m = new MeshPhysicalMaterial({
+    name: spec.name,
+    color: srgb(spec.color),
+    metalness: spec.metalness,
+    roughness: spec.roughness,
+    clearcoat: spec.clearcoat,
+    clearcoatRoughness: spec.clearcoatRoughness,
+    anisotropy: spec.anisotropy,
+    transmission: spec.transmission,
+    ior: spec.ior,
+    thickness: spec.thickness,
+    attenuationColor: srgb(spec.attenuationColor),
+    attenuationDistance: spec.attenuationDistance,
+    sheen: spec.sheen,
+    sheenRoughness: spec.sheenRoughness,
+    sheenColor: srgb(spec.sheenColor),
+    emissive: srgb(spec.emissive),
+    emissiveIntensity: spec.emissiveIntensity,
+  });
+  return m;
+}
