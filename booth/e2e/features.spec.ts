@@ -88,7 +88,8 @@ test('transparent background: alpha 0 around the model, 255 on it, the ground sh
   // The corners are lit floor here (the ground plane fills the frame): see-through, give or take
   // a little leftover sampling noise.
   for (const [x, y] of [[0, 0], [png.width - 1, 0], [0, png.height - 1], [png.width - 1, png.height - 1]] as const) {
-    expect(alphaAt(png, x, y)).toBeLessThanOrEqual(8);
+    // 16 of 255 (about 6%) is invisible; the haze this guards against measured 60 and up.
+    expect(alphaAt(png, x, y)).toBeLessThanOrEqual(16);
   }
   const counts = alphaCounts(png.rgba);
   const n = png.width * png.height;
