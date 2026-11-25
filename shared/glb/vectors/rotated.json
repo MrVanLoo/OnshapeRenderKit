@@ -1,0 +1,143 @@
+{
+  "kind": "normalize",
+  "description": "Provisional normalizer, rotated meshes. The bbox is the box of the world-space vertices (three's Box3.setFromObject(root, true)), not the box of each mesh's local bbox corners moved to world space, which is larger for a rotated mesh. naiveBboxMin/Max record that larger box, in the normalized frame, so each side proves the vector tells the two apart.",
+  "rules": {
+    "upAxis": "Y",
+    "metersPerUnit": 1
+  },
+  "tolerance": 1e-06,
+  "cases": [
+    {
+      "name": "octahedron turned 45 degrees about the up axis",
+      "meshes": [
+        {
+          "name": "octahedron",
+          "positions": [[0.1, 0, 0], [-0.1, 0, 0], [0, 0.1, 0], [0, -0.1, 0], [0, 0, 0.1], [0, 0, -0.1]]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Diamond",
+          "mesh": 0,
+          "rotation": [0.0, 0.382683432365, 0.0, 0.923879532511]
+        }
+      ],
+      "scene": [0],
+      "expected": {
+        "translation": [0.0, 0.0, 0.1],
+        "bboxMin": [-0.070710678, -0.070710678, 0.0],
+        "bboxMax": [0.070710678, 0.070710678, 0.2],
+        "center": [0.0, 0.0, 0.1],
+        "radius": 0.141421356,
+        "naiveBboxMin": [-0.141421356, -0.141421356, 0.0],
+        "naiveBboxMax": [0.141421356, 0.141421356, 0.2],
+        "vertices": [
+          {
+            "node": "Diamond",
+            "index": 0,
+            "at": [0.070710678, 0.070710678, 0.1]
+          },
+          {
+            "node": "Diamond",
+            "index": 2,
+            "at": [0.0, 0.0, 0.2]
+          }
+        ]
+      }
+    },
+    {
+      "name": "triangle turned 30 degrees about glTF Z, off center",
+      "meshes": [
+        {
+          "name": "triangle",
+          "positions": [[0, 0, 0], [0.2, 0, 0], [0, 0.1, 0]]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Gusset",
+          "mesh": 0,
+          "rotation": [0.0, 0.0, 0.258819045103, 0.965925826289],
+          "translation": [0.3, 0.05, -0.2]
+        }
+      ],
+      "scene": [0],
+      "expected": {
+        "translation": [-0.36160254, -0.2, -0.05],
+        "bboxMin": [-0.11160254, 0.0, 0.0],
+        "bboxMax": [0.11160254, 0.0, 0.1],
+        "center": [0.0, 0.0, 0.05],
+        "radius": 0.122291157,
+        "naiveBboxMin": [-0.11160254, 0.0, 0.0],
+        "naiveBboxMax": [0.11160254, 0.0, 0.18660254],
+        "vertices": [
+          {
+            "node": "Gusset",
+            "index": 1,
+            "at": [0.11160254, 0.0, 0.1]
+          },
+          {
+            "node": "Gusset",
+            "index": 2,
+            "at": [-0.11160254, 0.0, 0.08660254]
+          }
+        ]
+      }
+    },
+    {
+      "name": "nested rotations compose (parent about X, children about Y)",
+      "meshes": [
+        {
+          "name": "octahedron",
+          "positions": [[0.1, 0, 0], [-0.1, 0, 0], [0, 0.1, 0], [0, -0.1, 0], [0, 0, 0.1], [0, 0, -0.1]]
+        },
+        {
+          "name": "bar",
+          "positions": [[0, 0, 0], [0, 0, 0.02], [0, 0.02, 0], [0, 0.02, 0.02], [0.3, 0, 0], [0.3, 0, 0.02], [0.3, 0.02, 0], [0.3, 0.02, 0.02]]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Arm",
+          "rotation": [0.707106781187, 0.0, 0.0, 0.707106781187],
+          "translation": [0, 0.2, 0],
+          "children": [1, 2]
+        },
+        {
+          "name": "Bar",
+          "mesh": 1,
+          "rotation": [0.0, 0.258819045103, 0.0, 0.965925826289]
+        },
+        {
+          "name": "Knob",
+          "mesh": 0,
+          "translation": [0.3, 0, 0],
+          "rotation": [0.0, 0.382683432365, 0.0, 0.923879532511],
+          "scale": [1, 0.5, 1]
+        }
+      ],
+      "scene": [0],
+      "expected": {
+        "translation": [-0.185355339, 0.0, -0.129289322],
+        "bboxMin": [-0.185355339, -0.05, 0.0],
+        "bboxMax": [0.185355339, 0.05, 0.220710678],
+        "center": [0.0, 0.0, 0.110355339],
+        "radius": 0.221438259,
+        "naiveBboxMin": [-0.185355339, -0.05, -0.070710678],
+        "naiveBboxMax": [0.256066017, 0.05, 0.220710678],
+        "vertices": [
+          {
+            "node": "Bar",
+            "index": 7,
+            "at": [0.084452282, -0.02, 0.20339017]
+          },
+          {
+            "node": "Knob",
+            "index": 4,
+            "at": [0.185355339, 0.0, 0.0]
+          }
+        ]
+      }
+    }
+  ]
+}

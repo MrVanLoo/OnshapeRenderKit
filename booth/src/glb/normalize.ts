@@ -7,6 +7,10 @@
 //
 // What this stub does, which PRESETS.md requires regardless of S1: put the model on the floor
 // (lowest point at three y = 0, which is presets z = 0) and center it on the floor plane.
+//
+// It must pass every vector in shared/glb/vectors/ (normalize.test.ts), as render_job.py does in
+// the queue. The box is of world-space vertices (setFromObject's precise mode), not of each mesh's
+// local box corners, which is larger for a rotated mesh. S1 changes start with new vectors there.
 import { Box3, Object3D, Vector3 } from 'three';
 
 export interface NormalizeRules {

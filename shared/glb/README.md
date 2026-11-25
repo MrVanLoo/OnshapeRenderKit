@@ -3,7 +3,8 @@
 `shared/glb/GLB.md` will record how Onshape writes GLB files: units, Y-up vs Z-up, node naming,
 the separate mesh or primitive per face, UVs, and default colors. **It is written after spike S1,
 from the results of the tools below**, and both renderers' normalizers test against the vectors
-in `vectors/`. Until then, nothing in the booth or the queue assumes an Onshape layout.
+in `vectors/` (see "Normalizer vectors"). Until then, nothing in the booth or the queue assumes an
+Onshape layout.
 
 `tools/` holds stdlib-only Python (3.12) that turns S1 and S2 into one command each once Bill's
 exports exist. They make zero Onshape API calls: the GLBs come from the UI export.
@@ -73,6 +74,49 @@ the markers and survive reruns. `spike_docs.py --init` recreates a missing doc f
   table also checks that each `_yup` file's Y and Z extents are its `_zup` twin's swapped. A file
   whose name disagrees with its contents is flagged **MISMATCH**.
 - **Names / Colors same**: every export of a fixture is compared with its Medium Z-up export.
+
+## Normalizer vectors
+
+`vectors/*.json` pin down the normalizer both renderers run: the booth's
+`booth/src/glb/normalize.ts` and the queue's `render-queue/blender/render_job.py`
+(`normalize_frame` and `mesh_world_box`, pure stdlib so pytest runs them without Blender). **Any
+normalizer change, including what S1 decides, starts with a new or changed vector here, then both
+implementations**, the same rule as `shared/resolver/vectors/`. Until S1 the vectors describe the
+provisional rules (`"rules": {"upAxis": "Y", "metersPerUnit": 1}`, glTF's defaults): convert
+glTF's Y up to the presets frame's Z up, (x, y, z) -> (x, -z, y), keep meters, then center the
+bounding box on x and y and put its floor at z = 0.
+
+Each file has a `description`, the `rules`, an absolute `tolerance` in meters (both sides read
+float32 positions), and `cases`. A case is a minimal glTF scene: `meshes` (vertex positions, at
+least 3), `nodes` (`name`, optional `mesh`, `translation`, `rotation` as a unit quaternion
+[x, y, z, w], `scale`, `children`), and `scene` (root node indices). `expected` is in the presets
+frame after normalizing:
+
+| Key | Meaning |
+| --- | --- |
+| `translation` | What the normalizer adds to every point of the Z-up scene |
+| `bboxMin`, `bboxMax` | The model's box: of its **world-space vertices** |
+| `center`, `radius` | Bounding sphere (box center, half diagonal): the framing target and radius, and the default focus point |
+| `naiveBboxMin`, `naiveBboxMax` | Rotated cases only: the larger box of each mesh's local box corners moved to world space. Each side shows it can tell the two apart |
+| `vertices` | `{node, index, at}`: where one vertex lands. The booth picks a DoF `focusPoint` in this frame and the queue uses it unconverted, so this is the check that the two frames agree |
+
+`vectors.schema.json` is the file format; `shared/tests/test_glb_vectors.py` checks each file
+against it and checks the rest (indices, a node tree, unique node names, unit quaternions, and
+expected values consistent with the rules). The runners:
+
+- Booth: `booth/src/glb/normalize.test.ts` (Vitest) builds each case as GLTFLoader would and
+  calls `normalize()`.
+- Queue, without Blender: `render-queue/tests/test_normalize_vectors.py` builds the matrices
+  Blender's glTF importer makes and calls `render_job`'s pure functions.
+- Queue, with Blender: `test_real_blender_normalizer_vectors` in
+  `render-queue/tests/test_real_blender.py` writes each case as a GLB
+  (`tests/glbgen.py write_vector_glb`) and runs `import_and_normalize` in Blender, no render.
+
+The box is of world-space vertices on both sides: three's `Box3.setFromObject(root, true)` in the
+booth, and in the queue each mesh's local box when its matrix only scales or permutes axes, and
+every vertex otherwise. Before these vectors the queue moved each mesh's local box corners
+(`obj.bound_box`) instead, which for a rotated part gave a larger box, so its framing center,
+radius, floor, and with them the DoF focus frame drifted from the booth's.
 
 ## Tests
 

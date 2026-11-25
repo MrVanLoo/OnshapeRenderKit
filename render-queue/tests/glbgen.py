@@ -6,6 +6,7 @@ import json
 import struct
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from renderq.generated.materials import LIBRARY
 
@@ -108,6 +109,11 @@ def write_glb(path: Path, cubes: list[Cube]) -> Path:
             node["scale"] = list(cube.scale)
         nodes.append(node)
 
+    path.write_bytes(_pack_glb(gltf, blob))
+    return path
+
+
+def _pack_glb(gltf: dict[str, object], blob: bytearray) -> bytes:
     while len(blob) % 4:
         blob.append(0)
     gltf["buffers"] = [{"byteLength": len(blob)}]
@@ -117,7 +123,48 @@ def write_glb(path: Path, cubes: list[Cube]) -> Path:
     out = struct.pack("<III", 0x46546C67, 2, total)
     out += struct.pack("<II", len(js), 0x4E4F534A) + js
     out += struct.pack("<II", len(blob), 0x004E4942) + bytes(blob)
-    path.write_bytes(out)
+    return out
+
+
+def write_vector_glb(path: Path, case: dict[str, Any]) -> Path:
+    """One case of shared/glb/vectors/ as a GLB: its meshes (positions fanned into triangles from
+    vertex 0, so every vertex is used), nodes with their TRS and children, and scene roots."""
+    accessors: list[object] = []
+    views: list[object] = []
+    meshes: list[object] = []
+    blob = bytearray()
+    for mesh in case["meshes"]:
+        pos = mesh["positions"]
+        flat = [float(c) for p in pos for c in p]
+        idx = [i for k in range(1, len(pos) - 1) for i in (0, k, k + 1)]
+        for data, target in (
+            (struct.pack(f"<{len(flat)}f", *flat), 34962),
+            (struct.pack(f"<{len(idx)}H", *idx), 34963),
+        ):
+            while len(blob) % 4:
+                blob.append(0)
+            views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(data), "target": target})
+            blob.extend(data)
+        lo = [min(p[i] for p in pos) for i in range(3)]
+        hi = [max(p[i] for p in pos) for i in range(3)]
+        n = len(views)
+        accessors.append(
+            {"bufferView": n - 2, "componentType": 5126, "count": len(pos), "type": "VEC3", "min": lo, "max": hi}
+        )
+        accessors.append({"bufferView": n - 1, "componentType": 5123, "count": len(idx), "type": "SCALAR"})
+        a = len(accessors)
+        meshes.append({"name": mesh["name"], "primitives": [{"attributes": {"POSITION": a - 2}, "indices": a - 1}]})
+    keys = ("name", "mesh", "translation", "rotation", "scale", "children")
+    gltf: dict[str, object] = {
+        "asset": {"version": "2.0", "generator": "renderq tests/glbgen.py (normalizer vector)"},
+        "scene": 0,
+        "scenes": [{"nodes": case["scene"]}],
+        "nodes": [{k: node[k] for k in keys if k in node} for node in case["nodes"]],
+        "meshes": meshes,
+        "accessors": accessors,
+        "bufferViews": views,
+    }
+    path.write_bytes(_pack_glb(gltf, blob))
     return path
 
 

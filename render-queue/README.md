@@ -143,7 +143,8 @@ the render starts over. Blender's output goes to `logs/blender-<n>.log`.
 
 `blender/render_job.py` imports only `bpy` and the standard library. It imports the GLB, runs a
 placeholder normalizer (center on x/y, floor at z = 0; TODO for `shared/glb/GLB.md` after spike
-S1), builds Principled BSDF materials (emission for Light), a sweep backdrop or shadow catcher,
+S1; its math is the pure `normalize_frame` and `mesh_world_box`, tested against
+`shared/glb/vectors/` like the booth's, and the box is of world-space vertices), builds Principled BSDF materials (emission for Light), a sweep backdrop or shadow catcher,
 the HDRI world (neutral gray if the HDRI isn't in `assets-cache/`), cameras from the framing math
 in `shared/presets/PRESETS.md`, then renders with Cycles on Metal (CPU fallback), OpenImageDenoise,
 and AgX. Turntables spin the model, not the camera, stop one step short of 360°, and use

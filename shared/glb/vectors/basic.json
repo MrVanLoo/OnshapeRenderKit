@@ -1,0 +1,169 @@
+{
+  "kind": "normalize",
+  "description": "Provisional normalizer (glTF Y-up meters to the presets frame: Z up, meters), single nodes. Center the bbox on x and y, put the floor at z = 0.",
+  "rules": {
+    "upAxis": "Y",
+    "metersPerUnit": 1
+  },
+  "tolerance": 1e-06,
+  "cases": [
+    {
+      "name": "cube at the origin is lifted onto the floor",
+      "meshes": [
+        {
+          "name": "cube",
+          "positions": [[-0.05, -0.05, -0.05], [-0.05, -0.05, 0.05], [-0.05, 0.05, -0.05], [-0.05, 0.05, 0.05], [0.05, -0.05, -0.05], [0.05, -0.05, 0.05], [0.05, 0.05, -0.05], [0.05, 0.05, 0.05]]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Cube",
+          "mesh": 0
+        }
+      ],
+      "scene": [0],
+      "expected": {
+        "translation": [0.0, 0.0, 0.05],
+        "bboxMin": [-0.05, -0.05, 0.0],
+        "bboxMax": [0.05, 0.05, 0.1],
+        "center": [0.0, 0.0, 0.05],
+        "radius": 0.08660254,
+        "vertices": [
+          {
+            "node": "Cube",
+            "index": 0,
+            "at": [-0.05, 0.05, 0.0]
+          }
+        ]
+      }
+    },
+    {
+      "name": "off-center box: glTF +Y becomes up, glTF +Z faces the front camera (-Y)",
+      "note": "Vertex 1 is a glTF z = 0.1 (front) corner and lands on presets y = -0.05; vertex 0 is a back corner at y = +0.05.",
+      "meshes": [
+        {
+          "name": "box",
+          "positions": [[0.1, 0.02, 0.0], [0.1, 0.02, 0.1], [0.1, 0.06, 0.0], [0.1, 0.06, 0.1], [0.3, 0.02, 0.0], [0.3, 0.02, 0.1], [0.3, 0.06, 0.0], [0.3, 0.06, 0.1]]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Box",
+          "mesh": 0
+        }
+      ],
+      "scene": [0],
+      "expected": {
+        "translation": [-0.2, 0.05, -0.02],
+        "bboxMin": [-0.1, -0.05, 0.0],
+        "bboxMax": [0.1, 0.05, 0.04],
+        "center": [0.0, 0.0, 0.02],
+        "radius": 0.113578167,
+        "vertices": [
+          {
+            "node": "Box",
+            "index": 0,
+            "at": [-0.1, 0.05, 0.0]
+          },
+          {
+            "node": "Box",
+            "index": 1,
+            "at": [-0.1, -0.05, 0.0]
+          },
+          {
+            "node": "Box",
+            "index": 7,
+            "at": [0.1, -0.05, 0.04]
+          }
+        ]
+      }
+    },
+    {
+      "name": "node translation is undone",
+      "meshes": [
+        {
+          "name": "cube",
+          "positions": [[-0.05, -0.05, -0.05], [-0.05, -0.05, 0.05], [-0.05, 0.05, -0.05], [-0.05, 0.05, 0.05], [0.05, -0.05, -0.05], [0.05, -0.05, 0.05], [0.05, 0.05, -0.05], [0.05, 0.05, 0.05]]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Moved",
+          "mesh": 0,
+          "translation": [1, 2, 3]
+        }
+      ],
+      "scene": [0],
+      "expected": {
+        "translation": [-1.0, 3.0, -1.95],
+        "bboxMin": [-0.05, -0.05, 0.0],
+        "bboxMax": [0.05, 0.05, 0.1],
+        "center": [0.0, 0.0, 0.05],
+        "radius": 0.08660254,
+        "vertices": [
+          {
+            "node": "Moved",
+            "index": 7,
+            "at": [0.05, -0.05, 0.1]
+          }
+        ]
+      }
+    },
+    {
+      "name": "non-uniform node scale",
+      "meshes": [
+        {
+          "name": "cube",
+          "positions": [[-0.05, -0.05, -0.05], [-0.05, -0.05, 0.05], [-0.05, 0.05, -0.05], [-0.05, 0.05, 0.05], [0.05, -0.05, -0.05], [0.05, -0.05, 0.05], [0.05, 0.05, -0.05], [0.05, 0.05, 0.05]]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Stretched",
+          "mesh": 0,
+          "translation": [0, 0.1, 0],
+          "scale": [2, 0.5, 3]
+        }
+      ],
+      "scene": [0],
+      "expected": {
+        "translation": [0.0, 0.0, -0.075],
+        "bboxMin": [-0.1, -0.15, 0.0],
+        "bboxMax": [0.1, 0.15, 0.05],
+        "center": [0.0, 0.0, 0.025],
+        "radius": 0.182002747,
+        "vertices": [
+          {
+            "node": "Stretched",
+            "index": 5,
+            "at": [0.1, -0.15, 0.0]
+          }
+        ]
+      }
+    },
+    {
+      "name": "units are not guessed: 120 units stay 120 m",
+      "note": "TODO(S1): metersPerUnit stays 1 until GLB.md records Onshape's units.",
+      "meshes": [
+        {
+          "name": "big",
+          "positions": [[-50, 0, -60], [-50, 0, 60], [-50, 120, -60], [-50, 120, 60], [70, 0, -60], [70, 0, 60], [70, 120, -60], [70, 120, 60]]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Big",
+          "mesh": 0
+        }
+      ],
+      "scene": [0],
+      "expected": {
+        "translation": [-10.0, 0.0, 0.0],
+        "bboxMin": [-60.0, -60.0, 0.0],
+        "bboxMax": [60.0, 60.0, 120.0],
+        "center": [0.0, 0.0, 60.0],
+        "radius": 103.923048454
+      }
+    }
+  ]
+}
