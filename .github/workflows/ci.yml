@@ -67,3 +67,25 @@ jobs:
       - run: pnpm -C booth install --frozen-lockfile
       - run: pnpm -C booth typecheck
       - run: pnpm -C booth test
+
+  s8:
+    name: S8 prototype page (spike)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: spikes/s8/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: spikes/s8/pnpm-lock.yaml
+      - run: pnpm -C spikes/s8 install --frozen-lockfile
+      - run: pnpm -C spikes/s8 test
+      - run: pnpm -C spikes/s8 build
+      - name: Single-file build stays under 15 MB
+        run: |
+          size=$(stat -c%s spikes/s8/dist-single/s8.html)
+          echo "s8.html is $size bytes"
+          test "$size" -lt 15000000
