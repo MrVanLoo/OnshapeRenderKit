@@ -27,7 +27,9 @@ jobs:
         run: |
           python shared/resolver/tools/palette_vectors.py
           git diff --exit-code
-      - run: python -m pytest -q shared/codegen shared/tests
+      - run: python -m pytest -q shared/codegen shared/tests featurescript/tools
+      - name: FeatureScript static lint
+        run: python featurescript/tools/lint_fs.py
 
   booth:
     name: Booth (TypeScript resolver)

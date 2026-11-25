@@ -420,22 +420,65 @@ def emit_fs(model: Dict[str, Any], digest: str) -> str:
         else:
             level_enum_of[fid] = None
 
-    L.append("/** Family facts Render Material needs. tintEnum and levelEnum name the enum shown for the family. */")
+    # Render Material shows one parameter per tint or level enum. Families that share an enum
+    # (PLA, PETG, TPU share PrintColor) share the parameter, so the color survives a family switch.
+    def param_of(enum_name: Optional[str]) -> str:
+        return fs_param_name(enum_name) if enum_name else ""
+
+    enum_order: List[str] = []
+    families_of_enum: Dict[str, List[str]] = {}
+    enum_kind: Dict[str, str] = {}
+    for rf in raw["families"]:
+        for ename, kind in ((tint_enum_of[rf["id"]], "tint"), (level_enum_of[rf["id"]], "level")):
+            if not ename:
+                continue
+            if ename not in families_of_enum:
+                enum_order.append(ename)
+                families_of_enum[ename] = []
+                enum_kind[ename] = kind
+            families_of_enum[ename].append(rf["id"])
+
+    L.append("/**")
+    L.append(" * Family facts Render Material needs. tintEnum and levelEnum name the enum shown for the family;")
+    L.append(" * tintParam and levelParam name the Render Material parameter that holds it (\"\" when none).")
+    L.append(" */")
     L.append("export const RENDER_FAMILIES = {")
     for i, f in enumerate(fams):
         fixed = f["tints"][0]["id"] if len(f["tints"]) == 1 else ""
+        alpha = f["viewportAlpha"]
         L.append(f"        RenderFamily.{f['id'].upper()} : {{")
         L.append(f'            "id" : "{f["id"]}",')
         L.append(f'            "label" : {json.dumps(f["label"])},')
         L.append(f'            "materialName" : {json.dumps(f["onshapeMaterial"]["name"])},')
         L.append(f'            "density" : {f["onshapeMaterial"]["densityGPerCm3"]} * gram / centimeter ^ 3,')
-        L.append(f'            "alpha" : {f["viewportAlpha"]},')
+        L.append(f'            "alpha" : {alpha},')
+        L.append(f'            "transmissive" : {"true" if f["pbr"]["transmission"] > 0 else "false"},')
         L.append(f'            "usesPartColor" : {"true" if f["tintMode"] == "partColor" else "false"},')
         L.append(f'            "tintEnum" : "{tint_enum_of[f["id"]] or ""}",')
+        L.append(f'            "tintParam" : "{param_of(tint_enum_of[f["id"]])}",')
         L.append(f'            "fixedTint" : "{fixed}",')
-        L.append(f'            "levelEnum" : "{level_enum_of[f["id"]] or ""}"')
+        L.append(f'            "levelEnum" : "{level_enum_of[f["id"]] or ""}",')
+        L.append(f'            "levelParam" : "{param_of(level_enum_of[f["id"]])}"')
         L.append("        }" + ("," if i < len(fams) - 1 else ""))
     L.append("    };")
+    L.append("")
+
+    L.append("/**")
+    L.append(" * Conditional tint and level parameters for Render Material. Call it from the precondition after")
+    L.append(" * definition.family. Each enum gets one parameter, shown only for the families that use it.")
+    L.append(" */")
+    L.append("// VERIFY: annotated parameters inside an exported predicate called from a precondition (std does this).")
+    L.append("export predicate renderTintParameters(definition is map)")
+    L.append("{")
+    for ename in enum_order:
+        cond = " || ".join(f"definition.family == RenderFamily.{fid.upper()}" for fid in families_of_enum[ename])
+        label = "Brightness" if enum_kind[ename] == "level" else "Color"
+        L.append(f"    if ({cond})")
+        L.append("    {")
+        L.append(f'        annotation {{ "Name" : "{label}", "UIHint" : UIHint.REMEMBER_PREVIOUS_VALUE }}')
+        L.append(f"        definition.{fs_param_name(ename)} is {ename};")
+        L.append("    }")
+    L.append("}")
     L.append("")
 
     L.append("/** Tint and level enum values to their library ids. */")
@@ -461,7 +504,93 @@ def emit_fs(model: Dict[str, Any], digest: str) -> str:
         L.append(f'        "{p["key"]}" : [{r}, {g}, {b}]' + ("," if i < len(pal) - 1 else ""))
     L.append("    };")
     L.append("")
+
+    swatch_rows = fs_swatch_rows(model, tint_enum_of, level_enum_of)
+
+    L.append("/**")
+    L.append(' * Display names for feature names, keyed like RENDER_PALETTE ("family.tint[.level]"), plus the bare')
+    L.append(" * family id for families that keep the part's own color. Example: \"Aluminum, anodized red\".")
+    L.append(" */")
+    L.append("export const RENDER_DISPLAY_NAMES = {")
+    names = [(sw["key"], sw["displayName"]) for row in swatch_rows for sw in row["swatches"]]
+    for i, (key, name) in enumerate(names):
+        L.append(f'        "{key}" : {json.dumps(name)}' + ("," if i < len(names) - 1 else ""))
+    L.append("    };")
+    L.append("")
+
+    L.append("/**")
+    L.append(" * One row per family in library order, one swatch per tint (times level), for SwatchBoard.fs.")
+    L.append(" * Each swatch's definition holds the Render Material parameters that pick it; add \"parts\".")
+    L.append(" */")
+    L.append("export const RENDER_SWATCH_ROWS = [")
+    for i, row in enumerate(swatch_rows):
+        L.append("        {")
+        L.append(f'            "family" : "{row["family"]}",')
+        L.append(f'            "label" : {json.dumps(row["label"])},')
+        L.append('            "swatches" : [')
+        sws = row["swatches"]
+        for j, sw in enumerate(sws):
+            defn = ", ".join(f'"{k}" : {v}' for k, v in sw["definition"])
+            L.append(f'                {{ "key" : "{sw["key"]}", "definition" : {{ {defn} }} }}'
+                     + ("," if j < len(sws) - 1 else ""))
+        L.append("            ]")
+        L.append("        }" + ("," if i < len(swatch_rows) - 1 else ""))
+    L.append("    ];")
+    L.append("")
     return "\n".join(L)
+
+
+def fs_param_name(enum_name: str) -> str:
+    """Render Material parameter name for a tint or level enum: PrintColor -> printColor."""
+    return enum_name[0].lower() + enum_name[1:]
+
+
+FS_RESERVED_PARAMS = {"parts", "family", "setMaterial"}
+
+
+def fs_display_name(fam: Dict[str, Any], tint: Optional[Dict[str, Any]], level: Optional[Dict[str, Any]]) -> str:
+    """"Aluminum, anodized red"; a single-tint family is just its label; levels add ", medium"."""
+    if tint is None or (len(fam["tints"]) == 1 and not fam["levels"]):
+        return str(fam["label"])
+    name = f'{fam["label"]} {tint["label"].lower()}'
+    if level is not None:
+        name += f', {level["label"].lower()}'
+    return name
+
+
+def fs_swatch_rows(
+    model: Dict[str, Any], tint_enum_of: Dict[str, Optional[str]], level_enum_of: Dict[str, Optional[str]]
+) -> List[Dict[str, Any]]:
+    """Every family/tint(/level) choice Render Material can make, with the FeatureScript parameters for it."""
+    palette_keys = {p["key"] for p in model["palette"]}
+    rows: List[Dict[str, Any]] = []
+    for fam in model["families"]:
+        fid = fam["id"]
+        tenum, lenum = tint_enum_of[fid], level_enum_of[fid]
+        for enum_name in (tenum, lenum):
+            if enum_name and fs_param_name(enum_name) in FS_RESERVED_PARAMS:
+                raise LibraryError(f"enum name {enum_name} collides with a Render Material parameter")
+        base: List[Tuple[str, str]] = [("family", f"RenderFamily.{fid.upper()}")]
+        swatches: List[Dict[str, Any]] = []
+        if fam["tintMode"] == "partColor":
+            swatches.append({"key": fid, "displayName": fs_display_name(fam, None, None), "definition": base})
+        else:
+            for tint in fam["tints"]:
+                for level in fam["levels"] or [None]:
+                    defn = list(base)
+                    key = f"{fid}.{tint['id']}"
+                    if tenum:
+                        defn.append((fs_param_name(tenum), f"{tenum}.{tint['id'].upper()}"))
+                    if level is not None:
+                        if not lenum:
+                            raise LibraryError(f"family {fid} has levels but no level enum")
+                        defn.append((fs_param_name(lenum), f"{lenum}.{level['id'].upper()}"))
+                        key += f".{level['id']}"
+                    if key not in palette_keys:
+                        raise LibraryError(f"swatch {key} has no palette entry")
+                    swatches.append({"key": key, "displayName": fs_display_name(fam, tint, level), "definition": defn})
+        rows.append({"family": fid, "label": fam["label"], "swatches": swatches})
+    return rows
 
 
 TS_TYPES = """\

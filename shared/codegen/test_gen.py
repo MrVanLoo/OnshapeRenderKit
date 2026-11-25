@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -79,6 +80,45 @@ class OutputTests(unittest.TestCase):
         digest = gen.sha256_of(gen.MATERIALS)
         for path, text in gen.build().items():
             self.assertIn(digest, "\n".join(text.split("\n")[:6]), path)
+
+
+class FeatureScriptEmitterTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.text = gen.build()[gen.OUT_FS]
+        lib = gen.load_library()
+        self.palette_keys = {p.key for p in gen.assign_palette(lib)}
+        self.lib = lib
+
+    def test_swatches_cover_palette_and_part_color_families(self) -> None:
+        rows = re.findall(r'\{ "key" : "([a-z0-9_.]+)", "definition"', self.text)
+        part_color = {f["id"] for f in self.lib["families"] if f.get("tintMode") == "partColor"}
+        self.assertEqual(len(rows), len(set(rows)))
+        self.assertEqual(set(rows), self.palette_keys | part_color)
+
+    def test_display_names_follow_template(self) -> None:
+        self.assertIn('"al_anodized.red" : "Aluminum, anodized red"', self.text)
+        self.assertIn('"steel.natural" : "Steel, machined"', self.text)
+        self.assertIn('"light.warm_white.medium" : "Light (emissive) warm white, medium"', self.text)
+
+    def test_every_tint_enum_has_one_conditional_parameter(self) -> None:
+        pred = self.text.split("export predicate renderTintParameters", 1)[1].split("\n}\n", 1)[0]
+        params = re.findall(r"definition\.(\w+) is (\w+);", pred)
+        enums = {e for _, e in params}
+        self.assertEqual(len(params), len(enums))
+        for _, enum_name in params:
+            self.assertIn(f"export enum {enum_name}\n", self.text)
+        self.assertIn(("printColor", "PrintColor"), params)
+        self.assertIn(("lightBrightness", "LightBrightness"), params)
+
+    def test_param_name_collision_rejected(self) -> None:
+        lib = copy.deepcopy(self.lib)
+        fam = next(f for f in lib["families"] if f["id"] == "rubber")
+        fam["tintEnumName"] = "Family"
+        palette = gen.assign_palette(lib)
+        model = gen.normalized(lib, palette, "0" * 64)
+        model["_raw"] = lib
+        with self.assertRaises(gen.LibraryError):
+            gen.emit_fs(model, "0" * 64)
 
 
 if __name__ == "__main__":

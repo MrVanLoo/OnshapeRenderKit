@@ -199,7 +199,10 @@ export enum LightBrightness
     HIGH
 }
 
-/** Family facts Render Material needs. tintEnum and levelEnum name the enum shown for the family. */
+/**
+ * Family facts Render Material needs. tintEnum and levelEnum name the enum shown for the family;
+ * tintParam and levelParam name the Render Material parameter that holds it ("" when none).
+ */
 export const RENDER_FAMILIES = {
         RenderFamily.AL_MACHINED : {
             "id" : "al_machined",
@@ -207,10 +210,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "Aluminum 6061",
             "density" : 2.7 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "",
+            "tintParam" : "",
             "fixedTint" : "natural",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.AL_ANODIZED : {
             "id" : "al_anodized",
@@ -218,10 +224,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "Aluminum 6061",
             "density" : 2.7 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "AnodizedColor",
+            "tintParam" : "anodizedColor",
             "fixedTint" : "",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.STEEL : {
             "id" : "steel",
@@ -229,10 +238,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "Steel 1018",
             "density" : 7.87 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "",
+            "tintParam" : "",
             "fixedTint" : "natural",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.STAINLESS : {
             "id" : "stainless",
@@ -240,10 +252,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "Stainless Steel 304",
             "density" : 8.0 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "",
+            "tintParam" : "",
             "fixedTint" : "natural",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.BRASS : {
             "id" : "brass",
@@ -251,10 +266,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "Brass",
             "density" : 8.5 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "",
+            "tintParam" : "",
             "fixedTint" : "natural",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.METAL_PAINTED : {
             "id" : "metal_painted",
@@ -262,10 +280,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "Steel 1018",
             "density" : 7.87 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "PaintColor",
+            "tintParam" : "paintColor",
             "fixedTint" : "",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.PLASTIC_GLOSS : {
             "id" : "plastic_gloss",
@@ -273,10 +294,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "ABS",
             "density" : 1.05 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "GlossColor",
+            "tintParam" : "glossColor",
             "fixedTint" : "",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.PLASTIC_MATTE : {
             "id" : "plastic_matte",
@@ -284,10 +308,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "PLA",
             "density" : 1.24 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "PrintColor",
+            "tintParam" : "printColor",
             "fixedTint" : "",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.PETG_PRINTED : {
             "id" : "petg_printed",
@@ -295,10 +322,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "PETG",
             "density" : 1.27 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "PrintColor",
+            "tintParam" : "printColor",
             "fixedTint" : "",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.TPU_PRINTED : {
             "id" : "tpu_printed",
@@ -306,10 +336,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "TPU",
             "density" : 1.21 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "PrintColor",
+            "tintParam" : "printColor",
             "fixedTint" : "",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.PLASTIC_SATIN : {
             "id" : "plastic_satin",
@@ -317,10 +350,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "ABS",
             "density" : 1.05 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : true,
             "tintEnum" : "",
+            "tintParam" : "",
             "fixedTint" : "",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.RUBBER : {
             "id" : "rubber",
@@ -328,10 +364,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "Rubber",
             "density" : 1.2 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "RubberColor",
+            "tintParam" : "rubberColor",
             "fixedTint" : "",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.ACRYLIC : {
             "id" : "acrylic",
@@ -339,10 +378,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "Acrylic",
             "density" : 1.18 * gram / centimeter ^ 3,
             "alpha" : 0.5,
+            "transmissive" : true,
             "usesPartColor" : false,
             "tintEnum" : "AcrylicColor",
+            "tintParam" : "acrylicColor",
             "fixedTint" : "",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.POLYCARB : {
             "id" : "polycarb",
@@ -350,10 +392,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "Polycarbonate",
             "density" : 1.2 * gram / centimeter ^ 3,
             "alpha" : 0.5,
+            "transmissive" : true,
             "usesPartColor" : false,
             "tintEnum" : "",
+            "tintParam" : "",
             "fixedTint" : "clear",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.PLYWOOD_BIRCH : {
             "id" : "plywood_birch",
@@ -361,10 +406,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "Birch plywood",
             "density" : 0.68 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "",
+            "tintParam" : "",
             "fixedTint" : "natural",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.MDF : {
             "id" : "mdf",
@@ -372,10 +420,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "MDF",
             "density" : 0.75 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "",
+            "tintParam" : "",
             "fixedTint" : "natural",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.WOOD_WALNUT : {
             "id" : "wood_walnut",
@@ -383,10 +434,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "Walnut",
             "density" : 0.61 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "",
+            "tintParam" : "",
             "fixedTint" : "natural",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.WOOD_MAPLE : {
             "id" : "wood_maple",
@@ -394,10 +448,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "Maple",
             "density" : 0.7 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "",
+            "tintParam" : "",
             "fixedTint" : "natural",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.WOOD_BIRCH : {
             "id" : "wood_birch",
@@ -405,10 +462,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "Birch",
             "density" : 0.66 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "",
+            "tintParam" : "",
             "fixedTint" : "natural",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.WOOD_BALSA : {
             "id" : "wood_balsa",
@@ -416,10 +476,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "Balsa",
             "density" : 0.16 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "",
+            "tintParam" : "",
             "fixedTint" : "natural",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.WOOD_BASSWOOD : {
             "id" : "wood_basswood",
@@ -427,10 +490,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "Basswood",
             "density" : 0.42 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "",
+            "tintParam" : "",
             "fixedTint" : "natural",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.WOOD_PINE : {
             "id" : "wood_pine",
@@ -438,10 +504,13 @@ export const RENDER_FAMILIES = {
             "materialName" : "Pine",
             "density" : 0.5 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "",
+            "tintParam" : "",
             "fixedTint" : "natural",
-            "levelEnum" : ""
+            "levelEnum" : "",
+            "levelParam" : ""
         },
         RenderFamily.LIGHT : {
             "id" : "light",
@@ -449,12 +518,64 @@ export const RENDER_FAMILIES = {
             "materialName" : "Polycarbonate",
             "density" : 1.2 * gram / centimeter ^ 3,
             "alpha" : 1.0,
+            "transmissive" : false,
             "usesPartColor" : false,
             "tintEnum" : "LightColor",
+            "tintParam" : "lightColor",
             "fixedTint" : "",
-            "levelEnum" : "LightBrightness"
+            "levelEnum" : "LightBrightness",
+            "levelParam" : "lightBrightness"
         }
     };
+
+/**
+ * Conditional tint and level parameters for Render Material. Call it from the precondition after
+ * definition.family. Each enum gets one parameter, shown only for the families that use it.
+ */
+// VERIFY: annotated parameters inside an exported predicate called from a precondition (std does this).
+export predicate renderTintParameters(definition is map)
+{
+    if (definition.family == RenderFamily.AL_ANODIZED)
+    {
+        annotation { "Name" : "Color", "UIHint" : UIHint.REMEMBER_PREVIOUS_VALUE }
+        definition.anodizedColor is AnodizedColor;
+    }
+    if (definition.family == RenderFamily.METAL_PAINTED)
+    {
+        annotation { "Name" : "Color", "UIHint" : UIHint.REMEMBER_PREVIOUS_VALUE }
+        definition.paintColor is PaintColor;
+    }
+    if (definition.family == RenderFamily.PLASTIC_GLOSS)
+    {
+        annotation { "Name" : "Color", "UIHint" : UIHint.REMEMBER_PREVIOUS_VALUE }
+        definition.glossColor is GlossColor;
+    }
+    if (definition.family == RenderFamily.PLASTIC_MATTE || definition.family == RenderFamily.PETG_PRINTED || definition.family == RenderFamily.TPU_PRINTED)
+    {
+        annotation { "Name" : "Color", "UIHint" : UIHint.REMEMBER_PREVIOUS_VALUE }
+        definition.printColor is PrintColor;
+    }
+    if (definition.family == RenderFamily.RUBBER)
+    {
+        annotation { "Name" : "Color", "UIHint" : UIHint.REMEMBER_PREVIOUS_VALUE }
+        definition.rubberColor is RubberColor;
+    }
+    if (definition.family == RenderFamily.ACRYLIC)
+    {
+        annotation { "Name" : "Color", "UIHint" : UIHint.REMEMBER_PREVIOUS_VALUE }
+        definition.acrylicColor is AcrylicColor;
+    }
+    if (definition.family == RenderFamily.LIGHT)
+    {
+        annotation { "Name" : "Color", "UIHint" : UIHint.REMEMBER_PREVIOUS_VALUE }
+        definition.lightColor is LightColor;
+    }
+    if (definition.family == RenderFamily.LIGHT)
+    {
+        annotation { "Name" : "Brightness", "UIHint" : UIHint.REMEMBER_PREVIOUS_VALUE }
+        definition.lightBrightness is LightBrightness;
+    }
+}
 
 /** Tint and level enum values to their library ids. */
 export const RENDER_TINT_IDS = {
@@ -603,3 +724,337 @@ export const RENDER_PALETTE = {
         "light.amber.medium" : [245, 170, 30],
         "light.amber.high" : [250, 165, 30]
     };
+
+/**
+ * Display names for feature names, keyed like RENDER_PALETTE ("family.tint[.level]"), plus the bare
+ * family id for families that keep the part's own color. Example: "Aluminum, anodized red".
+ */
+export const RENDER_DISPLAY_NAMES = {
+        "al_machined.natural" : "Aluminum, machined",
+        "al_anodized.clear" : "Aluminum, anodized clear",
+        "al_anodized.black" : "Aluminum, anodized black",
+        "al_anodized.red" : "Aluminum, anodized red",
+        "al_anodized.blue" : "Aluminum, anodized blue",
+        "al_anodized.gold" : "Aluminum, anodized gold",
+        "al_anodized.purple" : "Aluminum, anodized purple",
+        "al_anodized.green" : "Aluminum, anodized green",
+        "steel.natural" : "Steel, machined",
+        "stainless.natural" : "Stainless steel",
+        "brass.natural" : "Brass",
+        "metal_painted.black" : "Painted or powder-coated metal black",
+        "metal_painted.white" : "Painted or powder-coated metal white",
+        "metal_painted.gray" : "Painted or powder-coated metal gray",
+        "metal_painted.red" : "Painted or powder-coated metal red",
+        "metal_painted.blue" : "Painted or powder-coated metal blue",
+        "metal_painted.yellow" : "Painted or powder-coated metal yellow",
+        "metal_painted.orange" : "Painted or powder-coated metal orange",
+        "metal_painted.green" : "Painted or powder-coated metal green",
+        "plastic_gloss.white" : "Plastic, glossy (ABS, injection molded) white",
+        "plastic_gloss.black" : "Plastic, glossy (ABS, injection molded) black",
+        "plastic_gloss.gray" : "Plastic, glossy (ABS, injection molded) gray",
+        "plastic_gloss.red" : "Plastic, glossy (ABS, injection molded) red",
+        "plastic_gloss.orange" : "Plastic, glossy (ABS, injection molded) orange",
+        "plastic_gloss.yellow" : "Plastic, glossy (ABS, injection molded) yellow",
+        "plastic_gloss.green" : "Plastic, glossy (ABS, injection molded) green",
+        "plastic_gloss.blue" : "Plastic, glossy (ABS, injection molded) blue",
+        "plastic_gloss.purple" : "Plastic, glossy (ABS, injection molded) purple",
+        "plastic_matte.white" : "PLA, 3D-printed white",
+        "plastic_matte.black" : "PLA, 3D-printed black",
+        "plastic_matte.gray" : "PLA, 3D-printed gray",
+        "plastic_matte.red" : "PLA, 3D-printed red",
+        "plastic_matte.orange" : "PLA, 3D-printed orange",
+        "plastic_matte.yellow" : "PLA, 3D-printed yellow",
+        "plastic_matte.green" : "PLA, 3D-printed green",
+        "plastic_matte.blue" : "PLA, 3D-printed blue",
+        "plastic_matte.purple" : "PLA, 3D-printed purple",
+        "petg_printed.white" : "PETG, 3D-printed white",
+        "petg_printed.black" : "PETG, 3D-printed black",
+        "petg_printed.gray" : "PETG, 3D-printed gray",
+        "petg_printed.red" : "PETG, 3D-printed red",
+        "petg_printed.orange" : "PETG, 3D-printed orange",
+        "petg_printed.yellow" : "PETG, 3D-printed yellow",
+        "petg_printed.green" : "PETG, 3D-printed green",
+        "petg_printed.blue" : "PETG, 3D-printed blue",
+        "petg_printed.purple" : "PETG, 3D-printed purple",
+        "tpu_printed.white" : "TPU, 3D-printed white",
+        "tpu_printed.black" : "TPU, 3D-printed black",
+        "tpu_printed.gray" : "TPU, 3D-printed gray",
+        "tpu_printed.red" : "TPU, 3D-printed red",
+        "tpu_printed.orange" : "TPU, 3D-printed orange",
+        "tpu_printed.yellow" : "TPU, 3D-printed yellow",
+        "tpu_printed.green" : "TPU, 3D-printed green",
+        "tpu_printed.blue" : "TPU, 3D-printed blue",
+        "tpu_printed.purple" : "TPU, 3D-printed purple",
+        "plastic_satin" : "Plastic, satin",
+        "rubber.black" : "Rubber black",
+        "rubber.gray" : "Rubber gray",
+        "acrylic.clear" : "Acrylic, laser-cut clear",
+        "acrylic.smoke" : "Acrylic, laser-cut smoke",
+        "acrylic.red" : "Acrylic, laser-cut red",
+        "acrylic.blue" : "Acrylic, laser-cut blue",
+        "acrylic.green" : "Acrylic, laser-cut green",
+        "acrylic.orange" : "Acrylic, laser-cut orange",
+        "polycarb.clear" : "Polycarbonate sheet",
+        "plywood_birch.natural" : "Birch plywood",
+        "mdf.natural" : "MDF",
+        "wood_walnut.natural" : "Walnut",
+        "wood_maple.natural" : "Maple",
+        "wood_birch.natural" : "Birch, solid",
+        "wood_balsa.natural" : "Balsa",
+        "wood_basswood.natural" : "Basswood",
+        "wood_pine.natural" : "Pine",
+        "light.warm_white.low" : "Light (emissive) warm white, low",
+        "light.warm_white.medium" : "Light (emissive) warm white, medium",
+        "light.warm_white.high" : "Light (emissive) warm white, high",
+        "light.cool_white.low" : "Light (emissive) cool white, low",
+        "light.cool_white.medium" : "Light (emissive) cool white, medium",
+        "light.cool_white.high" : "Light (emissive) cool white, high",
+        "light.red.low" : "Light (emissive) red, low",
+        "light.red.medium" : "Light (emissive) red, medium",
+        "light.red.high" : "Light (emissive) red, high",
+        "light.green.low" : "Light (emissive) green, low",
+        "light.green.medium" : "Light (emissive) green, medium",
+        "light.green.high" : "Light (emissive) green, high",
+        "light.blue.low" : "Light (emissive) blue, low",
+        "light.blue.medium" : "Light (emissive) blue, medium",
+        "light.blue.high" : "Light (emissive) blue, high",
+        "light.amber.low" : "Light (emissive) amber, low",
+        "light.amber.medium" : "Light (emissive) amber, medium",
+        "light.amber.high" : "Light (emissive) amber, high"
+    };
+
+/**
+ * One row per family in library order, one swatch per tint (times level), for SwatchBoard.fs.
+ * Each swatch's definition holds the Render Material parameters that pick it; add "parts".
+ */
+export const RENDER_SWATCH_ROWS = [
+        {
+            "family" : "al_machined",
+            "label" : "Aluminum, machined",
+            "swatches" : [
+                { "key" : "al_machined.natural", "definition" : { "family" : RenderFamily.AL_MACHINED } }
+            ]
+        },
+        {
+            "family" : "al_anodized",
+            "label" : "Aluminum, anodized",
+            "swatches" : [
+                { "key" : "al_anodized.clear", "definition" : { "family" : RenderFamily.AL_ANODIZED, "anodizedColor" : AnodizedColor.CLEAR } },
+                { "key" : "al_anodized.black", "definition" : { "family" : RenderFamily.AL_ANODIZED, "anodizedColor" : AnodizedColor.BLACK } },
+                { "key" : "al_anodized.red", "definition" : { "family" : RenderFamily.AL_ANODIZED, "anodizedColor" : AnodizedColor.RED } },
+                { "key" : "al_anodized.blue", "definition" : { "family" : RenderFamily.AL_ANODIZED, "anodizedColor" : AnodizedColor.BLUE } },
+                { "key" : "al_anodized.gold", "definition" : { "family" : RenderFamily.AL_ANODIZED, "anodizedColor" : AnodizedColor.GOLD } },
+                { "key" : "al_anodized.purple", "definition" : { "family" : RenderFamily.AL_ANODIZED, "anodizedColor" : AnodizedColor.PURPLE } },
+                { "key" : "al_anodized.green", "definition" : { "family" : RenderFamily.AL_ANODIZED, "anodizedColor" : AnodizedColor.GREEN } }
+            ]
+        },
+        {
+            "family" : "steel",
+            "label" : "Steel, machined",
+            "swatches" : [
+                { "key" : "steel.natural", "definition" : { "family" : RenderFamily.STEEL } }
+            ]
+        },
+        {
+            "family" : "stainless",
+            "label" : "Stainless steel",
+            "swatches" : [
+                { "key" : "stainless.natural", "definition" : { "family" : RenderFamily.STAINLESS } }
+            ]
+        },
+        {
+            "family" : "brass",
+            "label" : "Brass",
+            "swatches" : [
+                { "key" : "brass.natural", "definition" : { "family" : RenderFamily.BRASS } }
+            ]
+        },
+        {
+            "family" : "metal_painted",
+            "label" : "Painted or powder-coated metal",
+            "swatches" : [
+                { "key" : "metal_painted.black", "definition" : { "family" : RenderFamily.METAL_PAINTED, "paintColor" : PaintColor.BLACK } },
+                { "key" : "metal_painted.white", "definition" : { "family" : RenderFamily.METAL_PAINTED, "paintColor" : PaintColor.WHITE } },
+                { "key" : "metal_painted.gray", "definition" : { "family" : RenderFamily.METAL_PAINTED, "paintColor" : PaintColor.GRAY } },
+                { "key" : "metal_painted.red", "definition" : { "family" : RenderFamily.METAL_PAINTED, "paintColor" : PaintColor.RED } },
+                { "key" : "metal_painted.blue", "definition" : { "family" : RenderFamily.METAL_PAINTED, "paintColor" : PaintColor.BLUE } },
+                { "key" : "metal_painted.yellow", "definition" : { "family" : RenderFamily.METAL_PAINTED, "paintColor" : PaintColor.YELLOW } },
+                { "key" : "metal_painted.orange", "definition" : { "family" : RenderFamily.METAL_PAINTED, "paintColor" : PaintColor.ORANGE } },
+                { "key" : "metal_painted.green", "definition" : { "family" : RenderFamily.METAL_PAINTED, "paintColor" : PaintColor.GREEN } }
+            ]
+        },
+        {
+            "family" : "plastic_gloss",
+            "label" : "Plastic, glossy (ABS, injection molded)",
+            "swatches" : [
+                { "key" : "plastic_gloss.white", "definition" : { "family" : RenderFamily.PLASTIC_GLOSS, "glossColor" : GlossColor.WHITE } },
+                { "key" : "plastic_gloss.black", "definition" : { "family" : RenderFamily.PLASTIC_GLOSS, "glossColor" : GlossColor.BLACK } },
+                { "key" : "plastic_gloss.gray", "definition" : { "family" : RenderFamily.PLASTIC_GLOSS, "glossColor" : GlossColor.GRAY } },
+                { "key" : "plastic_gloss.red", "definition" : { "family" : RenderFamily.PLASTIC_GLOSS, "glossColor" : GlossColor.RED } },
+                { "key" : "plastic_gloss.orange", "definition" : { "family" : RenderFamily.PLASTIC_GLOSS, "glossColor" : GlossColor.ORANGE } },
+                { "key" : "plastic_gloss.yellow", "definition" : { "family" : RenderFamily.PLASTIC_GLOSS, "glossColor" : GlossColor.YELLOW } },
+                { "key" : "plastic_gloss.green", "definition" : { "family" : RenderFamily.PLASTIC_GLOSS, "glossColor" : GlossColor.GREEN } },
+                { "key" : "plastic_gloss.blue", "definition" : { "family" : RenderFamily.PLASTIC_GLOSS, "glossColor" : GlossColor.BLUE } },
+                { "key" : "plastic_gloss.purple", "definition" : { "family" : RenderFamily.PLASTIC_GLOSS, "glossColor" : GlossColor.PURPLE } }
+            ]
+        },
+        {
+            "family" : "plastic_matte",
+            "label" : "PLA, 3D-printed",
+            "swatches" : [
+                { "key" : "plastic_matte.white", "definition" : { "family" : RenderFamily.PLASTIC_MATTE, "printColor" : PrintColor.WHITE } },
+                { "key" : "plastic_matte.black", "definition" : { "family" : RenderFamily.PLASTIC_MATTE, "printColor" : PrintColor.BLACK } },
+                { "key" : "plastic_matte.gray", "definition" : { "family" : RenderFamily.PLASTIC_MATTE, "printColor" : PrintColor.GRAY } },
+                { "key" : "plastic_matte.red", "definition" : { "family" : RenderFamily.PLASTIC_MATTE, "printColor" : PrintColor.RED } },
+                { "key" : "plastic_matte.orange", "definition" : { "family" : RenderFamily.PLASTIC_MATTE, "printColor" : PrintColor.ORANGE } },
+                { "key" : "plastic_matte.yellow", "definition" : { "family" : RenderFamily.PLASTIC_MATTE, "printColor" : PrintColor.YELLOW } },
+                { "key" : "plastic_matte.green", "definition" : { "family" : RenderFamily.PLASTIC_MATTE, "printColor" : PrintColor.GREEN } },
+                { "key" : "plastic_matte.blue", "definition" : { "family" : RenderFamily.PLASTIC_MATTE, "printColor" : PrintColor.BLUE } },
+                { "key" : "plastic_matte.purple", "definition" : { "family" : RenderFamily.PLASTIC_MATTE, "printColor" : PrintColor.PURPLE } }
+            ]
+        },
+        {
+            "family" : "petg_printed",
+            "label" : "PETG, 3D-printed",
+            "swatches" : [
+                { "key" : "petg_printed.white", "definition" : { "family" : RenderFamily.PETG_PRINTED, "printColor" : PrintColor.WHITE } },
+                { "key" : "petg_printed.black", "definition" : { "family" : RenderFamily.PETG_PRINTED, "printColor" : PrintColor.BLACK } },
+                { "key" : "petg_printed.gray", "definition" : { "family" : RenderFamily.PETG_PRINTED, "printColor" : PrintColor.GRAY } },
+                { "key" : "petg_printed.red", "definition" : { "family" : RenderFamily.PETG_PRINTED, "printColor" : PrintColor.RED } },
+                { "key" : "petg_printed.orange", "definition" : { "family" : RenderFamily.PETG_PRINTED, "printColor" : PrintColor.ORANGE } },
+                { "key" : "petg_printed.yellow", "definition" : { "family" : RenderFamily.PETG_PRINTED, "printColor" : PrintColor.YELLOW } },
+                { "key" : "petg_printed.green", "definition" : { "family" : RenderFamily.PETG_PRINTED, "printColor" : PrintColor.GREEN } },
+                { "key" : "petg_printed.blue", "definition" : { "family" : RenderFamily.PETG_PRINTED, "printColor" : PrintColor.BLUE } },
+                { "key" : "petg_printed.purple", "definition" : { "family" : RenderFamily.PETG_PRINTED, "printColor" : PrintColor.PURPLE } }
+            ]
+        },
+        {
+            "family" : "tpu_printed",
+            "label" : "TPU, 3D-printed",
+            "swatches" : [
+                { "key" : "tpu_printed.white", "definition" : { "family" : RenderFamily.TPU_PRINTED, "printColor" : PrintColor.WHITE } },
+                { "key" : "tpu_printed.black", "definition" : { "family" : RenderFamily.TPU_PRINTED, "printColor" : PrintColor.BLACK } },
+                { "key" : "tpu_printed.gray", "definition" : { "family" : RenderFamily.TPU_PRINTED, "printColor" : PrintColor.GRAY } },
+                { "key" : "tpu_printed.red", "definition" : { "family" : RenderFamily.TPU_PRINTED, "printColor" : PrintColor.RED } },
+                { "key" : "tpu_printed.orange", "definition" : { "family" : RenderFamily.TPU_PRINTED, "printColor" : PrintColor.ORANGE } },
+                { "key" : "tpu_printed.yellow", "definition" : { "family" : RenderFamily.TPU_PRINTED, "printColor" : PrintColor.YELLOW } },
+                { "key" : "tpu_printed.green", "definition" : { "family" : RenderFamily.TPU_PRINTED, "printColor" : PrintColor.GREEN } },
+                { "key" : "tpu_printed.blue", "definition" : { "family" : RenderFamily.TPU_PRINTED, "printColor" : PrintColor.BLUE } },
+                { "key" : "tpu_printed.purple", "definition" : { "family" : RenderFamily.TPU_PRINTED, "printColor" : PrintColor.PURPLE } }
+            ]
+        },
+        {
+            "family" : "plastic_satin",
+            "label" : "Plastic, satin",
+            "swatches" : [
+                { "key" : "plastic_satin", "definition" : { "family" : RenderFamily.PLASTIC_SATIN } }
+            ]
+        },
+        {
+            "family" : "rubber",
+            "label" : "Rubber",
+            "swatches" : [
+                { "key" : "rubber.black", "definition" : { "family" : RenderFamily.RUBBER, "rubberColor" : RubberColor.BLACK } },
+                { "key" : "rubber.gray", "definition" : { "family" : RenderFamily.RUBBER, "rubberColor" : RubberColor.GRAY } }
+            ]
+        },
+        {
+            "family" : "acrylic",
+            "label" : "Acrylic, laser-cut",
+            "swatches" : [
+                { "key" : "acrylic.clear", "definition" : { "family" : RenderFamily.ACRYLIC, "acrylicColor" : AcrylicColor.CLEAR } },
+                { "key" : "acrylic.smoke", "definition" : { "family" : RenderFamily.ACRYLIC, "acrylicColor" : AcrylicColor.SMOKE } },
+                { "key" : "acrylic.red", "definition" : { "family" : RenderFamily.ACRYLIC, "acrylicColor" : AcrylicColor.RED } },
+                { "key" : "acrylic.blue", "definition" : { "family" : RenderFamily.ACRYLIC, "acrylicColor" : AcrylicColor.BLUE } },
+                { "key" : "acrylic.green", "definition" : { "family" : RenderFamily.ACRYLIC, "acrylicColor" : AcrylicColor.GREEN } },
+                { "key" : "acrylic.orange", "definition" : { "family" : RenderFamily.ACRYLIC, "acrylicColor" : AcrylicColor.ORANGE } }
+            ]
+        },
+        {
+            "family" : "polycarb",
+            "label" : "Polycarbonate sheet",
+            "swatches" : [
+                { "key" : "polycarb.clear", "definition" : { "family" : RenderFamily.POLYCARB } }
+            ]
+        },
+        {
+            "family" : "plywood_birch",
+            "label" : "Birch plywood",
+            "swatches" : [
+                { "key" : "plywood_birch.natural", "definition" : { "family" : RenderFamily.PLYWOOD_BIRCH } }
+            ]
+        },
+        {
+            "family" : "mdf",
+            "label" : "MDF",
+            "swatches" : [
+                { "key" : "mdf.natural", "definition" : { "family" : RenderFamily.MDF } }
+            ]
+        },
+        {
+            "family" : "wood_walnut",
+            "label" : "Walnut",
+            "swatches" : [
+                { "key" : "wood_walnut.natural", "definition" : { "family" : RenderFamily.WOOD_WALNUT } }
+            ]
+        },
+        {
+            "family" : "wood_maple",
+            "label" : "Maple",
+            "swatches" : [
+                { "key" : "wood_maple.natural", "definition" : { "family" : RenderFamily.WOOD_MAPLE } }
+            ]
+        },
+        {
+            "family" : "wood_birch",
+            "label" : "Birch, solid",
+            "swatches" : [
+                { "key" : "wood_birch.natural", "definition" : { "family" : RenderFamily.WOOD_BIRCH } }
+            ]
+        },
+        {
+            "family" : "wood_balsa",
+            "label" : "Balsa",
+            "swatches" : [
+                { "key" : "wood_balsa.natural", "definition" : { "family" : RenderFamily.WOOD_BALSA } }
+            ]
+        },
+        {
+            "family" : "wood_basswood",
+            "label" : "Basswood",
+            "swatches" : [
+                { "key" : "wood_basswood.natural", "definition" : { "family" : RenderFamily.WOOD_BASSWOOD } }
+            ]
+        },
+        {
+            "family" : "wood_pine",
+            "label" : "Pine",
+            "swatches" : [
+                { "key" : "wood_pine.natural", "definition" : { "family" : RenderFamily.WOOD_PINE } }
+            ]
+        },
+        {
+            "family" : "light",
+            "label" : "Light (emissive)",
+            "swatches" : [
+                { "key" : "light.warm_white.low", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.WARM_WHITE, "lightBrightness" : LightBrightness.LOW } },
+                { "key" : "light.warm_white.medium", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.WARM_WHITE, "lightBrightness" : LightBrightness.MEDIUM } },
+                { "key" : "light.warm_white.high", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.WARM_WHITE, "lightBrightness" : LightBrightness.HIGH } },
+                { "key" : "light.cool_white.low", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.COOL_WHITE, "lightBrightness" : LightBrightness.LOW } },
+                { "key" : "light.cool_white.medium", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.COOL_WHITE, "lightBrightness" : LightBrightness.MEDIUM } },
+                { "key" : "light.cool_white.high", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.COOL_WHITE, "lightBrightness" : LightBrightness.HIGH } },
+                { "key" : "light.red.low", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.RED, "lightBrightness" : LightBrightness.LOW } },
+                { "key" : "light.red.medium", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.RED, "lightBrightness" : LightBrightness.MEDIUM } },
+                { "key" : "light.red.high", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.RED, "lightBrightness" : LightBrightness.HIGH } },
+                { "key" : "light.green.low", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.GREEN, "lightBrightness" : LightBrightness.LOW } },
+                { "key" : "light.green.medium", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.GREEN, "lightBrightness" : LightBrightness.MEDIUM } },
+                { "key" : "light.green.high", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.GREEN, "lightBrightness" : LightBrightness.HIGH } },
+                { "key" : "light.blue.low", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.BLUE, "lightBrightness" : LightBrightness.LOW } },
+                { "key" : "light.blue.medium", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.BLUE, "lightBrightness" : LightBrightness.MEDIUM } },
+                { "key" : "light.blue.high", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.BLUE, "lightBrightness" : LightBrightness.HIGH } },
+                { "key" : "light.amber.low", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.AMBER, "lightBrightness" : LightBrightness.LOW } },
+                { "key" : "light.amber.medium", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.AMBER, "lightBrightness" : LightBrightness.MEDIUM } },
+                { "key" : "light.amber.high", "definition" : { "family" : RenderFamily.LIGHT, "lightColor" : LightColor.AMBER, "lightBrightness" : LightBrightness.HIGH } }
+            ]
+        }
+    ];
