@@ -1,0 +1,523 @@
+"""Build a scene from a renderq job.json and render it. Runs inside Blender's bundled Python.
+
+    blender -b --factory-startup --python-exit-code 1 -P blender/render_job.py -- <job.json>
+
+Imports only bpy and the standard library (docs/plan.md, Component C). The orchestrator writes
+job.json in its scene stage (render-queue/src/renderq/scene.py), with materials already resolved.
+Progress lines start with RENDERQ_MARK so the orchestrator can apply a timeout per view.
+
+Views and turntable frames whose PNG already exists are skipped, so a rerun resumes. The
+orchestrator clears the render folder when the job's settings change.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import re
+import sys
+import time
+from typing import Any
+
+try:  # Lets pytest import the pure math below without Blender.
+    import bpy
+except ImportError:  # pragma: no cover - only outside Blender
+    bpy = None
+
+MARK = "RENDERQ_MARK"
+SENSOR_MM = 36.0
+
+
+def mark(*parts: object) -> None:
+    print(MARK, *parts, flush=True)
+
+
+# ---------------------------------------------------------------------------------------------
+# Pure math (shared/presets/PRESETS.md). Tested without Blender in tests/test_render_job_math.py.
+# ---------------------------------------------------------------------------------------------
+
+
+def camera_direction(az_deg: float, el_deg: float) -> tuple[float, float, float]:
+    """Unit vector from the model toward the camera."""
+    az, el = math.radians(az_deg), math.radians(el_deg)
+    return (math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el))
+
+
+def fov_short(focal_mm: float, width: int, height: int) -> float:
+    fov_long = 2.0 * math.atan((SENSOR_MM / 2.0) / focal_mm)
+    short, long_ = min(width, height), max(width, height)
+    return 2.0 * math.atan(math.tan(fov_long / 2.0) * short / long_)
+
+
+def camera_distance(radius: float, focal_mm: float, width: int, height: int, margin: float) -> float:
+    return radius / math.sin(fov_short(focal_mm, width, height) / 2.0) * (1.0 + margin)
+
+
+def camera_euler(az_deg: float, el_deg: float) -> tuple[float, float, float]:
+    """XYZ Euler for a Blender camera (looks down -Z, up +Y) aimed back along camera_direction.
+
+    At elevation 90 the camera's up vector is +Y rotated by azimuth, so Top reads like Onshape's.
+    """
+    return (math.radians(90.0 - el_deg), 0.0, math.radians(az_deg))
+
+
+def camera_position(
+    center: tuple[float, float, float], radius: float, view: dict[str, Any], width: int, height: int
+) -> tuple[float, float, float]:
+    d = camera_direction(view["azimuthDeg"], view["elevationDeg"])
+    dist = camera_distance(radius, view["focalLengthMm"], width, height, view["margin"])
+    return (center[0] + dist * d[0], center[1] + dist * d[1], center[2] + dist * d[2])
+
+
+def srgb8_to_linear(c: int) -> float:
+    s = c / 255.0
+    return s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4
+
+
+def linear_to_srgb8(value: float) -> int:
+    lin = min(1.0, max(0.0, value))
+    s = 12.92 * lin if lin <= 0.0031308 else 1.055 * math.pow(lin, 1.0 / 2.4) - 0.055
+    return min(255, max(0, math.floor(s * 255.0 + 0.5)))
+
+
+def color_key(rgba: tuple[float, float, float, float]) -> str:
+    """Same key as renderq.shading.color_key."""
+    r, g, b = (linear_to_srgb8(x) for x in rgba[:3])
+    a8 = min(255, max(0, math.floor(rgba[3] * 255.0 + 0.5)))
+    return f"{r:02x}{g:02x}{b:02x}{a8:02x}"
+
+
+def nearest_key(key: str, keys: list[str], tolerance: int = 2) -> str | None:
+    """Float32 rounding in Blender can move a channel by one step; accept a near neighbor."""
+
+    def parse(k: str) -> list[int]:
+        return [int(k[i : i + 2], 16) for i in (0, 2, 4, 6)]
+
+    want = parse(key)
+    best, best_d = None, tolerance + 1
+    for k in keys:
+        d = max(abs(a - b) for a, b in zip(want, parse(k), strict=True))
+        if d < best_d:
+            best, best_d = k, d
+    return best
+
+
+def turntable_angles(frames: int) -> list[float]:
+    """One full turn that stops one step short of 360 degrees, so the loop doesn't stutter."""
+    return [360.0 * i / frames for i in range(frames)]
+
+
+def sweep_profile(radius: float, segments: int = 16) -> list[tuple[float, float]]:
+    """(y, z) points of the backdrop sweep: floor toward the camera, a curve, then the wall.
+
+    Sized from the model's bounding radius. Local +Y is away from the camera at azimuth 0.
+    """
+    floor_front, bend_start, bend_r, wall_top = -30.0 * radius, 1.5 * radius, 3.0 * radius, 30.0 * radius
+    pts = [(floor_front, 0.0), (bend_start, 0.0)]
+    for i in range(1, segments):
+        t = (math.pi / 2.0) * i / segments
+        pts.append((bend_start + bend_r * math.sin(t), bend_r * (1.0 - math.cos(t))))
+    pts.append((bend_start + bend_r, bend_r))
+    pts.append((bend_start + bend_r, wall_top))
+    return pts
+
+
+# ---------------------------------------------------------------------------------------------
+# Blender side
+# ---------------------------------------------------------------------------------------------
+
+PRINCIPLED_INPUTS = {
+    "metalness": "Metallic",
+    "roughness": "Roughness",
+    "ior": "IOR",
+    "clearcoat": "Coat Weight",
+    "clearcoatRoughness": "Coat Roughness",
+    "anisotropy": "Anisotropic",
+    "transmission": "Transmission Weight",
+    "sheen": "Sheen Weight",
+    "sheenRoughness": "Sheen Roughness",
+}
+
+
+def set_input(node: Any, name: str, value: Any) -> None:
+    sock = node.inputs.get(name)
+    if sock is not None:
+        sock.default_value = value
+
+
+def new_node_material(name: str) -> tuple[Any, Any]:
+    mat = bpy.data.materials.new(name)
+    if bpy.app.version < (5, 0, 0):
+        mat.use_nodes = True  # Always on (and deprecated) from Blender 5.
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat, bsdf
+
+
+def build_material(spec: dict[str, Any], rgb_override: tuple[float, float, float] | None = None) -> Any:
+    mat, bsdf = new_node_material("RK_" + str(spec.get("label", spec["key"])))
+    lin = rgb_override or tuple(srgb8_to_linear(c) for c in spec["rgb"])
+    set_input(bsdf, "Base Color", (*lin, 1.0))
+    for key, input_name in PRINCIPLED_INPUTS.items():
+        if key in spec["pbr"]:
+            set_input(bsdf, input_name, float(spec["pbr"][key]))
+    alpha = float(spec.get("alpha", 1.0))
+    if alpha < 1.0 and float(spec["pbr"].get("transmission", 0.0)) == 0.0:
+        set_input(bsdf, "Alpha", alpha)
+    if float(spec.get("emission", 0.0)) > 0.0:
+        set_input(bsdf, "Emission Color", (*lin, 1.0))
+        set_input(bsdf, "Emission Strength", float(spec["emission"]))
+    # TODO(S1, Phase 4): wood families use spec["texture"] with box-projected UVs.
+    return mat
+
+
+def imported_color(mat: Any) -> tuple[float, float, float, float]:
+    if mat is None or mat.node_tree is None:
+        return (1.0, 1.0, 1.0, 1.0)
+    for node in mat.node_tree.nodes:
+        if node.type == "BSDF_PRINCIPLED":
+            c = node.inputs["Base Color"].default_value
+            a = node.inputs["Alpha"].default_value
+            return (float(c[0]), float(c[1]), float(c[2]), float(a))
+    c = mat.diffuse_color
+    return (float(c[0]), float(c[1]), float(c[2]), float(c[3]))
+
+
+def base_name(name: str) -> str:
+    return re.sub(r"\.\d{3}$", "", name)
+
+
+def override_for(obj: Any, parts: dict[str, Any]) -> dict[str, Any] | None:
+    o = obj
+    while o is not None:
+        spec = parts.get(o.name) or parts.get(base_name(o.name))
+        if spec is not None:
+            return spec  # type: ignore[no-any-return]
+        o = o.parent
+    return None
+
+
+def apply_materials(meshes: list[Any], resolved: dict[str, Any]) -> dict[str, int]:
+    by_color: dict[str, Any] = resolved["byColor"]
+    parts: dict[str, Any] = resolved["parts"]
+    built: dict[str, Any] = {}
+    counts: dict[str, int] = {}
+
+    def material_for(spec: dict[str, Any], rgb: tuple[float, float, float] | None = None) -> Any:
+        cache_key = spec["key"] + ("" if rgb is None else ":{:.4f},{:.4f},{:.4f}".format(*rgb))
+        if cache_key not in built:
+            built[cache_key] = build_material(spec, rgb)
+        counts[spec["label"]] = counts.get(spec["label"], 0) + 1
+        return built[cache_key]
+
+    for obj in meshes:
+        ov = override_for(obj, parts)
+        if not obj.material_slots:
+            obj.data.materials.append(None)
+        for slot in obj.material_slots:
+            if ov is not None:
+                slot.material = material_for(ov)
+                continue
+            rgba = imported_color(slot.material)
+            key = color_key(rgba)
+            spec = by_color.get(key)
+            if spec is None:
+                near = nearest_key(key, list(by_color))
+                spec = by_color[near] if near else None
+            if spec is None:
+                # Not in resolved.json (should not happen): fallback family in the part's own color.
+                slot.material = material_for(resolved["fallback"], rgba[:3])
+            else:
+                slot.material = material_for(spec)
+    return counts
+
+
+def world_bbox(objs: list[Any]) -> tuple[list[float], list[float]]:
+    lo = [math.inf] * 3
+    hi = [-math.inf] * 3
+    for obj in objs:
+        mw = obj.matrix_world
+        for corner in obj.bound_box:
+            x, y, z = corner[0], corner[1], corner[2]
+            for i in range(3):
+                v = mw[i][0] * x + mw[i][1] * y + mw[i][2] * z + mw[i][3]
+                lo[i] = min(lo[i], v)
+                hi[i] = max(hi[i], v)
+    return lo, hi
+
+
+def import_and_normalize(glb: str) -> tuple[Any, list[Any], dict[str, Any]]:
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=glb)
+    imported = [o for o in bpy.data.objects if o not in before]
+    meshes = [o for o in imported if o.type == "MESH"]
+    if not meshes:
+        raise RuntimeError("the GLB has no meshes")
+    bpy.context.view_layer.update()
+    lo, hi = world_bbox(meshes)
+    center_floor = ((lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, lo[2])
+
+    # Placeholder normalize: center on x and y, rest on z = 0. The glTF importer already turns
+    # glTF's Y-up meters into Blender's Z-up meters.
+    # TODO(S1): apply shared/glb/GLB.md (Onshape up axis, units, and joining per-face meshes
+    # into one object per part) once spike S1 writes it.
+    root = bpy.data.objects.new("RK_Root", None)
+    bpy.context.scene.collection.objects.link(root)
+    root.location = center_floor
+    bpy.context.view_layer.update()
+    for o in imported:
+        if o.parent is None:
+            mw = o.matrix_world.copy()
+            o.parent = root
+            o.matrix_parent_inverse = root.matrix_world.inverted()
+            o.matrix_world = mw
+    root.location = (0.0, 0.0, 0.0)
+    bpy.context.view_layer.update()
+    lo, hi = world_bbox(meshes)
+    size = [hi[i] - lo[i] for i in range(3)]
+    info = {
+        "objects": len(imported),
+        "meshes": len(meshes),
+        "bboxMin": lo,
+        "bboxMax": hi,
+        "radius": 0.5 * math.sqrt(sum(s * s for s in size)),
+        "center": [(lo[i] + hi[i]) / 2.0 for i in range(3)],
+    }
+    return root, meshes, info
+
+
+def build_backdrop(env: dict[str, Any], radius: float) -> Any | None:
+    backdrop = env["backdrop"]
+    if not backdrop["enabled"]:
+        if env.get("shadowCatcher"):
+            s = 40.0 * radius
+            mesh = bpy.data.meshes.new("RK_ShadowCatcher")
+            mesh.from_pydata([(-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0)], [], [(0, 1, 2, 3)])
+            obj = bpy.data.objects.new("RK_ShadowCatcher", mesh)
+            bpy.context.scene.collection.objects.link(obj)
+            obj.is_shadow_catcher = True
+        return None
+    profile = sweep_profile(radius)
+    w = 30.0 * radius
+    verts = [(x, y, z) for (y, z) in profile for x in (-w, w)]
+    faces = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(profile) - 1)]
+    mesh = bpy.data.meshes.new("RK_Sweep")
+    mesh.from_pydata(verts, [], faces)
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    obj = bpy.data.objects.new("RK_Sweep", mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    mat, bsdf = new_node_material("RK_Backdrop")
+    lin = tuple(srgb8_to_linear(c) for c in backdrop["rgb"])
+    set_input(bsdf, "Base Color", (*lin, 1.0))
+    set_input(bsdf, "Roughness", float(backdrop["roughness"]))
+    obj.data.materials.append(mat)
+    return obj
+
+
+def build_world(env: dict[str, Any]) -> str:
+    scene = bpy.context.scene
+    world = scene.world or bpy.data.worlds.new("RK_World")
+    scene.world = world
+    if bpy.app.version < (5, 0, 0):
+        world.use_nodes = True
+    nt = world.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputWorld")
+    bg = nt.nodes.new("ShaderNodeBackground")
+    bg.inputs["Strength"].default_value = 2.0 ** float(env["exposureEv"])
+    nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
+    path = env.get("hdriPath")
+    if path and os.path.exists(path):
+        coord = nt.nodes.new("ShaderNodeTexCoord")
+        mapping = nt.nodes.new("ShaderNodeMapping")
+        tex = nt.nodes.new("ShaderNodeTexEnvironment")
+        tex.image = bpy.data.images.load(path, check_existing=True)
+        mapping.inputs["Rotation"].default_value[2] = math.radians(float(env["rotationDeg"]))
+        nt.links.new(coord.outputs["Generated"], mapping.inputs["Vector"])
+        nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+        nt.links.new(tex.outputs["Color"], bg.inputs["Color"])
+        return "hdri"
+    # Neutral gray fallback when the HDRI hasn't been fetched (fetch_assets.py).
+    bg.inputs["Color"].default_value = (0.5, 0.5, 0.5, 1.0)
+    return "gray"
+
+
+def setup_look(look: dict[str, Any]) -> str:
+    vs = bpy.context.scene.view_settings
+    transform = "AgX" if look.get("toneMapping", "agx").lower() == "agx" else "Standard"
+    try:
+        vs.view_transform = transform
+    except TypeError:
+        transform = vs.view_transform
+    agx_look = str(look.get("agxLook", "none"))
+    if agx_look.lower() != "none":
+        try:
+            vs.look = "AgX - " + agx_look.replace("_", " ").title()
+        except TypeError:
+            pass
+    vs.exposure = float(look.get("exposureEv", 0.0))
+    wb = float(look.get("whiteBalanceK", 6500))
+    if wb != 6500 and hasattr(vs, "use_white_balance"):
+        vs.use_white_balance = True
+        vs.white_balance_temperature = wb
+    return str(transform)
+
+
+GPU_TYPES = {"darwin": ["METAL"], "linux": ["OPTIX", "CUDA", "HIP", "ONEAPI"], "win32": ["OPTIX", "CUDA", "HIP"]}
+
+
+def setup_cycles(render: dict[str, Any]) -> dict[str, Any]:
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    want = str(render.get("device", "auto")).lower()
+    used = "CPU"
+    names: list[str] = []
+    if want in ("auto", "gpu"):
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        for dtype in GPU_TYPES.get(sys.platform, []):
+            try:
+                prefs.compute_device_type = dtype
+                prefs.get_devices()
+            except (TypeError, ValueError):
+                continue
+            gpus = [d for d in prefs.devices if d.type == dtype]
+            if gpus:
+                for d in prefs.devices:
+                    d.use = d.type == dtype
+                names = [d.name for d in gpus]
+                used = dtype
+                break
+        if used == "CPU" and want == "gpu":
+            raise RuntimeError("device = gpu, but Cycles found no GPU")
+    scene.cycles.device = "GPU" if used != "CPU" else "CPU"
+    scene.cycles.samples = int(render["samples"])
+    scene.cycles.use_denoising = bool(render.get("denoise", True))
+    if scene.cycles.use_denoising:
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    scene.render.resolution_x = int(render["width"])
+    scene.render.resolution_y = int(render["height"])
+    scene.render.resolution_percentage = 100
+    scene.render.film_transparent = False
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGB"
+    scene.render.image_settings.color_depth = "8"
+    return {"device": used, "gpus": names}
+
+
+def place_camera(cam: Any, center: list[float], radius: float, view: dict[str, Any], w: int, h: int) -> float:
+    cam.data.sensor_fit = "AUTO"
+    cam.data.sensor_width = SENSOR_MM
+    cam.data.lens = float(view["focalLengthMm"])
+    pos = camera_position((center[0], center[1], center[2]), radius, view, w, h)
+    cam.location = pos
+    cam.rotation_mode = "XYZ"
+    cam.rotation_euler = camera_euler(view["azimuthDeg"], view["elevationDeg"])
+    dist = math.dist(pos, center)
+    cam.data.clip_start = max(0.001, dist / 1000.0)
+    cam.data.clip_end = dist + 100.0 * radius
+    return dist
+
+
+def render_to(path: str) -> float:
+    t0 = time.monotonic()
+    bpy.context.scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    return time.monotonic() - t0
+
+
+def main(job_path: str) -> int:
+    with open(job_path, encoding="utf-8") as f:
+        job = json.load(f)
+    out_dir = job["outputDir"]
+    os.makedirs(out_dir, exist_ok=True)
+    info: dict[str, Any] = {"blender": bpy.app.version_string, "views": {}, "turntable": None}
+    t0 = time.monotonic()
+
+    scene = bpy.context.scene
+    for obj in list(bpy.data.objects):  # factory startup's cube, camera, and light
+        bpy.data.objects.remove(obj, do_unlink=True)
+    root, meshes, norm = import_and_normalize(job["glb"])
+    info["normalize"] = norm
+    info["materialCounts"] = apply_materials(meshes, job["materials"])
+    backdrop = build_backdrop(job["environment"], norm["radius"])
+    info["world"] = build_world(job["environment"])
+    info["viewTransform"] = setup_look(job["look"])
+    info["device"] = setup_cycles(job["render"])
+
+    cam_data = bpy.data.cameras.new("RK_Camera")
+    cam = bpy.data.objects.new("RK_Camera", cam_data)
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    info["sceneSeconds"] = round(time.monotonic() - t0, 2)
+    mark("scene-ready", info["device"]["device"])
+
+    w, h = int(job["render"]["width"]), int(job["render"]["height"])
+    for view in job["views"]:
+        path = os.path.join(out_dir, f"{view['id']}.png")
+        if os.path.exists(path):
+            mark("view-skip", view["id"])
+            continue
+        if backdrop is not None:
+            backdrop.rotation_euler = (0.0, 0.0, math.radians(view["azimuthDeg"]))
+        place_camera(cam, norm["center"], norm["radius"], view, w, h)
+        tmp = path + ".part.png"
+        secs = render_to(tmp)
+        os.replace(tmp, path)
+        info["views"][view["id"]] = round(secs, 2)
+        mark("view-done", view["id"], f"{secs:.1f}")
+
+    tt = job.get("turntable")
+    if tt:
+        frames_dir = os.path.join(out_dir, "turntable")
+        os.makedirs(frames_dir, exist_ok=True)
+        setup_cycles(
+            {
+                "device": job["render"]["device"],
+                "samples": tt["samples"],
+                "denoise": tt["denoise"],
+                "width": tt["width"],
+                "height": tt["height"],
+            }
+        )
+        scene.render.use_persistent_data = True
+        view = tt["view"]
+        if backdrop is not None:
+            backdrop.rotation_euler = (0.0, 0.0, math.radians(view["azimuthDeg"]))
+        place_camera(cam, norm["center"], norm["radius"], view, int(tt["width"]), int(tt["height"]))
+        frame_secs: list[float] = []
+        for i, angle in enumerate(turntable_angles(int(tt["frames"]))):
+            path = os.path.join(frames_dir, f"frame_{i:04d}.png")
+            if os.path.exists(path):
+                continue
+            root.rotation_euler = (0.0, 0.0, math.radians(angle))
+            tmp = path + ".part.png"
+            secs = render_to(tmp)
+            os.replace(tmp, path)
+            frame_secs.append(round(secs, 2))
+            mark("frame-done", i, f"{secs:.1f}")
+        root.rotation_euler = (0.0, 0.0, 0.0)
+        info["turntable"] = {"frames": int(tt["frames"]), "frameSeconds": frame_secs}
+
+    info["totalSeconds"] = round(time.monotonic() - t0, 2)
+    with open(os.path.join(out_dir, "blender_info.json"), "w", encoding="utf-8") as f:
+        json.dump(info, f, indent=2)
+    mark("all-done")
+    return 0
+
+
+def _args() -> list[str]:
+    argv = sys.argv
+    return argv[argv.index("--") + 1 :] if "--" in argv else []
+
+
+if __name__ == "__main__" and bpy is not None:
+    args = _args()
+    if len(args) != 1:
+        print("usage: blender -b --factory-startup --python-exit-code 1 -P render_job.py -- <job.json>")
+        sys.exit(2)
+    sys.exit(main(args[0]))
