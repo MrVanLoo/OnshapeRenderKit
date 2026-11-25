@@ -6,7 +6,7 @@ import type { Rgb } from '../generated/materials';
 import type { Box3Like } from '../framing/framing';
 import { effectiveChoice, fnv1a, geometryHash, partKey, type Overrides, type PartInfo } from '../model/parts';
 import { resolve, toSrgb8 } from '../resolver/resolve';
-import { defaultEnvironment, defaultSceneState, parse, reapplyReport, serialize, type SceneState } from './renderbooth';
+import { defaultEnvironment, defaultSceneState, parse, reapplyReport, serialize, setupFileName, type SceneState } from './renderbooth';
 
 const toLinear = (c: number): number => {
   const s = c / 255;
@@ -254,5 +254,18 @@ describe('reapply after re-export', () => {
     const r = reapplyReport(before, overrides);
     expect(r.unmatched).toEqual(['Wheel'].filter((k) => !before.some((p) => p.key === k)));
     expect(r.matched.length).toBe(3);
+  });
+});
+
+describe('setupFileName', () => {
+  it('names the setup file after the loaded GLB so the render queue pairs them', () => {
+    expect(setupFileName('Rivera-Gearbox.glb', '20261125-1530')).toBe('Rivera-Gearbox.renderbooth.json');
+    expect(setupFileName('Rivera Gearbox v2.GLB', '20261125-1530')).toBe('Rivera Gearbox v2.renderbooth.json');
+    expect(setupFileName('arm.gltf', '20261125-1530')).toBe('arm.renderbooth.json');
+    expect(setupFileName('Part Studio 1 (1).glb', 'x')).toBe('Part Studio 1 (1).renderbooth.json');
+  });
+  it('falls back to a dated name with no model loaded', () => {
+    expect(setupFileName(null, '20261125-1530')).toBe('setup-20261125-1530.renderbooth.json');
+    expect(setupFileName('.glb', '20261125-1530')).toBe('setup-20261125-1530.renderbooth.json');
   });
 });

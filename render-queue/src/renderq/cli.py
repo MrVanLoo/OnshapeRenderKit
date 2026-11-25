@@ -77,10 +77,33 @@ def doctor() -> None:
 # -- intake -----------------------------------------------------------------------------------
 
 
+_SIDECAR = ".renderbooth.json"
+# Browsers add " (1)", " (2)", … when a file of the same name is already in Downloads.
+_DUPLICATE_SUFFIX = re.compile(r" \(\d+\)$")
+
+
+def _base_stem(stem: str) -> str:
+    return _DUPLICATE_SUFFIX.sub("", stem)
+
+
 def find_sidecar(glb: Path, single_in_folder: bool) -> Path | None:
-    for cand in (glb.with_suffix(".renderbooth.json"), glb.with_name(glb.name + ".renderbooth.json")):
+    """The booth names a setup file after its GLB (Name.glb -> Name.renderbooth.json).
+
+    Exact names win. Next, a browser's duplicate suffix on either file is ignored
+    ("Name (1).renderbooth.json" pairs with "Name.glb"), but only when exactly one setup file
+    matches that way. Last, a folder with one GLB pairs with its only setup file.
+    """
+    for cand in (glb.with_suffix(_SIDECAR), glb.with_name(glb.name + _SIDECAR)):
         if cand.is_file():
             return cand
+    base = _base_stem(glb.stem)
+    near = [
+        p
+        for p in sorted(glb.parent.glob("*" + _SIDECAR))
+        if p.is_file() and _base_stem(p.name[: -len(_SIDECAR)]) == base
+    ]
+    if len(near) == 1:
+        return near[0]
     if single_in_folder:
         loose = sorted(glb.parent.glob("*.renderbooth.json")) + [glb.parent / ".renderbooth.json"]
         loose = [p for p in loose if p.is_file()]

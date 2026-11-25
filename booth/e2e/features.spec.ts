@@ -163,6 +163,7 @@ test('depth of field: click focuses on the model, settings reach the PNG and the
 
   const setup = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save setup' }).click();
+  expect((await setup).suggestedFilename()).toBe('dof.renderbooth.json');
   const json = JSON.parse(readFileSync(await (await setup).path(), 'utf8')) as { camera: { dof: { enabled: boolean; fStop: number; focusDistanceM: number; focusPoint: number[] } } };
   expect(json.camera.dof.enabled).toBe(true);
   expect(json.camera.dof.fStop).toBe(1.4);

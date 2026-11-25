@@ -11,7 +11,7 @@ import { ENVIRONMENTS, OUTPUTS, QUALITIES, VIEWS, output as outputPreset, qualit
 import { Booth, type BoothStatus } from '../render/booth';
 import { formatSeconds, progress } from '../render/progress';
 import { hdriAvailable, type EnvEncoding } from '../scene/environment';
-import { defaultCamera, defaultEnvironment, defaultSceneState, parse, reapplyReport, serialize, type CameraState, type EnvironmentState, type OutputState } from '../setup/renderbooth';
+import { defaultCamera, defaultEnvironment, defaultSceneState, parse, reapplyReport, serialize, setupFileName, type CameraState, type EnvironmentState, type OutputState } from '../setup/renderbooth';
 import { PartList } from './PartList';
 import { provenance, stampPng } from './provenance';
 
@@ -55,6 +55,8 @@ export function App(): JSX.Element {
   const flags = useMemo(flagsFromUrl, []);
 
   const [model, setModel] = useState<LoadedModel | null>(null);
+  // The loaded GLB's file name, so a saved setup file is named after it (setupFileName).
+  const [glbName, setGlbName] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
@@ -135,6 +137,7 @@ export function App(): JSX.Element {
       try {
         const m = await loadGlb(new Uint8Array(await glb.arrayBuffer()));
         setModel(m);
+        setGlbName(glb.name);
         if (m.triangles > TRIANGLE_WARNING) {
           msgs.push(
             `This model has ${m.triangles.toLocaleString()} triangles, more than ${TRIANGLE_WARNING.toLocaleString()}. Rendering will be slow. Re-export the GLB from Onshape at Coarse or Medium resolution.`,
@@ -252,7 +255,7 @@ export function App(): JSX.Element {
     // Record the focus distance the booth resolved, for reference (the render queue uses focusPoint).
     const cam = { ...camera, dof: { ...camera.dof, focusDistanceM: boothRef.current?.focusDistance() ?? camera.dof.focusDistanceM } };
     const text = serialize({ overrides, camera: cam, environment: env, output: out }, BOOTH_VERSION);
-    download(new Blob([text], { type: 'application/json' }), `setup-${stamp()}.renderbooth.json`);
+    download(new Blob([text], { type: 'application/json' }), setupFileName(glbName, stamp()));
   };
 
   // A new environment preset keeps the background choice and the ground shadow (transparent mode's
