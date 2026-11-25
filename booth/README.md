@@ -136,7 +136,9 @@ hides the sweep and the environment behind the model (`scene.background = null`,
 that miss write alpha 0); the environment still lights the model and shows in its reflections.
 The canvas shows a checkerboard where the PNG will be see-through.
 
-**Keep the ground shadow** (on by default in transparent mode, the `shadowCatcher` flag) adds a
+**Keep the ground shadow** (on by default, the `groundShadow` field; the sweep's own **Shadow
+catcher** checkbox is the separate `shadowCatcher` field, and each mode keeps its setting when you
+switch back and forth) adds a
 Lambertian ground plane in the backdrop color and, when the PNG is saved, turns it into a shadow
 catcher (`src/render/transparent.ts`): the booth reads the tracer's float accumulation buffer,
 rasterizes a 2× supersampled model/ground mask, and compares each ground pixel with the
@@ -191,17 +193,27 @@ rendered material. The GLB's file name is left out on purpose.
   },
   "environment": {
     "id": "studio_soft", "rotationDeg": 0, "backdrop": { "enabled": true, "rgb": [240, 240, 240] },
-    "shadowCatcher": false, "background": "sweep"
+    "shadowCatcher": false, "groundShadow": true, "background": "sweep"
   },
   "output": { "id": "slide_16x9", "quality": "good" }
 }
 ```
 
-`camera.dof` and `environment.background` are optional (files without them load with depth of
-field off and the sweep background). `focusDistanceM` is the straight-line distance from the camera
-to the focus point in meters, as rendered; `focusPoint` is the clicked point in the presets frame
-(Z up, meters), or null for the model center. `background` is `"sweep"` or `"transparent"`; with
-`"transparent"`, `shadowCatcher` means "keep the ground shadow".
+`camera.dof`, `environment.background` and `environment.groundShadow` are optional (files
+without them load with depth of field off and the sweep background). `focusPoint` is the clicked
+point in the presets frame (Z up, meters), or null for the model center; it is what the render
+queue focuses on. `focusDistanceM` is the straight-line distance from the booth's camera to that
+point in meters, as rendered; it is informational only (the queue ignores it and refocuses every
+view on `focusPoint`). `background` is `"sweep"` or `"transparent"`.
+
+`shadowCatcher` and `groundShadow` are two settings. `shadowCatcher` is the sweep mode catcher
+floor (used when the backdrop is off; the preset's value unless changed). `groundShadow` is
+transparent mode's "Keep the ground shadow" (default `true`). Files saved before `groundShadow`
+existed used `shadowCatcher` for both, so a file without `groundShadow` reads as follows: saved
+with `"background": "transparent"`, `groundShadow = shadowCatcher ?? true` and the sweep catcher
+is the preset's; otherwise `shadowCatcher` is the sweep catcher and `groundShadow` is `true`. The
+render queue reads them the same way; both sides run the cases in
+`shared/sidecar/vectors/shadows.json`.
 
 Part keys are the glTF node name exactly as written, which is what the render queue reads, or
 `h:<8 hex>` (FNV-1a of triangle count and the bounding box at 0.1 mm) for unnamed parts. Parts

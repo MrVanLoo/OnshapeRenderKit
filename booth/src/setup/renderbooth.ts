@@ -25,11 +25,17 @@ export interface EnvironmentState {
   readonly id: string;
   readonly rotationDeg: number;
   readonly backdrop: { readonly enabled: boolean; readonly rgb: Rgb };
+  /** Sweep mode: a ground plane that catches shadows when the backdrop is off (preset default). */
   readonly shadowCatcher: boolean;
   /**
+   * Transparent mode: "Keep the ground shadow", kept as a semi-transparent black
+   * (src/render/transparent.ts). On by default. Files saved before this field existed used
+   * shadowCatcher for it; parse() reads them with groundShadow = shadowCatcher ?? true.
+   */
+  readonly groundShadow: boolean;
+  /**
    * "sweep": the PNG shows the sweep or the environment behind the model (the default).
-   * "transparent": the PNG's background is see-through; with shadowCatcher on, the ground shadow
-   * is kept as a semi-transparent black (src/render/transparent.ts).
+   * "transparent": the PNG's background is see-through (groundShadow decides the shadow).
    */
   readonly background: BackgroundMode;
 }
@@ -66,7 +72,7 @@ export function defaultCamera(viewId = DEFAULT_VIEW): CameraState {
 export function defaultEnvironment(id = DEFAULT_ENVIRONMENT): EnvironmentState {
   const e = ENVIRONMENTS.find((x) => x.id === id) ?? ENVIRONMENTS[0];
   if (!e) throw new Error('no environment presets');
-  return { id: e.id, rotationDeg: e.rotationDeg, backdrop: { enabled: e.backdrop.enabled, rgb: e.backdrop.rgb }, shadowCatcher: e.shadowCatcher, background: 'sweep' };
+  return { id: e.id, rotationDeg: e.rotationDeg, backdrop: { enabled: e.backdrop.enabled, rgb: e.backdrop.rgb }, shadowCatcher: e.shadowCatcher, groundShadow: true, background: 'sweep' };
 }
 
 export function defaultSceneState(): SceneState {
@@ -147,6 +153,20 @@ function parseBackground(v: unknown, warnings: string[]): BackgroundMode {
   return 'sweep';
 }
 
+/**
+ * shadowCatcher (sweep) and groundShadow (transparent). A file without groundShadow predates it:
+ * if it was saved transparent, its shadowCatcher was "Keep the ground shadow" (groundShadow =
+ * shadowCatcher ?? true) and the sweep catcher goes back to the preset, as switching back to the
+ * sweep did then; otherwise shadowCatcher is the sweep catcher and the ground shadow is on.
+ * The render queue reads it the same way (render-queue/src/renderq/models.py, SidecarEnvironment).
+ */
+function parseShadows(e: Obj, background: BackgroundMode, preset: EnvironmentState): Pick<EnvironmentState, 'shadowCatcher' | 'groundShadow'> {
+  const sc = typeof e.shadowCatcher === 'boolean' ? e.shadowCatcher : null;
+  if (typeof e.groundShadow === 'boolean') return { shadowCatcher: sc ?? preset.shadowCatcher, groundShadow: e.groundShadow };
+  if (background === 'transparent') return { shadowCatcher: preset.shadowCatcher, groundShadow: sc ?? true };
+  return { shadowCatcher: sc ?? preset.shadowCatcher, groundShadow: true };
+}
+
 function parseDof(v: unknown, warnings: string[]): DofState {
   if (v === undefined) return DEFAULT_DOF;
   if (!isObj(v)) {
@@ -204,6 +224,7 @@ export function parse(text: string): ParseResult {
     const e = raw.environment;
     if (typeof e.id === 'string' && ENVIRONMENTS.some((x) => x.id === e.id)) {
       const preset = defaultEnvironment(e.id);
+      const background = parseBackground(e.background, warnings);
       const bd = isObj(e.backdrop) ? e.backdrop : {};
       environment = {
         id: e.id,
@@ -212,8 +233,8 @@ export function parse(text: string): ParseResult {
           enabled: typeof bd.enabled === 'boolean' ? bd.enabled : preset.backdrop.enabled,
           rgb: parseRgb(bd.rgb) ?? preset.backdrop.rgb,
         },
-        shadowCatcher: typeof e.shadowCatcher === 'boolean' ? e.shadowCatcher : preset.shadowCatcher,
-        background: parseBackground(e.background, warnings),
+        ...parseShadows(e, background, preset),
+        background,
       };
     } else warnings.push(`unknown environment "${String(e.id)}"; using the default`);
   }

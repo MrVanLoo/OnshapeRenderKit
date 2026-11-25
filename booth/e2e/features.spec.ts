@@ -97,7 +97,7 @@ test('transparent background: alpha 0 around the model, 255 on it, the ground sh
   expect(counts.opaque / n).toBeGreaterThan(0.02); // the model
   expect(counts.transparent / n).toBeGreaterThan(0.4); // background and lit floor
   expect(counts.partial).toBeGreaterThan(500); // the shadow (and soft edges)
-  expect(meta.environment).toMatchObject({ background: 'transparent', shadowCatcher: true });
+  expect(meta.environment).toMatchObject({ background: 'transparent', groundShadow: true });
   expect(meta.background).toMatchObject({ mode: 'transparent', groundShadow: 'composited' });
   expect(w.pageErrors).toEqual([]);
   expect(w.afterLoad).toEqual([]);
@@ -120,6 +120,28 @@ test('transparent background without the ground: the model floats, no shadow', a
   // Only anti-aliased edges are partly transparent: far fewer than with a shadow.
   expect(counts.partial / counts.opaque).toBeLessThan(0.2);
   expect(meta.background).toMatchObject({ mode: 'transparent', groundShadow: 'none' });
+  expect(w.pageErrors).toEqual([]);
+});
+
+test('the ground shadow and the sweep shadow catcher are separate settings in the setup file', async ({ page }) => {
+  test.skip(!!process.env.CI, 'needs a GPU for a responsive page; run locally with pnpm -C booth test:e2e');
+  const w = await open(page);
+  await load(page, await woodModel(), 'wood.glb', 7);
+  await page.getByTestId('environment').selectOption('workshop'); // no backdrop: the catcher is a checkbox
+  const box = page.getByTestId('shadow-catcher');
+  await expect(box).toBeChecked(); // workshop's preset catcher
+  await page.getByTestId('background').selectOption('transparent');
+  await expect(box).toBeChecked(); // the ground shadow, on by default
+  await box.uncheck();
+  await page.getByTestId('background').selectOption('sweep');
+  await expect(box).toBeChecked(); // the sweep catcher is untouched
+  await page.getByTestId('background').selectOption('transparent');
+  await expect(box).not.toBeChecked(); // and the ground shadow stays off
+
+  const setup = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save setup' }).click();
+  const json = JSON.parse(readFileSync(await (await setup).path(), 'utf8')) as { environment: Record<string, unknown> };
+  expect(json.environment).toMatchObject({ id: 'workshop', background: 'transparent', shadowCatcher: true, groundShadow: false });
   expect(w.pageErrors).toEqual([]);
 });
 

@@ -19,7 +19,8 @@ export interface DofState {
   readonly fStop: number;
   /**
    * Distance from the camera to the focus point, in meters, as last rendered. Null until the
-   * booth has resolved one (it then focuses on the model's center).
+   * booth has resolved one (it then focuses on the model's center). In .renderbooth.json it is
+   * informational only: the render queue ignores it and focuses on focusPoint.
    */
   readonly focusDistanceM: number | null;
   /** The clicked point the booth keeps in focus as the camera moves (presets frame), if any. */

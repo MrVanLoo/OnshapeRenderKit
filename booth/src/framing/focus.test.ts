@@ -81,7 +81,7 @@ describe('.renderbooth.json depth of field and background', () => {
     const state = {
       ...base,
       camera: { ...base.camera, dof: { enabled: true, fStop: 2.8, focusDistanceM: 0.512, focusPoint: [0.01, 0.02, 0.03] as const } },
-      environment: { ...base.environment, background: 'transparent' as const, shadowCatcher: true },
+      environment: { ...base.environment, background: 'transparent' as const, groundShadow: true },
     };
     const r = parse(serialize(state, '0.1.0'));
     expect(r.warnings).toEqual([]);

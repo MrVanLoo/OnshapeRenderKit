@@ -38,7 +38,8 @@ BOOTH_FILE: dict[str, Any] = {
         "id": "studio_soft",
         "rotationDeg": 0,
         "backdrop": {"enabled": True, "rgb": [240, 240, 240]},
-        "shadowCatcher": True,
+        "shadowCatcher": False,
+        "groundShadow": True,
         "background": "transparent",
     },
     "output": {"id": "slide_16x9", "quality": "good"},
@@ -56,7 +57,8 @@ def test_sidecar_reads_the_booth_file() -> None:
     sc = parse(BOOTH_FILE)
     assert sc.environment is not None
     assert sc.environment.background == "transparent"
-    assert sc.environment.shadow_catcher is True
+    assert sc.environment.shadow_catcher is False
+    assert sc.environment.ground_shadow is True
     assert sc.camera is not None and sc.camera.dof is not None
     dof = sc.camera.dof
     assert dof.enabled is True
@@ -147,16 +149,35 @@ def test_intake_defaults(fakes: Fakes, sample_glb: Path) -> None:
 
 
 def test_transparent_keeps_the_ground_shadow_by_default(fakes: Fakes, sample_glb: Path) -> None:
+    # Old format (no groundShadow): a transparent file's shadowCatcher is the ground shadow.
     side = json.loads(json.dumps(BOOTH_FILE))
+    del side["environment"]["groundShadow"]
     del side["environment"]["shadowCatcher"]
     assert spec(sample_glb, side).shadow_catcher is True
     side["environment"]["shadowCatcher"] = False
     assert spec(sample_glb, side).shadow_catcher is False  # the student turned it off
-    # A sweep sidecar (studio_soft: shadowCatcher false) switched to transparent by flag: on, as
-    # when a student picks Transparent in the booth.
+    # ... and is not the sweep catcher: switched to the sweep by flag, the preset decides.
+    assert spec(sample_glb, side, background="sweep").shadow_catcher is None
+    # An old sweep sidecar (studio_soft: shadowCatcher false) switched to transparent by flag: on,
+    # as when a student picks Transparent in the booth.
     side["environment"]["background"] = "sweep"
     assert spec(sample_glb, side, background="transparent").shadow_catcher is True
     assert spec(sample_glb, side, background="transparent", ground_shadow=False).shadow_catcher is False
+
+
+def test_ground_shadow_and_sweep_catcher_are_separate(fakes: Fakes, sample_glb: Path) -> None:
+    # New format: job.json's shadowCatcher is groundShadow for a transparent job, else shadowCatcher.
+    side = json.loads(json.dumps(BOOTH_FILE))
+    side["environment"].update({"id": "workshop", "shadowCatcher": True, "groundShadow": False})
+    assert spec(sample_glb, side).shadow_catcher is False
+    assert spec(sample_glb, side, background="sweep").shadow_catcher is True
+    assert spec(sample_glb, side, ground_shadow=True).shadow_catcher is True
+    side["environment"]["background"] = "sweep"
+    assert spec(sample_glb, side).shadow_catcher is True
+    # The student's ground-shadow choice survives a flag switch to transparent.
+    assert spec(sample_glb, side, background="transparent").shadow_catcher is False
+    # --ground-shadow is transparent mode's toggle only; the sweep catcher stays the sidecar's.
+    assert spec(sample_glb, side, ground_shadow=False).shadow_catcher is True
 
 
 def test_flags_win(fakes: Fakes, sample_glb: Path) -> None:

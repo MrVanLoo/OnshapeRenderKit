@@ -207,6 +207,7 @@ export class Booth {
       !prev ||
       prev.backdrop.enabled !== state.backdrop.enabled ||
       prev.shadowCatcher !== state.shadowCatcher ||
+      prev.groundShadow !== state.groundShadow ||
       prev.background !== state.background;
     if (geometryChanged) {
       this.rebuildStage();
@@ -332,7 +333,7 @@ export class Booth {
     const env = this.env;
     const r = boundingSphere(this.box).radius;
     if (env?.background === 'transparent') {
-      if (env.shadowCatcher) {
+      if (env.groundShadow) {
         // Ground for the transparent shadow-catcher composite (render/transparent.ts): Lambertian
         // with no specular, so its unshadowed brightness is albedo · E / π everywhere.
         this.catcher = new Mesh(groundGeometry(r), new MeshPhysicalMaterial({ specularIntensity: 0 }));

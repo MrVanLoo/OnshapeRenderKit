@@ -116,12 +116,13 @@ def spec_for_glb(
         raise ValueError(f"--fstop must be a positive number (0 turns depth of field off), got {fstop}")
     sc_background = sc_env.background if sc_env and sc_env.background else "sweep"
     bg = background or sc_background
-    shadow = sc_env.shadow_catcher if sc_env else None
-    if bg == "transparent" and (shadow is None or sc_background != "transparent"):
-        # The booth turns "Keep the ground shadow" on whenever a student picks Transparent.
-        shadow = True
-    if ground_shadow is not None:
-        shadow = ground_shadow
+    # job.json keeps one `shadowCatcher` key: the ground shadow for a transparent job, the sweep
+    # catcher otherwise. The sidecar keeps them apart (`groundShadow`, `shadowCatcher`).
+    shadow: bool | None
+    if bg == "transparent":
+        shadow = ground_shadow if ground_shadow is not None else (sc_env.keep_ground_shadow() if sc_env else True)
+    else:
+        shadow = sc_env.sweep_shadow_catcher() if sc_env else None
     dof_fstop = sc_dof.f_stop if sc_dof and sc_dof.enabled else None
     if fstop is not None:
         dof_fstop = fstop or None
@@ -180,7 +181,8 @@ def add_glb(
     ground_shadow: Annotated[
         bool | None,
         typer.Option(
-            "--ground-shadow/--no-ground-shadow", help="With a transparent background, keep the ground shadow"
+            "--ground-shadow/--no-ground-shadow",
+            help="With a transparent background, keep the ground shadow (sidecar groundShadow)",
         ),
     ] = None,
     fstop: Annotated[

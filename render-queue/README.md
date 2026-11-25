@@ -56,7 +56,7 @@ and ignores every other key (`format`, `boothVersion`, `savedAt`, `colorOverride
   },
   "environment": {
     "id": "studio_soft", "rotationDeg": 0, "backdrop": { "enabled": true, "rgb": [240, 240, 240] },
-    "shadowCatcher": true, "background": "transparent"
+    "shadowCatcher": true, "groundShadow": true, "background": "transparent"
   },
   "output": { "id": "slide_16x9", "quality": "good" }
 }
@@ -69,17 +69,26 @@ and ignores every other key (`format`, `boothVersion`, `savedAt`, `colorOverride
 | `camera.dof.enabled` | Depth of field for every still view; only `true` turns it on | off |
 | `camera.dof.fStop` | Blender `aperture_fstop`, round bokeh (`aperture_blades` 0) | f/2.8 (the booth's default) |
 | `camera.dof.focusPoint` | The point kept in focus in every view: presets frame (Z up, meters, after the normalizer: centered on x/y, floor at z = 0) | the model center (bounding-box center, the framing target) |
-| `camera.dof.focusDistanceM` | Ignored: it is the booth's distance for its own camera only | |
+| `camera.dof.focusDistanceM` | Informational only, ignored: the booth's distance for its own camera. The queue focuses on `focusPoint` | |
 | `environment.id`, `rotationDeg`, `backdrop` | Environment preset and its overrides | the preset |
 | `environment.background` | `"sweep"` or `"transparent"` (unknown values: sweep, as in the booth) | sweep |
-| `environment.shadowCatcher` | Sweep: catcher floor when the backdrop is off. Transparent: "Keep the ground shadow" | sweep: the preset; transparent: on |
+| `environment.shadowCatcher` | Sweep: catcher floor when the backdrop is off | the preset |
+| `environment.groundShadow` | Transparent: "Keep the ground shadow" (a floor marked `is_shadow_catcher`) | see below; usually on |
 | `output.id`, `output.quality` | Output size and samples | presets' default, `good` |
+
+Older sidecars have no `groundShadow` and used `shadowCatcher` for both jobs. Without
+`groundShadow`, a sidecar saved with `"background": "transparent"` reads as
+`groundShadow = shadowCatcher ?? true` with the preset's sweep catcher; any other sidecar keeps
+`shadowCatcher` as the sweep catcher, with `groundShadow` on. The booth reads them the same way
+(cases in `shared/sidecar/vectors/shadows.json`, run by both test suites). `job.json` still has one
+`environment.shadowCatcher`: `groundShadow` for a transparent job, `shadowCatcher` for a sweep job.
 
 Precedence is flags, then the sidecar, then the presets:
 
 - `--background transparent|sweep` replaces `environment.background`. Switching to transparent
-  with the flag turns the ground shadow on (what the booth does when a student picks Transparent);
-  `--no-ground-shadow` turns it off, `--ground-shadow` on.
+  with the flag uses the sidecar's `groundShadow` (on when absent, as when a student picks
+  Transparent in the booth). `--ground-shadow`/`--no-ground-shadow` set `groundShadow`; they
+  change only transparent stills, never the sweep catcher.
 - `--fstop N` turns depth of field on at f/N (or changes the sidecar's f-stop), focused on the
   sidecar's `focusPoint` if it has one, else the model center. `--fstop 0` turns it off.
 

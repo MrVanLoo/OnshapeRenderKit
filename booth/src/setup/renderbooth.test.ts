@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { Rgb } from '../generated/materials';
 import type { Box3Like } from '../framing/framing';
 import { effectiveChoice, fnv1a, geometryHash, partKey, type Overrides, type PartInfo } from '../model/parts';
 import { resolve, toSrgb8 } from '../resolver/resolve';
-import { defaultSceneState, parse, reapplyReport, serialize, type SceneState } from './renderbooth';
+import { defaultEnvironment, defaultSceneState, parse, reapplyReport, serialize, type SceneState } from './renderbooth';
 
 const toLinear = (c: number): number => {
   const s = c / 255;
@@ -89,7 +92,7 @@ describe('.renderbooth.json', () => {
       margin: 0.2,
       dof: { enabled: true, fStop: 2.8, focusDistanceM: 0.42, focusPoint: [0.01, -0.02, 0.03] },
     },
-    environment: { id: 'studio_dark', rotationDeg: 90, backdrop: { enabled: false, rgb: [1, 2, 3] }, shadowCatcher: true, background: 'transparent' },
+    environment: { id: 'studio_dark', rotationDeg: 90, backdrop: { enabled: false, rgb: [1, 2, 3] }, shadowCatcher: true, groundShadow: false, background: 'transparent' },
     output: { id: 'square', quality: 'final' },
   };
 
@@ -162,8 +165,41 @@ describe('.renderbooth.json', () => {
 
   it('fills missing environment fields from the preset', () => {
     const r = parse(JSON.stringify({ format: 'renderbooth', schemaVersion: 1, environment: { id: 'workshop' } }));
-    expect(r.state.environment).toEqual({ id: 'workshop', rotationDeg: 0, backdrop: { enabled: false, rgb: [128, 128, 128] }, shadowCatcher: true, background: 'sweep' });
+    expect(r.state.environment).toEqual({ id: 'workshop', rotationDeg: 0, backdrop: { enabled: false, rgb: [128, 128, 128] }, shadowCatcher: true, groundShadow: true, background: 'sweep' });
   });
+
+  it('writes groundShadow and shadowCatcher as separate fields', () => {
+    const json = JSON.parse(serialize(state, '0.1.0')) as { environment: Record<string, unknown> };
+    expect(json.environment).toMatchObject({ shadowCatcher: true, groundShadow: false, background: 'transparent' });
+    const fresh = JSON.parse(serialize(defaultSceneState(), '0.1.0')) as { environment: Record<string, unknown> };
+    expect(fresh.environment.groundShadow).toBe(true);
+  });
+});
+
+// The same files the render queue reads in render-queue/tests/test_sidecar_vectors.py.
+const SIDECAR_VECTORS = join(dirname(fileURLToPath(import.meta.url)), '../../../shared/sidecar/vectors');
+
+interface ShadowCase {
+  name: string;
+  file: { environment: { id: string } };
+  expected: { background: string; groundShadow: boolean; shadowCatcher: boolean | 'preset' };
+}
+
+describe('sidecar shadow vectors', () => {
+  const { cases } = JSON.parse(readFileSync(join(SIDECAR_VECTORS, 'shadows.json'), 'utf8')) as { cases: ShadowCase[] };
+  it('has cases', () => expect(cases.length).toBeGreaterThan(0));
+  for (const c of cases) {
+    it(c.name, () => {
+      const r = parse(JSON.stringify(c.file));
+      expect(r.warnings).toEqual([]);
+      const e = r.state.environment;
+      const catcher = c.expected.shadowCatcher === 'preset' ? defaultEnvironment(c.file.environment.id).shadowCatcher : c.expected.shadowCatcher;
+      expect({ background: e.background, groundShadow: e.groundShadow, shadowCatcher: e.shadowCatcher }).toEqual({ ...c.expected, shadowCatcher: catcher });
+      // Saving and reloading keeps both, now in the new format.
+      const again = parse(serialize(r.state, '0.1.0')).state.environment;
+      expect(again).toEqual(e);
+    });
+  }
 });
 
 describe('reapply after re-export', () => {

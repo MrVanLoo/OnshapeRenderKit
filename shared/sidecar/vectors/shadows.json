@@ -1,0 +1,55 @@
+{
+  "description": "How .renderbooth.json environment.shadowCatcher (sweep mode's catcher floor) and environment.groundShadow (transparent mode's \"Keep the ground shadow\") are read. Files without groundShadow predate it: saved transparent, their shadowCatcher was the ground shadow (groundShadow = shadowCatcher ?? true, and the sweep catcher is the preset's); saved sweep, shadowCatcher is the sweep catcher and the ground shadow is on. Read by booth/src/setup/renderbooth.test.ts and render-queue/tests/test_sidecar_vectors.py. expected.shadowCatcher \"preset\" means the environment preset decides.",
+  "cases": [
+    {
+      "name": "new file, transparent, ground shadow off, sweep catcher on",
+      "file": { "schemaVersion": 1, "environment": { "id": "studio_soft", "shadowCatcher": true, "groundShadow": false, "background": "transparent" } },
+      "expected": { "background": "transparent", "groundShadow": false, "shadowCatcher": true }
+    },
+    {
+      "name": "new file, transparent, both on",
+      "file": { "format": "renderbooth", "schemaVersion": 1, "environment": { "id": "workshop", "shadowCatcher": true, "groundShadow": true, "background": "transparent" } },
+      "expected": { "background": "transparent", "groundShadow": true, "shadowCatcher": true }
+    },
+    {
+      "name": "new file, sweep, ground shadow off is kept for a later switch",
+      "file": { "schemaVersion": 1, "environment": { "id": "workshop", "shadowCatcher": false, "groundShadow": false, "background": "sweep" } },
+      "expected": { "background": "sweep", "groundShadow": false, "shadowCatcher": false }
+    },
+    {
+      "name": "new file without shadowCatcher: the preset's catcher",
+      "file": { "schemaVersion": 1, "environment": { "id": "workshop", "groundShadow": false, "background": "transparent" } },
+      "expected": { "background": "transparent", "groundShadow": false, "shadowCatcher": "preset" }
+    },
+    {
+      "name": "old file, transparent, ground shadow off",
+      "file": { "schemaVersion": 1, "environment": { "id": "workshop", "shadowCatcher": false, "background": "transparent" } },
+      "expected": { "background": "transparent", "groundShadow": false, "shadowCatcher": "preset" }
+    },
+    {
+      "name": "old file, transparent, ground shadow on",
+      "file": { "schemaVersion": 1, "environment": { "id": "studio_soft", "shadowCatcher": true, "background": "transparent" } },
+      "expected": { "background": "transparent", "groundShadow": true, "shadowCatcher": "preset" }
+    },
+    {
+      "name": "old file, transparent, no shadowCatcher: ground shadow on",
+      "file": { "schemaVersion": 1, "environment": { "id": "studio_soft", "background": "transparent" } },
+      "expected": { "background": "transparent", "groundShadow": true, "shadowCatcher": "preset" }
+    },
+    {
+      "name": "old file, sweep, catcher off",
+      "file": { "schemaVersion": 1, "environment": { "id": "workshop", "shadowCatcher": false, "background": "sweep" } },
+      "expected": { "background": "sweep", "groundShadow": true, "shadowCatcher": false }
+    },
+    {
+      "name": "old file without background (sweep), catcher on",
+      "file": { "schemaVersion": 1, "environment": { "id": "studio_soft", "shadowCatcher": true } },
+      "expected": { "background": "sweep", "groundShadow": true, "shadowCatcher": true }
+    },
+    {
+      "name": "groundShadow that is not a boolean is ignored",
+      "file": { "schemaVersion": 1, "environment": { "id": "workshop", "shadowCatcher": false, "groundShadow": "yes", "background": "transparent" } },
+      "expected": { "background": "transparent", "groundShadow": false, "shadowCatcher": "preset" }
+    }
+  ]
+}
