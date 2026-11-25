@@ -94,13 +94,15 @@ def test_real_blender_render(renderkit_home: Path, tmp_path: Path) -> None:
     assert info["normalize"]["center"][0] == pytest.approx(0.0, abs=1e-6)
     used = {"Aluminum, anodized, Red", "Light (emissive), Warm white, High", "Steel, machined", "Pine"}
     assert set(info["materialCounts"]) == used  # the overrides replaced the fallback plastic
-    # Wood (shared/materials/WOOD.md): the shelf got box-projected UVs, 6 faces x 2 triangles.
-    assert info["wood"]["parts"] == {"Shelf": 12}
+    # Wood (shared/materials/WOOD.md). With the fetched textures the shelf gets box-projected UVs,
+    # 6 faces x 2 triangles. Without them (CI) it falls back to a flat tint and needs no UVs.
     if PINE_ZIP.exists():
+        assert info["wood"]["parts"] == {"Shelf": 12}
         assert info["wood"]["textures"] == ["tex_wood_pine"]
         extracted = sorted(p.name for p in (paths.job_dir(job.id) / "scene" / "textures" / "tex_wood_pine").iterdir())
         assert extracted == ["color.jpg", "normal.jpg", "roughness.jpg"]  # never the .blend
     else:
+        assert info["wood"]["parts"] == {}
         assert info["wood"]["textures"] == []
         assert "tex_wood_pine" in info["wood"]["fallbacks"]
     from renderq.shading import legend
