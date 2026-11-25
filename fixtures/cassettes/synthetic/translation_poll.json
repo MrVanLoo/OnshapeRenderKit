@@ -1,0 +1,62 @@
+{
+  "synthetic": true,
+  "notice": "SYNTHETIC: hand-written for renderq unit tests, NOT recorded from Onshape. Response shapes are guesses until spikes S4/S5 record real cassettes. All ids are fake.",
+  "description": "Asynchronous translation: start, two ACTIVE polls, then DONE. Every response counts.",
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://cad.onshape.com/api/partstudios/d/0123456789abcdef01234567/w/2222222222222222bbbbbbbb/e/eeeeeeeeeeeeeeee00000001/translations"
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "id": "3333333333333333cccccccc",
+          "requestState": "ACTIVE"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://cad.onshape.com/api/translations/3333333333333333cccccccc"
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "id": "3333333333333333cccccccc",
+          "requestState": "ACTIVE"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://cad.onshape.com/api/translations/3333333333333333cccccccc"
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "id": "3333333333333333cccccccc",
+          "requestState": "ACTIVE"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://cad.onshape.com/api/translations/3333333333333333cccccccc"
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "id": "3333333333333333cccccccc",
+          "requestState": "DONE",
+          "resultExternalDataIds": [
+            "4444444444444444dddddddd"
+          ]
+        }
+      }
+    }
+  ]
+}

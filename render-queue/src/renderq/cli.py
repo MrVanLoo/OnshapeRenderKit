@@ -7,12 +7,17 @@ import shutil
 from pathlib import Path
 from typing import Annotated
 
+import keyring.errors
 import typer
 
 from renderq.config import Config, Paths, load_config
 from renderq.doctor import FAIL, run_doctor
 from renderq.estimate import RunEstimate, estimate_job, fmt_duration, needs_confirm
 from renderq.models import JobSpec, JobStatus, Sidecar
+from renderq.onshape import make_client, make_ledger
+from renderq.onshape.client import plan_link_job
+from renderq.onshape.keys import ApiKeys, delete_keys, store_keys
+from renderq.onshape.links import DocRef, parse_link
 from renderq.pipeline import Pipeline, StageError, job_age_cutoff
 from renderq.presets import Presets, load_presets
 from renderq.queue import JobQueue
@@ -184,12 +189,49 @@ def add(url: Annotated[str, typer.Argument(help="Onshape Part Studio or assembly
     typer.echo("The link road arrives in Phase 5b. Export a GLB from Onshape and use `renderq add-glb`.")
 
 
+def read_batch(file: Path) -> list[tuple[DocRef, str | None]]:
+    """`<link> [student name]` per line; blank lines and # comments are skipped."""
+    out: list[tuple[DocRef, str | None]] = []
+    for n, raw in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        link, _, student = line.partition(" ")
+        try:
+            out.append((parse_link(link), student.strip() or None))
+        except ValueError as e:
+            raise ValueError(f"line {n}: {e}") from e
+    return out
+
+
 @app.command("add-batch")
 def add_batch(
     file: Annotated[Path, typer.Argument(help="Text file: one link per line, optional student name")],
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Print the API-call estimate and stop")] = False,
+    deliver: Annotated[bool, typer.Option("--deliver", help="Include Onshape delivery uploads (S6)")] = False,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Don't ask before spending calls")] = False,
 ) -> None:
-    """Queue many Onshape links after an API-call estimate."""
-    typer.echo("The link road arrives in Phase 5b.")
+    """Queue many Onshape links after an API-call estimate. Makes no calls itself."""
+    ctx = Ctx()
+    try:
+        links = read_batch(file)
+    except (OSError, ValueError) as e:
+        raise fail(f"{file}: {e}") from e
+    if not links:
+        raise fail(f"no links in {file}")
+    client = make_client(ctx.paths, ctx.config, dry_run=True)
+    planned = [call for ref, _ in links for call in plan_link_job(ref, deliver=deliver)]
+    est = client.estimate(planned)
+    per_job = est.planned / len(links)
+    typer.echo(f"{len(links)} link(s), about {per_job:g} API calls each (placeholder until spike S4)")
+    typer.echo(f"Estimated calls: {est.planned}. Budget: {est.used} of {est.cap} used, {est.remaining} left.")
+    if not est.fits:
+        raise fail("That would pass the cap. Nothing queued.")
+    if dry_run:
+        return
+    if not yes and not typer.confirm(f"Spend about {est.planned} calls?", default=False):
+        raise typer.Exit(1)
+    typer.echo("The link road arrives in Phase 5b. Nothing was queued and no calls were made.")
 
 
 # -- run --------------------------------------------------------------------------------------
@@ -309,7 +351,57 @@ def purge(
 @app.command()
 def budget() -> None:
     """Onshape API calls used against the cap, by endpoint and month."""
-    typer.echo("No API ledger yet: the Onshape client arrives with the link road.")
+    ctx = Ctx()
+    ledger = make_ledger(ctx.paths, ctx.config)
+    api = ctx.config.api
+    cap = api.effective_cap()
+    y = ledger.year()
+    used = ledger.used()
+    typer.echo(f"Budget year {y.start} to {y.end} (year_start {api.year_start})")
+    typer.echo(f"Allocation {api.annual_allocation}, cap {cap}. Used {used}, left {max(0, cap - used)}.")
+    endpoints = ledger.by_endpoint()
+    if not endpoints:
+        typer.echo("No calls recorded this year.")
+        return
+    typer.echo("\nBy endpoint:")
+    for method, endpoint, n in endpoints:
+        typer.echo(f"  {n:>5}  {method:<6} {endpoint}")
+    typer.echo("\nBy month:")
+    for month, n in ledger.by_month():
+        typer.echo(f"  {month}  {n:>5}")
+
+
+keys_app = typer.Typer(help="Onshape API keys in the Keychain (service renderkit-onshape).", no_args_is_help=True)
+app.add_typer(keys_app, name="keys")
+
+
+@keys_app.command("set")
+def keys_set(
+    profile: Annotated[str | None, typer.Option("--profile", help="Keyring username (default from config)")] = None,
+) -> None:
+    """Store an access key and secret key from hidden prompts. Values are never printed."""
+    ctx = Ctx()
+    prof = profile or ctx.config.api.key_profile
+    access = typer.prompt("Onshape access key", hide_input=True)
+    secret = typer.prompt("Onshape secret key", hide_input=True)
+    store_keys(ApiKeys(access.strip(), secret.strip()), prof)
+    typer.echo(f"stored in keyring (renderkit-onshape / {prof})")
+
+
+@keys_app.command("delete")
+def keys_delete(
+    profile: Annotated[str | None, typer.Option("--profile", help="Keyring username (default from config)")] = None,
+) -> None:
+    """Remove a stored key from the Keychain."""
+    ctx = Ctx()
+    prof = profile or ctx.config.api.key_profile
+    if not typer.confirm(f"Delete the Onshape key for profile {prof!r}?", default=False):
+        raise typer.Exit(1)
+    try:
+        delete_keys(prof)
+    except keyring.errors.PasswordDeleteError as e:
+        raise fail(f"no key for profile {prof!r}") from e
+    typer.echo("deleted")
 
 
 def main() -> None:

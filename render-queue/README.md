@@ -28,10 +28,12 @@ uv run --directory render-queue mypy
 | --- | --- |
 | `doctor` | Checks Blender and its version, the Metal device (headless probe, macOS only), ffmpeg with libx264, the Onshape key's presence in the Keychain (never its value), fetched HDRIs, and the API budget |
 | `add-glb <file or folder>` | Queues GLBs, zero API calls. Flags: `-v/--view` (repeat), `--env`, `--output`, `--quality`, `--turntable`, `--class`, `--student` |
-| `add <url>`, `add-batch <urls.txt>` | Link road (Phase 5b) |
+| `add <url>` | Link road (Phase 5b); prints a stub message |
+| `add-batch <urls.txt> [--dry-run] [--deliver] [--yes]` | Reads `<link> [student]` per line, prints the API-call estimate against the remaining budget, refuses if it passes the cap, and asks before spending. Until Phase 5b it then stops without queuing or calling anything |
 | `run [--max N] [--dry-run] [--preset ci] [--yes]` | Renders queued jobs one at a time. Prints a render-time estimate first and asks before a batch with turntables or longer than `confirm_over_minutes` |
 | `status [--all]`, `retry <id>` | Report on jobs; queue a failed job again, resuming at its first unfinished stage |
-| `budget` | Onshape API calls against the cap |
+| `budget` | Onshape API calls this budget year against the cap, by endpoint and by month |
+| `keys set [--profile P]`, `keys delete` | Store or remove the Onshape API key in the Keychain from hidden prompts |
 | `purge --older-than 120d [--yes]` | Deletes old job folders, copied GLBs, renders, and their outbox folders |
 
 Defaults: views `hero`, `front`, `iso`; the presets' default environment and output; quality
@@ -63,6 +65,8 @@ set it to a temp folder):
 ```
 config.toml          blender_path, blender_version, ffmpeg_path, device, [api], [estimate], [timeouts]
 queue.sqlite         the job queue (stdlib sqlite3)
+api-ledger.sqlite    every counted Onshape response
+cache/onshape/       permanent cache of version/microversion responses
 jobs/00042/          fetch/ resolve/ scene/ render/ post/ deliver/ logs/   (one .done marker per stage)
 Outbox/<class>/<student>/<date>-job00042/   hero.png ... contact_sheet.png provenance.json turntable.mp4
 ```
@@ -96,6 +100,43 @@ persistent data.
 
 Render-time estimates use `[estimate]` in config.toml. They are placeholders until spike S9.
 
+## Onshape client and API ledger
+
+`src/renderq/onshape/client.py` (`OnshapeClient`) is the only code allowed to talk to Onshape.
+
+- **Ledger.** `api-ledger.sqlite` gets one row per 2xx or 3xx response: time, day, method,
+  endpoint with ids templated (`/api/partstudios/d/{did}/v/{vid}/e/{eid}/gltf`), host, status,
+  hop, and job id. 4xx and 5xx responses don't count, as on Onshape's side.
+- **Cap.** `[api]` in config.toml: `annual_allocation = 2500`, `cap_fraction = 0.8` (or an
+  explicit `cap`), and `year_start = "MM-DD"` for the allocation's reset date (UTC). A call that
+  would pass the cap raises `BudgetExceeded` before anything is sent; an export reserves both hops.
+  An HTTP 402 raises `AllocationExhausted`.
+- **Redirects.** Exports answer 307. The client follows redirects by hand, records each hop, and
+  only sends credentials to the configured Onshape host.
+- **Cache.** GETs addressed by a version or microversion (`/v/<id>` or `/m/<id>`), and
+  FeatureScript evaluations against them, are cached forever in `cache/onshape/`. Cache hits make
+  no call and skip the cap.
+- **Polling.** `poll_translation` sleeps 5, 10, 20, 40, 40… seconds before each poll, up to
+  `max_polls` (default 8); every poll counts.
+- **Estimates.** `OnshapeClient(dry_run=True)` records planned calls instead of sending them;
+  `estimate()` compares them to the remaining budget. `plan_link_job()` holds the placeholder
+  per-link plan (3 to 4 calls, 6 with delivery) until spike S4 picks the export method.
+- **Auth.** HMAC-SHA256 API-key signing by default (`auth = "basic"` also works). The transport
+  is injectable (`httpx.MockTransport` in tests).
+
+### Key storage
+
+Keyring service `renderkit-onshape`, username = profile (`api.key_profile`, default `default`;
+spike S7 may add one profile per classroom), password = one JSON object:
+
+```json
+{"accessKey": "...", "secretKey": "...", "baseUrl": "https://cad.onshape.com"}
+```
+
+`renderq keys set` writes it from hidden prompts. `renderq doctor` checks only that it exists.
+Keys load lazily on the first real call, are masked in reprs, and never appear in logs, errors,
+the ledger, or the cache.
+
 ## Development
 
 ```bash
@@ -107,6 +148,9 @@ uv run --directory render-queue mypy
 
 Tests use a temporary `RENDERKIT_HOME`, an in-memory keyring, a fake Blender and ffmpeg (see
 `tests/conftest.py`), and a guard that fails any test opening a network socket.
+Onshape tests replay the hand-written, clearly synthetic cassettes in
+`fixtures/cassettes/synthetic/` through `httpx.MockTransport` (`tests/cassette.py`) and never read
+the real Keychain.
 `tests/test_real_blender.py` renders a synthetic GLB (written by `tests/glbgen.py`) with the real
 Blender; it skips when Blender isn't found (set `RENDERQ_TEST_BLENDER` to point at one).
 

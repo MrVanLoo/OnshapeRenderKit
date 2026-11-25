@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Render Kit render queue: Onshape GLBs to Blender Cycles renders on the teacher M5"
 requires-python = ">=3.12"
 dependencies = [
+    "httpx>=0.28.1",
     "keyring>=25.7.0",
     "pillow>=13.0.0",
     "pydantic>=2.14.4",

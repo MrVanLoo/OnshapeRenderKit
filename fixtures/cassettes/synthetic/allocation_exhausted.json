@@ -1,0 +1,19 @@
+{
+  "synthetic": true,
+  "notice": "SYNTHETIC: hand-written for renderq unit tests, NOT recorded from Onshape. Response shapes are guesses until spikes S4/S5 record real cassettes. All ids are fake.",
+  "description": "Onshape answers 402 once the yearly allocation is spent. 4xx responses do not count.",
+  "interactions": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://cad.onshape.com/api/documents/d/0123456789abcdef01234567"
+      },
+      "response": {
+        "status": 402,
+        "json": {
+          "message": "synthetic: API limit reached"
+        }
+      }
+    }
+  ]
+}

@@ -13,9 +13,9 @@ import keyring.errors
 
 from renderq.blender import blender_version, metal_devices
 from renderq.config import Config, Paths
+from renderq.onshape import make_ledger
+from renderq.onshape.keys import KEYRING_SERVICE
 from renderq.presets import asset_cache_path, load_manifest, load_presets
-
-KEYRING_SERVICE = "renderkit-onshape"
 
 OK, WARN, FAIL = "ok", "warn", "FAIL"
 
@@ -98,7 +98,16 @@ def check_assets(config: Config) -> list[Check]:
 
 
 def check_budget(paths: Paths, config: Config) -> Check:
-    return Check("api budget", WARN, "no ledger yet (OnshapeClient arrives with the link road)")
+    ledger = make_ledger(paths, config)
+    cap = config.api.effective_cap()
+    used = ledger.used()
+    y = ledger.year()
+    detail = f"{used} of {cap} capped calls used ({cap - used} left) for {y.start} to {y.end}"
+    if used >= cap:
+        return Check("api budget", FAIL, detail)
+    if used >= 0.9 * cap:
+        return Check("api budget", WARN, detail)
+    return Check("api budget", OK, detail)
 
 
 def run_doctor(paths: Paths, config: Config) -> list[Check]:

@@ -1,0 +1,25 @@
+{
+  "synthetic": true,
+  "notice": "SYNTHETIC: hand-written for renderq unit tests, NOT recorded from Onshape. Response shapes are guesses until spikes S4/S5 record real cassettes. All ids are fake.",
+  "description": "One FeatureScript evaluation against a version (cacheable forever).",
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://cad.onshape.com/api/partstudios/d/0123456789abcdef01234567/v/1111111111111111aaaaaaaa/e/eeeeeeeeeeeeeeee00000001/featurescript"
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "result": {
+            "btType": "BTFSValueMap-1062",
+            "message": {
+              "value": []
+            }
+          },
+          "notices": []
+        }
+      }
+    }
+  ]
+}
