@@ -119,7 +119,7 @@ export interface WoodPluginOptions {
   readonly dir?: string;
   /** false: embed nothing (tests). Default: BOOTH_EMBED_WOOD !== '0'. */
   readonly embed?: boolean;
-  /** Longest side in px; 0 keeps the 1K originals. Default BOOTH_WOOD_SIZE or 512. */
+  /** Longest side in px; 0 keeps the 1K originals. Default BOOTH_WOOD_SIZE or 1024 (Bill, 2026-11-25; the 1K originals are about 18 MB). */
   readonly maxSize?: number;
   /** JPEG quality for the downscaled maps. Default BOOTH_WOOD_QUALITY or 80. */
   readonly quality?: number;
@@ -131,7 +131,7 @@ export function boothWood(repo: string, opts: WoodPluginOptions = {}): Plugin {
   const env = process.env;
   const dir = opts.dir ?? (env.BOOTH_ASSETS_DIR ? resolve(env.BOOTH_ASSETS_DIR) : join(repo, 'assets-cache', 'booth'));
   const embed = opts.embed ?? env.BOOTH_EMBED_WOOD !== '0';
-  const maxSize = opts.maxSize ?? Number(env.BOOTH_WOOD_SIZE ?? 512);
+  const maxSize = opts.maxSize ?? Number(env.BOOTH_WOOD_SIZE ?? 1024);
   const quality = opts.quality ?? Number(env.BOOTH_WOOD_QUALITY ?? 80);
   const normals = opts.normals ?? env.BOOTH_WOOD_NORMALS !== '0';
   const cacheDir = join(repo, 'booth', 'node_modules', '.cache', 'renderkit-wood');

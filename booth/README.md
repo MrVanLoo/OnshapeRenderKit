@@ -6,7 +6,8 @@ It makes no network requests after the page loads, and the browser enforces that
 
 Stack: Vite 8, strict TypeScript, Preact, three.js 0.187.0 (the version three-gpu-pathtracer
 0.0.28 declares as its floor), `WebGLPathTracer` from three-gpu-pathtracer. Every dependency is
-pinned to an exact version.
+pinned to an exact version. `jpeg-js` 0.4.4 (pure JavaScript, no dependencies, BSD-3) is a
+build-time dev dependency for the Ultra HDR encoder; it never reaches the page.
 
 ## Commands
 
@@ -19,8 +20,13 @@ pnpm -C booth build          # dist/, strict CSP, deploys to GitHub Pages or bil
 pnpm -C booth build:single   # dist-single/booth.html, everything inline, checked under 15 MB
 pnpm -C booth check-size     # just the size and inline check
 pnpm -C booth exec playwright install chromium   # once
-pnpm -C booth test:e2e       # Playwright smoke tests against both builds
+pnpm -C booth test:e2e       # Playwright smoke and feature tests against both builds
+node --experimental-strip-types booth/scripts/ultrahdr-report.ts   # Ultra HDR sizes and error
 ```
+
+`pnpm -C booth test:e2e` takes `BOOTH_E2E_SAMPLES=64` (samples for the transparent and depth-of-field
+renders, default 32) and `BOOTH_E2E_OUT=/dir` (copies the saved PNGs there). `e2e/env-compare.spec.ts`
+is opt-in; its header has the commands.
 
 `src/generated/materials.ts` is written by `shared/codegen/gen.py`. Don't edit it.
 
@@ -29,32 +35,50 @@ pnpm -C booth test:e2e       # Playwright smoke tests against both builds
 HDRIs are never committed. Run `python shared/assets/fetch_assets.py` to download them into
 `assets-cache/booth/`, then build. The build embeds every HDRI it finds there into the bundle
 (as base64), because `connect-src 'none'` blocks `fetch()` of any URL, same-origin included.
+
+By default the build re-encodes each 1K `.hdr` as an **Ultra HDR JPEG** (an sRGB JPEG plus a
+gain-map JPEG that restores the HDR range; `scripts/ultrahdr.ts`, ported from spike S8's encoder,
+with `jpeg-js` for the JPEGs). The page decodes it with three's `UltraHDRLoader` from memory. At
+quality 95 with a full-size gain map the four HDRIs shrink from 6.2 MB to 0.95 MB, and the
+lighting stays within about 2% (`scripts/ultrahdr-report.ts`: floor irradiance error 0.4% to 2.1%,
+median pixel error 0.4% to 1.9%; the brightest softbox pixels are off by up to 10%). Rendered
+(`e2e/env-compare.spec.ts`, wood scene, 1920×1080, 64 samples, M5, 2026-11-25), the mean absolute
+difference between `.hdr` and Ultra HDR renders is 2.8 to 9.3 of 255 per channel, under the noise
+floor of the same build rendered twice (10.1); mean brightness moves by +1.6% (studio_soft),
+−6.8% (studio_dark, 29.5 → 27.5 of 255), −2.4% (workshop), and −0.3% (outdoor_overcast). The UI shows
+which encoding is in use under the Environment menu, and PNG provenance records it
+(`environment.encoding`).
 Missing HDRIs are normal (fresh clone, CI): the booth uses a neutral gradient environment, marks
 the environment "(neutral)" in the menu, and records `"hdri": "fallback"` in PNG provenance.
 
 - `BOOTH_ASSETS_DIR=/path` reads HDRIs from another folder.
 - `BOOTH_EMBED_HDRI=0` leaves them out, for a small build.
+- `BOOTH_HDRI_FORMAT=hdr` embeds the original `.hdr` files instead of Ultra HDR (the fallback if
+  Ultra HDR ever decodes wrong in a browser; the single file grows by about 6.6 MB).
+- `BOOTH_UHDR_QUALITY=95` sets the JPEG quality of both Ultra HDR images.
 - `BOOTH_DEV_STRICT_CSP=1 pnpm -C booth dev` serves dev with the build's strict CSP. The app
   runs, but the CSP blocks Vite's HMR websocket and the inline `<style>` tags Vite uses for CSS
   in dev, so the page is unstyled and doesn't hot-reload. That's why dev gets a
   relaxed policy (`connect-src 'self' ws: wss:`, `style-src 'unsafe-inline'`) and builds don't.
 
-Four 1K `.hdr` files add roughly 8 to 10 MB to the single-file build; `check-size` fails it if
-the total goes over 15 MB.
+Single-file sizes measured 2026-11-25: with 1024 px wood and Ultra HDR (the defaults) 9.98 MB;
+with 512 px wood, Ultra HDR 3.54 MB, `.hdr` 10.18 MB, no HDRIs 2.32 MB. `check-size` fails the build over 15 MB.
 
 ## Wood textures
 
 `shared/materials/WOOD.md` is the spec. `scripts/wood-plugin.ts` reads the Color, Roughness and
 NormalGL JPGs out of the 1K zips in `assets-cache/booth/` (never the bundled `.blend`), downscales
-them to 512 px with macOS `sips`, and embeds them as `virtual:booth-wood`. Without the zips, or
+them to 1024 px with macOS `sips` (re-encoding at quality 80), and embeds them as `virtual:booth-wood`. Without the zips, or
 without `sips`, the build embeds none and wood parts render in their flat tint. At load time every
 part gets box-projected wood coordinates (`src/uv/`), so any part can be switched to a wood.
 
-Single-file sizes measured 2026-11-25: no wood 8.73 MB; 512 px with normal maps 10.16 MB (the
-default); 1024 px 16.59 MB, over the limit.
+Single-file sizes measured 2026-11-25 with Ultra HDR environments: 1024 px with normal maps
+9.98 MB (the default, Bill's choice); 512 px 3.54 MB; the 1K originals embedded as they are
+(`BOOTH_WOOD_SIZE=0`) 26.15 MB, over the limit. `.hdr` environments add about 6.6 MB.
 
 - `BOOTH_EMBED_WOOD=0` leaves the wood maps out.
-- `BOOTH_WOOD_SIZE=1024` changes the size (`0` embeds the 1K originals as they are, no `sips`).
+- `BOOTH_WOOD_SIZE=512` changes the size (`0` embeds the 1K originals as they are, no `sips`, too big
+  for the single file).
 - `BOOTH_WOOD_QUALITY=80` sets the JPEG quality of the downscaled maps.
 - `BOOTH_WOOD_NORMALS=0` leaves out the normal maps.
 
@@ -75,13 +99,14 @@ the rules. Until then:
 | Path | What |
 | --- | --- |
 | `src/resolver/` | Material resolver, spec `shared/resolver/RESOLVER.md` |
-| `src/framing/` | Camera placement from `shared/presets/PRESETS.md`, pure and tested |
+| `src/framing/` | Camera placement from `shared/presets/PRESETS.md` and depth-of-field focus math, pure and tested |
 | `src/materials/` | Library lookups and `MeshPhysicalMaterial` specs |
 | `src/model/` | GLB loading, parts, part keys, override layering |
 | `src/setup/` | `.renderbooth.json` read, write, and reapply |
-| `src/png/` | PNG `tEXt` chunk writer |
-| `src/render/` | The `WebGLPathTracer` wrapper and progress math |
-| `src/scene/` | Environments, backdrop sweep |
+| `src/png/` | PNG `tEXt` chunk writer, a small PNG decoder for checks |
+| `src/render/` | The `WebGLPathTracer` wrapper, progress math, transparent-background composite |
+| `src/scene/` | Environments (Ultra HDR or `.hdr`), backdrop sweep |
+| `scripts/` | Build plugins: wood maps, Ultra HDR encoder |
 | `src/app/` | Preact UI and PNG provenance |
 | `e2e/` | Playwright smoke tests; GLBs are generated at test time with `@gltf-transform/core` |
 
@@ -89,7 +114,8 @@ the rules. Until then:
 
 - Palette families render their **nominal** tint color, not the nudged palette color (ADR 0001).
 - Shadow catcher: three-gpu-pathtracer 0.0.28's `matte` flag is a holdout (alpha 0, no shadow),
-  so for now the catcher is a visible ground plane in the environment's backdrop color.
+  so with an environment background the catcher is a visible ground plane in the environment's
+  backdrop color. A transparent background composites a real one (below).
 - Anodized and painted metal get a clearcoat from the library's PBR values.
 - Acrylic and polycarbonate transmit; the tint becomes the attenuation color.
 - Light parts are emissive, with the per-level strength from the library.
@@ -103,6 +129,40 @@ build goes through `buildPathTracerScene()` in `src/render/bvh.ts`, so a worker 
 there alone. Before a build the booth shows "Preparing model…" and waits for one paint. Builds
 happen when a model loads and when the backdrop or shadow catcher changes or turns with the camera.
 
+## Transparent background
+
+Scene > Background: **Sweep or environment** (the default) or **Transparent (PNG)**. Transparent
+hides the sweep and the environment behind the model (`scene.background = null`, so camera rays
+that miss write alpha 0); the environment still lights the model and shows in its reflections.
+The canvas shows a checkerboard where the PNG will be see-through.
+
+**Keep the ground shadow** (on by default in transparent mode, the `shadowCatcher` flag) adds a
+Lambertian ground plane in the backdrop color and, when the PNG is saved, turns it into a shadow
+catcher (`src/render/transparent.ts`): the booth reads the tracer's float accumulation buffer,
+rasterizes a 2× supersampled model/ground mask, and compares each ground pixel with the
+unshadowed floor brightness, which is known in closed form (albedo × the environment's
+irradiance on a level surface ÷ π, integrated from the HDRI's pixels). Ground pixels become black
+with alpha = shadow strength; lit floor becomes fully transparent; the model keeps its color at
+alpha 255. Shadows under 3% are dropped so sampling noise doesn't haze the floor. Limits: no
+reflections of the model in the floor; with depth of field, the blurred rim of an out-of-focus
+model over the floor is partly cut away; the preview shows the plain ground (the composite happens
+only in the saved PNG). Turning the ground shadow off leaves the model floating with no shadow.
+
+Provenance records `background.mode` and `background.groundShadow` ("composited" or "none").
+
+## Depth of field
+
+Camera > **Depth of field** (off by default) with an aperture from f/1.4 to f/22 (default f/5.6).
+With it on, a click on the image (a press that moves under 4 px; longer drags still orbit)
+raycasts the model and focuses on the point hit; a click that misses says so. The booth keeps
+that point in focus as the camera orbits, and "Focus on the model center" clears it. The UI shows
+the focus distance and an estimate of the sharp zone. The renderer uses three-gpu-pathtracer's
+`PhysicalCamera` with `filmGauge` set to the framing's 36 mm sensor, so its aperture is the real
+focal length ÷ f-stop, and round bokeh (`apertureBlades` 0). The focus distance shown and saved is
+the straight-line distance from the camera to the clicked point. The tracer's own `focusDistance`
+is measured from where its rays start, on the near clip plane, so the booth subtracts that stretch
+(`tracerFocusDistance` in `src/framing/focus.ts`).
+
 ## Rendering and saving
 
 The canvas drawing buffer is the chosen output's size (1920×1080 for a slide); CSS scales it to
@@ -110,8 +170,10 @@ the window. Before you press Render, the booth previews at 35% size and stops at
 Render samples at full size up to the quality preset from `shared/presets/outputs.json`
 (Draft 64, Good 256, Final 1024). Save PNG calls `canvas.toBlob()` right after `renderSample()`
 in the same animation frame, then inserts a `tEXt` chunk with keyword `RenderKit` holding JSON:
-booth version, materials hash, output, quality and samples, camera, environment, look, and each
-part's resolver result and rendered material. The GLB's file name is left out on purpose.
+booth version, materials hash, output, quality and samples, camera (with `dof` and the focus
+distance used), environment (with `background` and `encoding`: `ultrahdr`, `hdr`, or `fallback`),
+`background` (mode and how the ground shadow was made), look, and each part's resolver result and
+rendered material. The GLB's file name is left out on purpose.
 
 ## `.renderbooth.json`
 
@@ -123,11 +185,23 @@ part's resolver result and rendered material. The GLB's file name is left out on
   "savedAt": "2026-11-24T12:00:00.000Z",
   "overrides": { "Base plate": { "family": "al_anodized", "tint": "blue", "level": null } },
   "colorOverrides": { "#7b2d43": { "family": "plastic_matte", "tint": "red", "level": null } },
-  "camera": { "view": "hero", "azimuthDeg": 35, "elevationDeg": 20, "focalLengthMm": 50, "margin": 0.08 },
-  "environment": { "id": "studio_soft", "rotationDeg": 0, "backdrop": { "enabled": true, "rgb": [240, 240, 240] }, "shadowCatcher": false },
+  "camera": {
+    "view": "hero", "azimuthDeg": 35, "elevationDeg": 20, "focalLengthMm": 50, "margin": 0.08,
+    "dof": { "enabled": true, "fStop": 2.8, "focusDistanceM": 0.412, "focusPoint": [0.01, -0.02, 0.03] }
+  },
+  "environment": {
+    "id": "studio_soft", "rotationDeg": 0, "backdrop": { "enabled": true, "rgb": [240, 240, 240] },
+    "shadowCatcher": false, "background": "sweep"
+  },
   "output": { "id": "slide_16x9", "quality": "good" }
 }
 ```
+
+`camera.dof` and `environment.background` are optional (files without them load with depth of
+field off and the sweep background). `focusDistanceM` is the straight-line distance from the camera
+to the focus point in meters, as rendered; `focusPoint` is the clicked point in the presets frame
+(Z up, meters), or null for the model center. `background` is `"sweep"` or `"transparent"`; with
+`"transparent"`, `shadowCatcher` means "keep the ground shadow".
 
 Part keys are the glTF node name exactly as written, which is what the render queue reads, or
 `h:<8 hex>` (FNV-1a of triangle count and the bounding box at 0.1 mm) for unnamed parts. Parts

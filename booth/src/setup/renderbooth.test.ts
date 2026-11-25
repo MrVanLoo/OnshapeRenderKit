@@ -81,8 +81,15 @@ describe('.renderbooth.json', () => {
       parts: { 'Wheel': { family: 'rubber', tint: 'gray', level: null }, 'h:0badf00d': { family: 'light', tint: 'red', level: 'high' } },
       colors: { '#7b2d43': { family: 'acrylic', tint: 'smoke', level: null } },
     },
-    camera: { view: 'custom', azimuthDeg: 120, elevationDeg: 30, focalLengthMm: 85, margin: 0.2 },
-    environment: { id: 'studio_dark', rotationDeg: 90, backdrop: { enabled: false, rgb: [1, 2, 3] }, shadowCatcher: true },
+    camera: {
+      view: 'custom',
+      azimuthDeg: 120,
+      elevationDeg: 30,
+      focalLengthMm: 85,
+      margin: 0.2,
+      dof: { enabled: true, fStop: 2.8, focusDistanceM: 0.42, focusPoint: [0.01, -0.02, 0.03] },
+    },
+    environment: { id: 'studio_dark', rotationDeg: 90, backdrop: { enabled: false, rgb: [1, 2, 3] }, shadowCatcher: true, background: 'transparent' },
     output: { id: 'square', quality: 'final' },
   };
 
@@ -155,7 +162,7 @@ describe('.renderbooth.json', () => {
 
   it('fills missing environment fields from the preset', () => {
     const r = parse(JSON.stringify({ format: 'renderbooth', schemaVersion: 1, environment: { id: 'workshop' } }));
-    expect(r.state.environment).toEqual({ id: 'workshop', rotationDeg: 0, backdrop: { enabled: false, rgb: [128, 128, 128] }, shadowCatcher: true });
+    expect(r.state.environment).toEqual({ id: 'workshop', rotationDeg: 0, backdrop: { enabled: false, rgb: [128, 128, 128] }, shadowCatcher: true, background: 'sweep' });
   });
 });
 

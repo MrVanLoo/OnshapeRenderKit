@@ -5,6 +5,8 @@ import { DEFAULT_ENVIRONMENT, DEFAULT_OUTPUT, DEFAULT_VIEW, ENVIRONMENTS, OUTPUT
 import type { Rgb } from '../generated/materials';
 import { normalizeChoice, rgbHex, type MaterialChoice } from '../materials/library';
 import type { Overrides, PartInfo } from '../model/parts';
+import { DEFAULT_DOF, F_STOPS, type DofState } from '../framing/focus';
+import type { BackgroundMode } from '../render/transparent';
 
 export const FORMAT = 'renderbooth';
 export const SCHEMA_VERSION = 1;
@@ -15,6 +17,8 @@ export interface CameraState {
   readonly elevationDeg: number;
   readonly focalLengthMm: number;
   readonly margin: number;
+  /** Depth of field. Off by default; the booth focuses where the student clicks. */
+  readonly dof: DofState;
 }
 
 export interface EnvironmentState {
@@ -22,6 +26,12 @@ export interface EnvironmentState {
   readonly rotationDeg: number;
   readonly backdrop: { readonly enabled: boolean; readonly rgb: Rgb };
   readonly shadowCatcher: boolean;
+  /**
+   * "sweep": the PNG shows the sweep or the environment behind the model (the default).
+   * "transparent": the PNG's background is see-through; with shadowCatcher on, the ground shadow
+   * is kept as a semi-transparent black (src/render/transparent.ts).
+   */
+  readonly background: BackgroundMode;
 }
 
 export interface OutputState {
@@ -50,13 +60,13 @@ export interface SceneState {
 
 export function defaultCamera(viewId = DEFAULT_VIEW): CameraState {
   const v = view(viewId);
-  return { view: v.id, azimuthDeg: v.azimuthDeg, elevationDeg: v.elevationDeg, focalLengthMm: v.focalLengthMm, margin: v.margin };
+  return { view: v.id, azimuthDeg: v.azimuthDeg, elevationDeg: v.elevationDeg, focalLengthMm: v.focalLengthMm, margin: v.margin, dof: DEFAULT_DOF };
 }
 
 export function defaultEnvironment(id = DEFAULT_ENVIRONMENT): EnvironmentState {
   const e = ENVIRONMENTS.find((x) => x.id === id) ?? ENVIRONMENTS[0];
   if (!e) throw new Error('no environment presets');
-  return { id: e.id, rotationDeg: e.rotationDeg, backdrop: { enabled: e.backdrop.enabled, rgb: e.backdrop.rgb }, shadowCatcher: e.shadowCatcher };
+  return { id: e.id, rotationDeg: e.rotationDeg, backdrop: { enabled: e.backdrop.enabled, rgb: e.backdrop.rgb }, shadowCatcher: e.shadowCatcher, background: 'sweep' };
 }
 
 export function defaultSceneState(): SceneState {
@@ -130,6 +140,31 @@ function parseRgb(v: unknown): Rgb | null {
   return [v[0] as number, v[1] as number, v[2] as number];
 }
 
+function parseBackground(v: unknown, warnings: string[]): BackgroundMode {
+  if (v === undefined || v === 'sweep') return 'sweep';
+  if (v === 'transparent') return 'transparent';
+  warnings.push(`unknown background "${String(v)}"; using the sweep`);
+  return 'sweep';
+}
+
+function parseDof(v: unknown, warnings: string[]): DofState {
+  if (v === undefined) return DEFAULT_DOF;
+  if (!isObj(v)) {
+    warnings.push('depth of field settings are not an object; depth of field is off');
+    return DEFAULT_DOF;
+  }
+  let fStop = DEFAULT_DOF.fStop;
+  if (num(v.fStop) && v.fStop > 0) {
+    // Snap to the nearest stop the UI offers.
+    const want = v.fStop;
+    fStop = F_STOPS.reduce((best, f) => (Math.abs(Math.log(f / want)) < Math.abs(Math.log(best / want)) ? f : best), DEFAULT_DOF.fStop);
+  } else if (v.fStop !== undefined) warnings.push('depth of field f-stop is not a positive number; using the default');
+  const focusDistanceM = num(v.focusDistanceM) && v.focusDistanceM > 0 ? v.focusDistanceM : null;
+  const fp = v.focusPoint;
+  const focusPoint = Array.isArray(fp) && fp.length === 3 && fp.every(num) ? ([fp[0], fp[1], fp[2]] as [number, number, number]) : null;
+  return { enabled: v.enabled === true, fStop, focusDistanceM, focusPoint };
+}
+
 /** Parses and validates a .renderbooth.json text. Throws only when it isn't one at all. */
 export function parse(text: string): ParseResult {
   let raw: unknown;
@@ -160,7 +195,7 @@ export function parse(text: string): ParseResult {
     const c = raw.camera;
     const v = typeof c.view === 'string' && VIEWS.some((x) => x.id === c.view) ? c.view : 'custom';
     if (num(c.azimuthDeg) && num(c.elevationDeg) && num(c.focalLengthMm) && c.focalLengthMm > 0 && num(c.margin)) {
-      camera = { view: v, azimuthDeg: c.azimuthDeg, elevationDeg: Math.max(-89, Math.min(90, c.elevationDeg)), focalLengthMm: c.focalLengthMm, margin: c.margin };
+      camera = { view: v, azimuthDeg: c.azimuthDeg, elevationDeg: Math.max(-89, Math.min(90, c.elevationDeg)), focalLengthMm: c.focalLengthMm, margin: c.margin, dof: parseDof(c.dof, warnings) };
     } else warnings.push('camera settings are incomplete; using the default view');
   } else if (raw.camera !== undefined) warnings.push('camera settings are not an object; using the default view');
 
@@ -178,6 +213,7 @@ export function parse(text: string): ParseResult {
           rgb: parseRgb(bd.rgb) ?? preset.backdrop.rgb,
         },
         shadowCatcher: typeof e.shadowCatcher === 'boolean' ? e.shadowCatcher : preset.shadowCatcher,
+        background: parseBackground(e.background, warnings),
       };
     } else warnings.push(`unknown environment "${String(e.id)}"; using the default`);
   }

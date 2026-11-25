@@ -1,0 +1,162 @@
+// Transparent background, depth of field, and the Ultra HDR environments. Full-size renders need a
+// real GPU, so the render-and-save parts run locally only (like the PNG test in smoke.spec.ts).
+// BOOTH_E2E_OUT=/some/dir also copies the saved PNGs there to look at.
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { inflateSync } from 'node:zlib';
+import { expect, test, type Page } from '@playwright/test';
+import { decodePng, type DecodedPng } from '../src/png/png-decode';
+import { readTextChunks } from '../src/png/png-text';
+import { alphaCounts } from '../src/render/transparent';
+import { dofModel, woodModel } from './make-glb';
+
+const assets = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets-cache', 'booth');
+const haveHdri = existsSync(join(assets, 'hdri_studio_soft.hdr'));
+
+interface Watch {
+  afterLoad: string[];
+  pageErrors: string[];
+}
+
+async function open(page: Page): Promise<Watch> {
+  const w: Watch = { afterLoad: [], pageErrors: [] };
+  let loaded = false;
+  page.on('load', () => {
+    loaded = true;
+  });
+  page.on('request', (r) => {
+    if (loaded && !/^(blob|data):/.test(r.url())) w.afterLoad.push(r.url());
+  });
+  page.on('pageerror', (e) => w.pageErrors.push(String(e)));
+  const url = test.info().project.use.baseURL;
+  if (!url) throw new Error('project has no baseURL');
+  await page.goto(url);
+  await page.waitForLoadState('load');
+  return w;
+}
+
+async function load(page: Page, glb: Uint8Array, name: string, parts: number): Promise<void> {
+  await page.getByTestId('file-input').setInputFiles({ name, mimeType: 'model/gltf-binary', buffer: Buffer.from(glb) });
+  await expect(page.getByTestId('part-row')).toHaveCount(parts);
+}
+
+const samples = async (page: Page): Promise<number> => Number(await page.getByTestId('samples').getAttribute('data-samples'));
+
+/** Render at Draft to `want` samples, save, and return the PNG and its provenance. */
+async function renderAndSave(page: Page, want: number, file: string): Promise<{ png: DecodedPng; meta: Record<string, unknown> }> {
+  await page.getByRole('button', { name: /^Draft/ }).click();
+  await page.getByRole('button', { name: 'Render', exact: true }).click();
+  await expect.poll(() => samples(page), { timeout: 60_000 + want * 4_000 }).toBeGreaterThanOrEqual(want);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save PNG' }).click();
+  const out = test.info().outputPath(file);
+  await (await download).saveAs(out);
+  if (process.env.BOOTH_E2E_OUT) {
+    mkdirSync(process.env.BOOTH_E2E_OUT, { recursive: true });
+    copyFileSync(out, join(process.env.BOOTH_E2E_OUT, `${test.info().project.name}-${file}`));
+  }
+  const bytes = new Uint8Array(readFileSync(out));
+  const meta = JSON.parse(readTextChunks(bytes).RenderKit ?? '{}') as Record<string, unknown>;
+  return { png: decodePng(bytes, (z) => new Uint8Array(inflateSync(z))), meta };
+}
+
+const alphaAt = (png: DecodedPng, x: number, y: number): number => png.rgba[(y * png.width + x) * 4 + 3] ?? -1;
+
+test('environments decode from the embedded Ultra HDR maps', async ({ page }) => {
+  test.skip(!haveHdri, 'no HDRIs fetched: the build uses the neutral environment');
+  const w = await open(page);
+  await expect(page.getByTestId('env-encoding')).toHaveAttribute('data-encoding', process.env.BOOTH_HDRI_FORMAT === 'hdr' ? 'hdr' : 'ultrahdr');
+  await page.getByTestId('environment').selectOption('workshop');
+  await expect(page.getByTestId('env-encoding')).toHaveAttribute('data-encoding', /ultrahdr|hdr/);
+  expect(w.pageErrors).toEqual([]);
+  expect(w.afterLoad).toEqual([]);
+});
+
+test('transparent background: alpha 0 around the model, 255 on it, the ground shadow see-through', async ({ page }) => {
+  test.skip(!!process.env.CI, 'full-size render needs a GPU; run locally with pnpm -C booth test:e2e');
+  const want = Number(process.env.BOOTH_E2E_SAMPLES ?? 32);
+  test.setTimeout(240_000 + want * 8_000);
+  const w = await open(page);
+  await load(page, await woodModel(), 'wood.glb', 7);
+  await page.getByTestId('background').selectOption('transparent');
+  await expect(page.getByTestId('transparent-note')).toContainText('keeps only its shadow');
+  await expect(page.getByTestId('shadow-catcher')).toBeChecked();
+  const { png, meta } = await renderAndSave(page, want, 'transparent-shadow.png');
+
+  expect([png.width, png.height]).toEqual([1920, 1080]);
+  // The corners are lit floor here (the ground plane fills the frame): see-through, give or take
+  // a little leftover sampling noise.
+  for (const [x, y] of [[0, 0], [png.width - 1, 0], [0, png.height - 1], [png.width - 1, png.height - 1]] as const) {
+    // 16 of 255 (about 6%) is invisible; the haze this guards against measured 60 and up.
+    expect(alphaAt(png, x, y)).toBeLessThanOrEqual(16);
+  }
+  const counts = alphaCounts(png.rgba);
+  const n = png.width * png.height;
+  test.info().annotations.push({ type: 'alpha', description: JSON.stringify({ ...counts, n }) });
+  expect(counts.opaque / n).toBeGreaterThan(0.02); // the model
+  expect(counts.transparent / n).toBeGreaterThan(0.4); // background and lit floor
+  expect(counts.partial).toBeGreaterThan(500); // the shadow (and soft edges)
+  expect(meta.environment).toMatchObject({ background: 'transparent', shadowCatcher: true });
+  expect(meta.background).toMatchObject({ mode: 'transparent', groundShadow: 'composited' });
+  expect(w.pageErrors).toEqual([]);
+  expect(w.afterLoad).toEqual([]);
+});
+
+test('transparent background without the ground: the model floats, no shadow', async ({ page }) => {
+  test.skip(!!process.env.CI, 'full-size render needs a GPU; run locally with pnpm -C booth test:e2e');
+  test.setTimeout(240_000);
+  const w = await open(page);
+  await load(page, await woodModel(), 'wood.glb', 7);
+  await page.getByTestId('background').selectOption('transparent');
+  await page.getByTestId('shadow-catcher').uncheck();
+  await expect(page.getByTestId('transparent-note')).toContainText('no shadow');
+  const { png, meta } = await renderAndSave(page, 8, 'transparent-floating.png');
+  expect(alphaAt(png, 0, 0)).toBe(0);
+  const counts = alphaCounts(png.rgba);
+  const n = png.width * png.height;
+  expect(counts.opaque / n).toBeGreaterThan(0.02);
+  expect(counts.transparent / n).toBeGreaterThan(0.5);
+  // Only anti-aliased edges are partly transparent: far fewer than with a shadow.
+  expect(counts.partial / counts.opaque).toBeLessThan(0.2);
+  expect(meta.background).toMatchObject({ mode: 'transparent', groundShadow: 'none' });
+  expect(w.pageErrors).toEqual([]);
+});
+
+test('depth of field: click focuses on the model, settings reach the PNG and the setup file', async ({ page }) => {
+  // GitHub's Linux runners draw WebGL in software (SwiftShader); the page is too busy with preview
+  // frames to answer clicks and menus in time, so this runs locally on a real GPU only.
+  test.skip(!!process.env.CI, 'needs a GPU for a responsive page; run locally with pnpm -C booth test:e2e');
+  const w = await open(page);
+  await load(page, await dofModel(), 'dof.glb', 5);
+  await page.getByTestId('dof').check();
+  await page.getByTestId('fstop').selectOption('1.4');
+  await expect(page.getByTestId('focus-note')).toContainText('(model center)');
+  // Click the middle of the image: the middle cube.
+  const box = await page.getByTestId('canvas').boundingBox();
+  if (!box) throw new Error('no canvas');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByTestId('focus-note')).not.toContainText('(model center)');
+  await expect(page.getByTestId('focus-note')).toContainText(/Focus \d+\.\d{3} m/);
+
+  const setup = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save setup' }).click();
+  const json = JSON.parse(readFileSync(await (await setup).path(), 'utf8')) as { camera: { dof: { enabled: boolean; fStop: number; focusDistanceM: number; focusPoint: number[] } } };
+  expect(json.camera.dof.enabled).toBe(true);
+  expect(json.camera.dof.fStop).toBe(1.4);
+  expect(json.camera.dof.focusDistanceM).toBeGreaterThan(0.05);
+  expect(json.camera.dof.focusPoint).toHaveLength(3);
+
+  if (!process.env.CI) {
+    const want = Number(process.env.BOOTH_E2E_SAMPLES ?? 32);
+    test.setTimeout(240_000 + want * 8_000);
+    const { png, meta } = await renderAndSave(page, want, 'depth-of-field.png');
+    expect([png.width, png.height]).toEqual([1920, 1080]);
+    expect(alphaCounts(png.rgba).opaque).toBe(png.width * png.height); // sweep: fully opaque
+    const cam = meta.camera as { dof: { enabled: boolean; focusDistanceM: number } };
+    expect(cam.dof.enabled).toBe(true);
+    expect(cam.dof.focusDistanceM).toBeCloseTo(json.camera.dof.focusDistanceM, 6);
+  }
+  expect(w.pageErrors).toEqual([]);
+  expect(w.afterLoad).toEqual([]);
+});
