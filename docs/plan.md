@@ -497,7 +497,7 @@ From Onshape's [API limits page](https://onshape-public.github.io/docs/auth/limi
 
 It's unclear whether each classroom gets its own 2,500-call pool. Spike S7 asks Onshape's education team. If each one does, use a classroom-owned key per class in production and Bill's personal key for development.
 
-Update, November 25, 2026: the AAPS organization's usage page shows one pool of 10,000 calls a year for the whole organization. Whether Bill's development key counts against that pool or his own personal allowance depends on where the key is created (Company settings or My Account). That part of S7 is still open; see `docs/spikes/S7.md`.
+Update, November 25, 2026: the AAPS organization's usage page shows one pool of 10,000 calls a year for the whole organization. Whether Bill's development key counts against that pool or his own personal allowance depends on where the key is created (Company settings or My Account). Bill confirmed the same day that his key is on his own account and draws from the organization's pool, and that the cycle starts August 21. Production uses Bill's key; there are no classroom keys. See `docs/spikes/S7.md`.
 
 ### Yearly plan
 
@@ -605,6 +605,6 @@ The rules for Claude Code live in `CLAUDE.md` at the repo root. That file is the
 - [ ] Build fixture documents RK-01 to RK-06 from the fixture build specs, and export their GLBs from the UI. Claude Code generates RK-02's calibration scene and full sampler in Phase 2.
 - [ ] Deferred: automated booth deploys to billvanloo.com. The site is on DreamHost with manual uploads and will move to a separate Cloudflare account. Until then, releases ship as a zip Bill uploads by hand. Revisit after the move.
 - [ ] Decide on Onshape delivery into student documents, once S6 reports.
-- [ ] Decide which key production uses, once S7 reports.
+- [x] Decide which key production uses, once S7 reports. Bill's key, drawing from the organization's pool (S7, November 25, 2026).
 - [ ] Set how many days renders and student GLBs stay on the M5 before `renderq purge` deletes them. Turntable MP4s make this more pressing, because they take far more disk space than stills.
 - [ ] Choose the student-facing names. This plan uses Render Prep, Render Booth, and render queue.

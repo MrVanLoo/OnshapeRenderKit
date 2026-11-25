@@ -9,7 +9,7 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 **Can do now (no fixtures needed)**
 - [ ] 1. [Run spike S8 on a student M4](#1-run-spike-s8-on-a-student-m4)
 - [ ] 2. [Paste-test Render Prep](#2-paste-test-render-prep) (std version pinned: 3132)
-- [ ] 3. [Finish spike S7: where the API key lives](#3-finish-spike-s7-where-the-api-key-lives)
+- [ ] 3. [Store the API key in the Keychain](#3-store-the-api-key-in-the-keychain) (S7 answered)
 - [ ] 4. [Protect `main` on GitHub](#4-protect-main-on-github)
 - [ ] 5. [Run spike S3: which appearance wins](#5-run-spike-s3-which-appearance-wins)
 
@@ -50,13 +50,13 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 - 24 `// VERIFY:` comments mark std-library calls that only Onshape can confirm. Note any errors
   for Claude.
 
-## 3. Finish spike S7: where the API key lives
+## 3. Store the API key in the Keychain
 
-- Decide whether to create the API key under the AAPS organization (Company settings) or your
-  own account (My Account), and whether that key draws from the 10,000-call district pool.
-- Confirm the exact cycle start date (about Aug 21) on the organization's API usage page.
-- Store the key with `renderq keys set`. It goes into the Keychain, never into git. Open
-  questions are listed in [docs/spikes/S7.md](../spikes/S7.md).
+- Done 2026-11-25 ([docs/spikes/S7.md](../spikes/S7.md)): the key is on your account and draws
+  from the district's 10,000-call pool, and the cycle starts August 21.
+- Left: on the M5, run `uv run --project render-queue renderq keys set` and paste the access and
+  secret keys at the hidden prompts. They go into the Keychain, never into git. Then
+  `renderq doctor` should stop warning about a missing key.
 
 ## 4. Protect `main` on GitHub
 

@@ -62,7 +62,7 @@ bash scripts/where.sh                                                 # environm
 - The booth's BVH builds on the main thread with a "Preparing model…" status. Spike S8 decides
   whether to move it to a worker.
 - Onshape API: the AAPS organization has one 10,000-call yearly pool shared district-wide, with
-  the cycle starting about Aug 21. Render Kit's budget inside it is 2,500, and the queue caps at
+  the cycle starting Aug 21. Bill's key, on his own account, draws from it (S7). Render Kit's budget inside it is 2,500, and the queue caps at
   2,000.
 - Queue estimates come from S9: draft 15 s, good 45 s, final 145 s per 1080p view, and 6 s per
   turntable frame.
@@ -80,8 +80,8 @@ The full human-only checklist, with links, is in [HUMAN-TODO.md](HUMAN-TODO.md).
   `spikes/s8/README.md` in Safari and then Chrome, and fill in `docs/spikes/S8.md`.
 - **FeatureScript:** paste and test on any part per `featurescript/README.md`. The std version is
   pinned at 3132 (ADR 0002, 2026-11-25).
-- **Spike S7 (rest):** where Bill's key lives, whether it counts against the organization pool,
-  and confirming the Aug 21 cycle date.
+- **API key:** store it with `renderq keys set`. S7 is answered: the key is on Bill's account and
+  draws from the organization pool, and the cycle starts Aug 21.
 - **Protect `main`** in the GitHub settings.
 - **Fixtures RK-01 to RK-06** and their GLB exports. They unblock:
   - S1 and S2: `reservedColors`, `shared/glb/GLB.md`, final normalizer rules (start with new
@@ -103,7 +103,7 @@ The full human-only checklist, with links, is in [HUMAN-TODO.md](HUMAN-TODO.md).
   name template wording; Plastic, satin still sets the ABS material.
 - **Assets:** the workshop HDRI swap to `university_workshop`; wood picks chosen by eye.
 - **Queue:** purge keeps the ledger; doctor treats a missing key or HDRI as a warning.
-- **Still open from the plan:** Onshape delivery (S6), the production API key (S7), purge
+- **Still open from the plan:** Onshape delivery (S6), purge
   retention days, student-facing names, and the billvanloo.com booth URL.
 
 ## Earlier decisions made without Bill (review please)
