@@ -83,6 +83,22 @@ export function smokeModel(): Promise<Uint8Array> {
 }
 
 /**
+ * Five cubes in a row receding from the hero camera, for depth of field: the middle one sits at
+ * the bounding-sphere center, so a click in the middle of the image lands on it.
+ */
+export function dofModel(): Promise<Uint8Array> {
+  const colors = ['al_anodized.red', 'al_anodized.blue', 'al_anodized.black', 'al_anodized.blue', 'al_anodized.red'];
+  return makeBoxesGlb(
+    colors.map((c, i) => {
+      const t = (i - 2) * 0.09;
+      // Along the hero camera's line of sight (azimuth 35°): presets (x, y) = t·(−sin 35°, cos 35°),
+      // which is glTF (x, z) = (−0.574 t, −0.819 t).
+      return { name: `Cube ${i + 1}`, rgb: paletteRgb(c), center: [-0.574 * t, 0.02, -0.819 * t], size: [0.04, 0.04, 0.04] };
+    }),
+  );
+}
+
+/**
  * Wood boards in palette colors, so each resolves to its wood family by palette match. Long axes
  * differ (x, z, and an upright along y) so the grain direction shows (shared/materials/WOOD.md).
  */

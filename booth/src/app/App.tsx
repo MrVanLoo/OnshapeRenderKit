@@ -2,6 +2,7 @@ import type { JSX } from 'preact';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { CameraParams } from '../framing/framing';
 import { orbit } from '../framing/framing';
+import { F_STOPS, depthOfFieldM, isClick, pointerToNdc } from '../framing/focus';
 import { hexRgb, rgbHex, type MaterialChoice } from '../materials/library';
 import { DEFAULT_FLAGS, materialSpec, type MaterialFlags, type MaterialSpec } from '../materials/physical';
 import { loadGlb, type LoadedModel } from '../model/load';
@@ -9,7 +10,7 @@ import { TRIANGLE_WARNING, effectiveChoice, type Overrides, type PartInfo } from
 import { ENVIRONMENTS, OUTPUTS, QUALITIES, VIEWS, output as outputPreset, quality as qualityPreset } from '../presets/presets';
 import { Booth, type BoothStatus } from '../render/booth';
 import { formatSeconds, progress } from '../render/progress';
-import { hdriAvailable } from '../scene/environment';
+import { hdriAvailable, type EnvEncoding } from '../scene/environment';
 import { defaultCamera, defaultEnvironment, defaultSceneState, parse, reapplyReport, serialize, type CameraState, type EnvironmentState, type OutputState } from '../setup/renderbooth';
 import { PartList } from './PartList';
 import { provenance, stampPng } from './provenance';
@@ -62,6 +63,8 @@ export function App(): JSX.Element {
   const [env, setEnv] = useState<EnvironmentState>(defaultEnvironment());
   const [out, setOut] = useState<OutputState>(defaultSceneState().output);
   const [envNote, setEnvNote] = useState<string | null>(null);
+  const [envEncoding, setEnvEncoding] = useState<EnvEncoding>('fallback');
+  const [focusNote, setFocusNote] = useState<string | null>(null);
   const [status, setStatus] = useState<BoothStatus | null>(null);
   const [dragging, setDragging] = useState(false);
   const [webglError, setWebglError] = useState<string | null>(null);
@@ -73,7 +76,13 @@ export function App(): JSX.Element {
     const canvas = canvasRef.current;
     if (!canvas) return;
     try {
-      boothRef.current = new Booth(canvas, setPreparing);
+      boothRef.current = new Booth(canvas, {
+        onPreparing: setPreparing,
+        onEnvironment: (info) => {
+          setEnvNote(info.note);
+          setEnvEncoding(info.encoding);
+        },
+      });
     } catch (e) {
       setWebglError(`This browser couldn't start WebGL 2 (${String(e)}).`);
       return;
@@ -91,10 +100,7 @@ export function App(): JSX.Element {
 
   const outPreset = outputPreset(out.id);
   useEffect(() => boothRef.current?.setOutputSize(outPreset.width, outPreset.height), [outPreset.width, outPreset.height]);
-  useEffect(() => {
-    const info = boothRef.current?.setEnvironment(env);
-    setEnvNote(info?.note ?? null);
-  }, [env]);
+  useEffect(() => boothRef.current?.setEnvironment(env), [env]);
   useEffect(() => boothRef.current?.setModel(model), [model]);
   useEffect(() => {
     if (model) boothRef.current?.setMaterials(specsFor(model, overrides, flags));
@@ -170,23 +176,45 @@ export function App(): JSX.Element {
   }, [model]);
 
   // Camera.
-  const dragFrom = useRef<{ x: number; y: number; cam: CameraParams } | null>(null);
+  // A press that moves less than a few pixels is a click: with depth of field on, it focuses on
+  // the point of the model under the pointer. Anything longer orbits.
+  const dragFrom = useRef<{ x: number; y: number; cam: CameraParams; moved: boolean } | null>(null);
   const onPointerDown = (e: PointerEvent): void => {
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    dragFrom.current = { x: e.clientX, y: e.clientY, cam: camera };
-    orbiting.current = true;
+    dragFrom.current = { x: e.clientX, y: e.clientY, cam: camera, moved: false };
   };
   const onPointerMove = (e: PointerEvent): void => {
     const d = dragFrom.current;
     if (!d) return;
+    if (!d.moved && isClick(e.clientX - d.x, e.clientY - d.y)) return;
+    d.moved = true;
+    orbiting.current = true;
     const next = orbit(d.cam, e.clientX - d.x, e.clientY - d.y);
     setCamera({ ...camera, ...next, view: 'custom' });
   };
-  const onPointerUp = (): void => {
+  const onPointerUp = (e: PointerEvent): void => {
+    const d = dragFrom.current;
     dragFrom.current = null;
     orbiting.current = false;
+    if (d && !d.moved) {
+      if (camera.dof.enabled) focusAt(e);
+      return;
+    }
     boothRef.current?.setCamera(camera, true);
   };
+  const focusAt = (e: PointerEvent): void => {
+    const canvas = e.currentTarget as HTMLCanvasElement;
+    const rect = canvas.getBoundingClientRect();
+    const [nx, ny] = pointerToNdc(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
+    const point = boothRef.current?.pickFocusPoint(nx, ny) ?? null;
+    if (!point) {
+      setFocusNote('That spot misses the model. Click on a part to focus there.');
+      return;
+    }
+    setFocusNote(null);
+    setCamera({ ...camera, dof: { ...camera.dof, focusPoint: point, focusDistanceM: null } });
+  };
+  const focusM = status?.focusDistanceM ?? null;
 
   // Rendering.
   const q = qualityPreset(out.quality);
@@ -197,8 +225,10 @@ export function App(): JSX.Element {
   const savePng = (): void => {
     const b = boothRef.current;
     if (!b || !model) return;
-    const hdri = b.environmentInfo()?.kind ?? 'fallback';
-    b.requestSave((blob, samples) => {
+    const envInfo = b.environmentInfo();
+    const hdri = envInfo?.kind ?? 'fallback';
+    const encoding = envInfo?.encoding ?? 'fallback';
+    b.requestSave((blob, samples, info) => {
       if (!blob) {
         setError('The browser could not encode the PNG.');
         return;
@@ -208,8 +238,9 @@ export function App(): JSX.Element {
         output: { ...out, width: outPreset.width, height: outPreset.height },
         samples,
         targetSamples: q.samples,
-        camera,
-        environment: { ...env, hdri },
+        camera: { ...camera, dof: { ...camera.dof, focusDistanceM: info.focusDistanceM ?? camera.dof.focusDistanceM } },
+        environment: { ...env, hdri, encoding },
+        render: info,
         parts: model.parts,
         overrides,
         normalizer: model.normalize.provisional ? 'provisional (pre-S1)' : 'GLB.md',
@@ -218,11 +249,18 @@ export function App(): JSX.Element {
     });
   };
   const saveSetup = (): void => {
-    const text = serialize({ overrides, camera, environment: env, output: out }, BOOTH_VERSION);
+    // Record the focus distance the booth resolved, so the render queue can read a number.
+    const cam = { ...camera, dof: { ...camera.dof, focusDistanceM: boothRef.current?.focusDistance() ?? camera.dof.focusDistanceM } };
+    const text = serialize({ overrides, camera: cam, environment: env, output: out }, BOOTH_VERSION);
     download(new Blob([text], { type: 'application/json' }), `setup-${stamp()}.renderbooth.json`);
   };
 
-  const envPresetFor = (id: string): EnvironmentState => defaultEnvironment(id);
+  // A new environment preset keeps the background choice (and, when transparent, the ground shadow).
+  const envPresetFor = (id: string): EnvironmentState => {
+    const d = defaultEnvironment(id);
+    return env.background === 'transparent' ? { ...d, background: 'transparent', shadowCatcher: env.shadowCatcher } : d;
+  };
+  const transparent = env.background === 'transparent';
 
   return (
     <div
@@ -278,6 +316,7 @@ export function App(): JSX.Element {
           <canvas
             ref={canvasRef}
             data-testid="canvas"
+            class={`${transparent ? 'checker' : ''}${camera.dof.enabled ? ' focus-pick' : ''}`}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -355,6 +394,49 @@ export function App(): JSX.Element {
               Margin {Math.round(camera.margin * 100)}%
               <input type="range" min={-50} max={100} step={1} value={Math.round(camera.margin * 100)} onInput={(e) => setCamera({ ...camera, margin: Number(e.currentTarget.value) / 100 })} />
             </label>
+            <label class="check">
+              <input
+                type="checkbox"
+                data-testid="dof"
+                checked={camera.dof.enabled}
+                onChange={(e) => setCamera({ ...camera, dof: { ...camera.dof, enabled: e.currentTarget.checked } })}
+              />
+              Depth of field
+            </label>
+            {camera.dof.enabled && (
+              <>
+                <label>
+                  Aperture
+                  <select
+                    data-testid="fstop"
+                    value={String(camera.dof.fStop)}
+                    onChange={(e) => setCamera({ ...camera, dof: { ...camera.dof, fStop: Number(e.currentTarget.value) } })}
+                  >
+                    {F_STOPS.map((f) => (
+                      <option key={f} value={String(f)}>
+                        f/{f}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p class="note small" data-testid="focus-note">
+                  Click the model to focus there. Lower f-numbers blur more.
+                  {focusM !== null && (
+                    <>
+                      {' '}
+                      Focus {focusM.toFixed(3)} m, sharp zone about {formatDepth(depthOfFieldM(camera.focalLengthMm, camera.dof.fStop, focusM))}
+                      {camera.dof.focusPoint ? '' : ' (model center)'}.
+                    </>
+                  )}
+                </p>
+                {focusNote && <p class="note small">{focusNote}</p>}
+                {camera.dof.focusPoint && (
+                  <button type="button" onClick={() => setCamera({ ...camera, dof: { ...camera.dof, focusPoint: null, focusDistanceM: null } })}>
+                    Focus on the model center
+                  </button>
+                )}
+              </>
+            )}
             <p class="muted">Drag the image to orbit.</p>
           </fieldset>
 
@@ -372,12 +454,45 @@ export function App(): JSX.Element {
               </select>
             </label>
             {envNote && <p class="note small">{envNote}</p>}
+            <p class="muted small" data-testid="env-encoding" data-encoding={envEncoding}>
+              {envEncoding === 'ultrahdr' ? 'Ultra HDR environment' : envEncoding === 'hdr' ? 'Radiance HDR environment' : 'Neutral environment'}
+            </p>
             <label>
               Rotate environment {env.rotationDeg}°
               <input type="range" min={0} max={359} step={1} value={env.rotationDeg} onInput={(e) => setEnv({ ...env, rotationDeg: Number(e.currentTarget.value) })} />
             </label>
+            <label>
+              Background
+              <select
+                data-testid="background"
+                value={env.background}
+                onChange={(e) =>
+                  setEnv(
+                    e.currentTarget.value === 'transparent'
+                      ? { ...env, background: 'transparent', shadowCatcher: true }
+                      : { ...defaultEnvironment(env.id), rotationDeg: env.rotationDeg, backdrop: env.backdrop },
+                  )
+                }
+              >
+                <option value="sweep">Sweep or environment</option>
+                <option value="transparent">Transparent (PNG)</option>
+              </select>
+            </label>
+            {transparent && (
+              <p class="note small" data-testid="transparent-note">
+                The saved PNG has a see-through background, for slides and posters. The environment still lights the model.
+                {env.shadowCatcher
+                  ? ' The preview shows the ground; the PNG keeps only its shadow, as see-through black.'
+                  : ' No ground: the model floats, with no shadow.'}
+              </p>
+            )}
             <label class="check">
-              <input type="checkbox" checked={env.backdrop.enabled} onChange={(e) => setEnv({ ...env, backdrop: { ...env.backdrop, enabled: e.currentTarget.checked } })} />
+              <input
+                type="checkbox"
+                checked={env.backdrop.enabled}
+                disabled={transparent}
+                onChange={(e) => setEnv({ ...env, backdrop: { ...env.backdrop, enabled: e.currentTarget.checked } })}
+              />
               Backdrop sweep
             </label>
             <label>
@@ -385,16 +500,22 @@ export function App(): JSX.Element {
               <input
                 type="color"
                 value={rgbHex(env.backdrop.rgb)}
-                disabled={!env.backdrop.enabled && !env.shadowCatcher}
+                disabled={transparent || (!env.backdrop.enabled && !env.shadowCatcher)}
                 onInput={(e) => {
                   const rgb = hexRgb(e.currentTarget.value);
                   if (rgb) setEnv({ ...env, backdrop: { ...env.backdrop, rgb } });
                 }}
               />
             </label>
-            <label class="check" title={env.backdrop.enabled ? 'The sweep already catches shadows' : ''}>
-              <input type="checkbox" checked={env.shadowCatcher} disabled={env.backdrop.enabled} onChange={(e) => setEnv({ ...env, shadowCatcher: e.currentTarget.checked })} />
-              Shadow catcher
+            <label class="check" title={env.backdrop.enabled && !transparent ? 'The sweep already catches shadows' : ''}>
+              <input
+                type="checkbox"
+                data-testid="shadow-catcher"
+                checked={env.shadowCatcher}
+                disabled={env.backdrop.enabled && !transparent}
+                onChange={(e) => setEnv({ ...env, shadowCatcher: e.currentTarget.checked })}
+              />
+              {transparent ? 'Keep the ground shadow' : 'Shadow catcher'}
             </label>
           </fieldset>
         </aside>
@@ -408,4 +529,9 @@ export function App(): JSX.Element {
       )}
     </div>
   );
+}
+
+function formatDepth(m: number): string {
+  if (!Number.isFinite(m)) return 'to infinity';
+  return m < 1 ? `${Math.round(m * 1000)} mm` : `${m.toFixed(1)} m`;
 }

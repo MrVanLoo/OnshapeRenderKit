@@ -5,6 +5,8 @@ import { rgbHex } from '../materials/library';
 import { effectiveChoice, type Overrides, type PartInfo } from '../model/parts';
 import { LOOK } from '../presets/presets';
 import { asciiSafe, insertTextChunk } from '../png/png-text';
+import type { SaveInfo } from '../render/booth';
+import type { EnvEncoding } from '../scene/environment';
 import type { CameraState, EnvironmentState, OutputState } from '../setup/renderbooth';
 
 export const PROVENANCE_KEYWORD = 'RenderKit';
@@ -15,7 +17,10 @@ export interface ProvenanceInput {
   readonly samples: number;
   readonly targetSamples: number;
   readonly camera: CameraState;
-  readonly environment: EnvironmentState & { readonly hdri: 'hdri' | 'fallback' };
+  /** hdri: embedded map or neutral fallback; encoding: how the map was embedded (Ultra HDR or .hdr). */
+  readonly environment: EnvironmentState & { readonly hdri: 'hdri' | 'fallback'; readonly encoding: EnvEncoding };
+  /** Background mode and how the transparent ground shadow was made, from the booth at save time. */
+  readonly render?: SaveInfo;
   readonly parts: readonly PartInfo[];
   readonly overrides: Overrides;
   readonly normalizer: string;
@@ -32,6 +37,15 @@ export function provenance(p: ProvenanceInput, now: Date = new Date()): Record<s
     targetSamples: p.targetSamples,
     camera: p.camera,
     environment: p.environment,
+    ...(p.render
+      ? {
+          background: {
+            mode: p.render.background,
+            groundShadow: p.render.groundShadow,
+            ...(p.render.composite ? { shadowPixels: p.render.composite.shadowPixels } : {}),
+          },
+        }
+      : {}),
     look: LOOK,
     normalizer: p.normalizer,
     parts: p.parts.map((part) => ({
