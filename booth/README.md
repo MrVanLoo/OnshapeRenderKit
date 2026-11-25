@@ -19,8 +19,8 @@ pnpm -C booth typecheck
 pnpm -C booth build          # dist/, strict CSP, deploys to GitHub Pages or billvanloo.com
 pnpm -C booth build:single   # dist-single/booth.html, everything inline, checked under 15 MB
 pnpm -C booth check-size     # just the size and inline check
-pnpm -C booth exec playwright install chromium   # once
-pnpm -C booth test:e2e       # Playwright smoke and feature tests against both builds
+pnpm -C booth exec playwright install chromium webkit   # once
+pnpm -C booth test:e2e       # Playwright smoke and feature tests: both builds, Chromium and WebKit
 node --experimental-strip-types booth/scripts/ultrahdr-report.ts   # Ultra HDR sizes and error
 scripts/release-booth.sh     # on the M5: release zip with HDRIs and wood, written to out/
 ```
@@ -33,7 +33,26 @@ zip (`render-booth-<version>-no-assets.zip`) to a GitHub Release, since CI has n
 
 `pnpm -C booth test:e2e` takes `BOOTH_E2E_SAMPLES=64` (samples for the transparent and depth-of-field
 renders, default 32) and `BOOTH_E2E_OUT=/dir` (copies the saved PNGs there). `e2e/env-compare.spec.ts`
-is opt-in; its header has the commands.
+is opt-in; its header has the commands. `BOOTH_E2E_PORT=4391` moves the preview server off 4317, so
+two checkouts can run e2e at the same time.
+
+## Browsers
+
+Playwright runs the smoke and feature tests (`e2e/smoke.spec.ts`, `e2e/features.spec.ts`) in four
+projects: `dist` and `single` in Chromium, `webkit-dist` and `webkit-single` in WebKit. Run one
+engine with `--project webkit-dist --project webkit-single` (or `--project dist --project single`).
+`e2e/env-compare.spec.ts` stays Chromium-only.
+
+**WebKit is not Safari.** Playwright's WebKit is an open-source WebKit build with Playwright's own
+patches, its own release cadence, and a test harness instead of Safari's shell. It catches engine
+bugs (JavaScript, DOM, CSS, WebGL 2 API use, CSP, downloads), but it does not share Safari's GPU
+process, Metal-backed WebGL, memory limits, power and thermal behavior, or Safari's file and
+download handling. On CI it runs on Linux with software WebGL. A green WebKit run is not Safari
+acceptance: Bill still checks every booth change by hand in Safari on a Mac (CLAUDE.md, "Students
+use Safari and Chrome").
+
+As in Chromium, the tests that need a real GPU (full-size renders, depth of field) skip on CI
+(`test.skip(!!process.env.CI, ...)`) and run locally on the M5.
 
 `src/generated/materials.ts` is written by `shared/codegen/gen.py`. Don't edit it.
 
@@ -115,7 +134,7 @@ the rules. Until then:
 | `src/scene/` | Environments (Ultra HDR or `.hdr`), backdrop sweep |
 | `scripts/` | Build plugins: wood maps, Ultra HDR encoder |
 | `src/app/` | Preact UI and PNG provenance |
-| `e2e/` | Playwright smoke tests; GLBs are generated at test time with `@gltf-transform/core` |
+| `e2e/` | Playwright smoke tests (Chromium and WebKit); GLBs are generated at test time with `@gltf-transform/core` |
 
 ## Materials
 
