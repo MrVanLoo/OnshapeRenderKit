@@ -33,18 +33,29 @@ def find_blender() -> str | None:
 
 
 BLENDER = find_blender()
+# The fetched assets (shared/assets/fetch_assets.py), when present, so the wood part renders with
+# its texture and the HDRI. Without them the job still renders, in flat tints on a gray world.
+REPO_CACHE = Path(__file__).resolve().parents[2] / "assets-cache"
+PINE_ZIP = REPO_CACHE / "queue" / "tex_wood_pine.zip"
 FFMPEG = shutil.which("ffmpeg")
 
 pytestmark = pytest.mark.skipif(BLENDER is None, reason=f"Blender {PINNED_BLENDER_VERSION} is not installed")
 
 
-def test_real_blender_render(sample_glb: Path, renderkit_home: Path, tmp_path: Path) -> None:
+def test_real_blender_render(renderkit_home: Path, tmp_path: Path) -> None:
+    from glbgen import Cube, sample_cubes, write_glb
+
     assert BLENDER is not None
+    # The sample model plus a pine shelf board (0.12 x 0.02 x 0.04 m, long along x).
+    shelf = Cube("Shelf", (0.0, 0.02, 0.05), 0.04, (0.6, 0.6, 0.6, 1.0), scale=(3.0, 0.5, 1.0))
+    (tmp_path / "submissions").mkdir()
+    sample_glb = write_glb(tmp_path / "submissions" / "robot_arm.glb", [*sample_cubes(), shelf])
+    cache = REPO_CACHE if PINE_ZIP.exists() else tmp_path / "assets-cache"
     write_config(
         renderkit_home,
         blender_path=f'"{BLENDER}"',
         ffmpeg_path=f'"{FFMPEG or "ffmpeg"}"',
-        assets_cache=f'"{tmp_path / "assets-cache"}"',
+        assets_cache=f'"{cache}"',
     )
     paths = Paths()
     paths.ensure()
@@ -60,7 +71,7 @@ def test_real_blender_render(sample_glb: Path, renderkit_home: Path, tmp_path: P
         output="slide_16x9",
         quality="draft",
         turntable=FFMPEG is not None,
-        overrides={"Bracket": MaterialOverride(family="steel")},
+        overrides={"Bracket": MaterialOverride(family="steel"), "Shelf": MaterialOverride(family="wood_pine")},
         width=160,
         height=90,
         samples=4,
@@ -81,8 +92,17 @@ def test_real_blender_render(sample_glb: Path, renderkit_home: Path, tmp_path: P
     assert info["blender"]
     assert info["normalize"]["bboxMin"][2] == pytest.approx(0.0, abs=1e-6)
     assert info["normalize"]["center"][0] == pytest.approx(0.0, abs=1e-6)
-    used = {"Aluminum, anodized, Red", "Light (emissive), Warm white, High", "Steel, machined"}
-    assert set(info["materialCounts"]) == used  # the override replaced the fallback plastic
+    used = {"Aluminum, anodized, Red", "Light (emissive), Warm white, High", "Steel, machined", "Pine"}
+    assert set(info["materialCounts"]) == used  # the overrides replaced the fallback plastic
+    # Wood (shared/materials/WOOD.md): the shelf got box-projected UVs, 6 faces x 2 triangles.
+    assert info["wood"]["parts"] == {"Shelf": 12}
+    if PINE_ZIP.exists():
+        assert info["wood"]["textures"] == ["tex_wood_pine"]
+        extracted = sorted(p.name for p in (paths.job_dir(job.id) / "scene" / "textures" / "tex_wood_pine").iterdir())
+        assert extracted == ["color.jpg", "normal.jpg", "roughness.jpg"]  # never the .blend
+    else:
+        assert info["wood"]["textures"] == []
+        assert "tex_wood_pine" in info["wood"]["fallbacks"]
     from renderq.shading import legend
 
     resolved = json.loads((paths.job_dir(job.id) / "resolve" / "resolved.json").read_text())

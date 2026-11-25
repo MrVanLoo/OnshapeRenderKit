@@ -59,6 +59,34 @@ def hdri_path(config: Config, presets: Presets, env_id: str) -> Path | None:
     return p if p.exists() else None
 
 
+def texture_ids(resolved: dict[str, Any]) -> list[str]:
+    """Texture assets the resolved materials use, sorted."""
+    specs = [*resolved["byColor"].values(), *resolved["parts"].values(), resolved["fallback"]]
+    return sorted({str(s["texture"]) for s in specs if s.get("texture")})
+
+
+def wood_textures(config: Config, resolved: dict[str, Any]) -> dict[str, Any]:
+    """Per texture asset: the 2K zip (or null when not fetched) and the WOOD.md parameters.
+
+    render_job.py extracts only the three maps from the zip, never the bundled .blend.
+    """
+    manifest = load_manifest(Path(config.shared_dir))
+    out: dict[str, Any] = {}
+    for tex_id in texture_ids(resolved):
+        asset = manifest.get(tex_id)
+        if asset is None or asset.kind != "texture" or "queue" not in asset.variants:
+            continue
+        zip_path = asset_cache_path(Path(config.assets_cache), asset)
+        out[tex_id] = {
+            "zip": str(zip_path) if zip_path.exists() else None,
+            "maps": dict(asset.maps or {}),
+            "grainAxis": asset.grain_axis,
+            "physicalSizeCm": asset.physical_size_cm,
+            "tint": asset.tint or "none",
+        }
+    return out
+
+
 def build_blender_job(
     spec: JobSpec,
     presets: Presets,
@@ -138,6 +166,8 @@ def build_blender_job(
             "whiteBalanceK": presets.look.white_balance_k,
         },
         "materials": resolved,
+        "textures": wood_textures(config, resolved),
+        "textureDir": str(job_dir / "scene" / "textures"),
     }
 
 

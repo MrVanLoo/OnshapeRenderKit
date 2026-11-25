@@ -158,6 +158,11 @@ class Asset(_Model):
     label: str
     license: str
     variants: dict[str, AssetVariant]
+    # Texture assets only (shared/materials/WOOD.md).
+    maps: dict[str, str] | None = None
+    grain_axis: str | None = Field(default=None, alias="grainAxis")
+    physical_size_cm: float | None = Field(default=None, alias="physicalSizeCm")
+    tint: str | None = None
 
 
 def load_manifest(shared_dir: Path) -> dict[str, Asset]:

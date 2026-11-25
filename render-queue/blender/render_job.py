@@ -317,7 +317,9 @@ def new_node_material(name: str) -> tuple[Any, Any]:
     return mat, bsdf
 
 
-def build_material(spec: dict[str, Any], rgb_override: tuple[float, float, float] | None = None) -> Any:
+def build_material(
+    spec: dict[str, Any], rgb_override: tuple[float, float, float] | None = None, wood: WoodSet | None = None
+) -> Any:
     mat, bsdf = new_node_material("RK_" + str(spec.get("label", spec["key"])))
     lin = rgb_override or tuple(srgb8_to_linear(c) for c in spec["rgb"])
     set_input(bsdf, "Base Color", (*lin, 1.0))
@@ -330,8 +332,213 @@ def build_material(spec: dict[str, Any], rgb_override: tuple[float, float, float
     if float(spec.get("emission", 0.0)) > 0.0:
         set_input(bsdf, "Emission Color", (*lin, 1.0))
         set_input(bsdf, "Emission Strength", float(spec["emission"]))
-    # TODO(S1, Phase 4): wood families use spec["texture"] with box-projected UVs.
+    if wood is not None:
+        wood_nodes(mat, bsdf, wood, spec)
     return mat
+
+
+# ---------------------------------------------------------------------------------------------
+# Wood (shared/materials/WOOD.md): maps from the 2K zip, box-projected UVs, tint and roughness.
+# ---------------------------------------------------------------------------------------------
+
+
+class WoodSet:
+    """One texture asset's extracted maps plus the stats WOOD.md's color math needs."""
+
+    def __init__(self, asset_id: str, meta: dict[str, Any], paths: dict[str, str]):
+        self.asset_id = asset_id
+        self.grain_axis: str | None = meta.get("grainAxis")
+        self.physical_size_cm: float | None = meta.get("physicalSizeCm")
+        self.tint_mode = str(meta.get("tint") or "none")
+        self.paths = paths
+        self._images: dict[str, Any] = {}
+        self._mean_rgb: tuple[float, float, float] | None = None
+        self._mean_rough: float | None = None
+
+    def image(self, role: str) -> Any:
+        if role not in self._images:
+            img = bpy.data.images.load(self.paths[role], check_existing=True)
+            img.colorspace_settings.name = "sRGB" if role == "color" else "Non-Color"
+            self._images[role] = img
+        return self._images[role]
+
+    def _raw_channels(self, role: str) -> tuple[Any, int]:
+        """Raw byte/255 values (no color management) as a flat RGBA array.array."""
+        import array
+
+        img = bpy.data.images.load(self.paths[role], check_existing=False)
+        try:
+            img.colorspace_settings.name = "Non-Color"
+            n = img.size[0] * img.size[1]
+            buf = array.array("f", bytes(4 * 4 * n))
+            img.pixels.foreach_get(buf)
+            return buf, n
+        finally:
+            bpy.data.images.remove(img)
+
+    def mean_linear_rgb(self) -> tuple[float, float, float]:
+        if self._mean_rgb is None:
+            from collections import Counter
+
+            buf, _n = self._raw_channels("color")
+            merged = []
+            for k in range(3):
+                # Byte images read back as exact multiples of 1/255; round to the byte anyway.
+                h: dict[int, int] = {}
+                for v, c in Counter(buf[k::4]).items():
+                    b = min(255, max(0, round(v * 255.0)))
+                    h[b] = h.get(b, 0) + c
+                merged.append(h)
+            self._mean_rgb = mean_linear_rgb(merged)
+        return self._mean_rgb
+
+    def mean_roughness(self) -> float:
+        if self._mean_rough is None:
+            buf, n = self._raw_channels("roughness")
+            self._mean_rough = sum(buf[1::4]) / n if n else 0.0
+        return self._mean_rough
+
+
+def prepare_wood(textures: dict[str, Any], texture_dir: str) -> tuple[dict[str, WoodSet], dict[str, str]]:
+    """Extract the color, roughness, and normal JPGs of each texture zip into texture_dir.
+
+    Only the three maps named in the manifest are read from the zip. The bundled .blend (which
+    can carry Python) and the other files are never extracted or opened. Returns the usable
+    sets and a note per texture that falls back to the flat tint.
+    """
+    import zipfile
+
+    sets: dict[str, WoodSet] = {}
+    notes: dict[str, str] = {}
+    for asset_id, meta in textures.items():
+        zip_path = meta.get("zip")
+        if not zip_path or not os.path.exists(zip_path):
+            notes[asset_id] = "zip not fetched; flat tint"
+            continue
+        dest = os.path.join(texture_dir, asset_id)
+        os.makedirs(dest, exist_ok=True)
+        paths: dict[str, str] = {}
+        try:
+            with zipfile.ZipFile(zip_path) as zf:
+                names = zf.namelist()
+                for role in ("color", "roughness", "normal"):
+                    suffix = "_" + str(meta["maps"][role]) + ".jpg"
+                    member = next((n for n in names if n.endswith(suffix) and "/" not in n), None)
+                    if member is None:
+                        raise KeyError(f"no *{suffix} in {os.path.basename(zip_path)}")
+                    out = os.path.join(dest, role + ".jpg")  # our own name: no path from the zip
+                    info = zf.getinfo(member)
+                    if not os.path.exists(out) or os.path.getsize(out) != info.file_size:
+                        with zf.open(member) as src, open(out + ".part", "wb") as dst:
+                            while chunk := src.read(1 << 20):
+                                dst.write(chunk)
+                        os.replace(out + ".part", out)
+                    paths[role] = out
+        except (OSError, KeyError, zipfile.BadZipFile) as e:
+            notes[asset_id] = f"could not extract ({e}); flat tint"
+            continue
+        sets[asset_id] = WoodSet(asset_id, meta, paths)
+    return sets, notes
+
+
+def wood_nodes(mat: Any, bsdf: Any, wood: WoodSet, spec: dict[str, Any]) -> None:
+    nt = mat.node_tree
+    uv = nt.nodes.new("ShaderNodeUVMap")
+    uv.uv_map = WOOD_UV_NAME
+
+    def tex(role: str) -> Any:
+        node = nt.nodes.new("ShaderNodeTexImage")
+        node.image = wood.image(role)
+        node.extension = "REPEAT"
+        node.interpolation = "Linear"
+        nt.links.new(uv.outputs["UV"], node.inputs["Vector"])
+        return node
+
+    color = tex("color")
+    if wood.tint_mode == "family":
+        # Normalize the map's linear mean to white, then multiply by the family tint.
+        factor = tint_factor(wood.mean_linear_rgb(), list(spec["rgb"]))
+        mul = nt.nodes.new("ShaderNodeVectorMath")
+        mul.operation = "MULTIPLY"
+        nt.links.new(color.outputs["Color"], mul.inputs[0])
+        mul.inputs[1].default_value = factor
+        nt.links.new(mul.outputs["Vector"], bsdf.inputs["Base Color"])
+    else:
+        nt.links.new(color.outputs["Color"], bsdf.inputs["Base Color"])
+
+    rough = tex("roughness")
+    scale = nt.nodes.new("ShaderNodeMath")
+    scale.operation = "MULTIPLY"
+    scale.use_clamp = True
+    nt.links.new(rough.outputs["Color"], scale.inputs[0])
+    scale.inputs[1].default_value = roughness_factor(wood.mean_roughness(), float(spec["pbr"]["roughness"]))
+    nt.links.new(scale.outputs["Value"], bsdf.inputs["Roughness"])
+
+    normal = tex("normal")
+    nmap = nt.nodes.new("ShaderNodeNormalMap")
+    nmap.space = "TANGENT"
+    nmap.uv_map = WOOD_UV_NAME
+    nt.links.new(normal.outputs["Color"], nmap.inputs["Color"])
+    nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+
+
+def part_key_of(obj: Any) -> str:
+    """The booth's part key: the glTF node name.
+
+    TODO(S1): unnamed nodes get the booth's "h:" hash key there, but an importer-made name here,
+    so only their texture offsets differ. Blender also cuts names at 63 bytes.
+    """
+    return base_name(obj.name)
+
+
+def apply_wood_uvs(obj: Any, wood_by_slot: dict[int, WoodSet]) -> int:
+    """Write WOOD.md UVs into a new UV layer on `obj`, for every polygon (all slots together).
+
+    Polygons whose slot has no wood material get UVs from the first wood set, so the layer is
+    complete. Returns the polygon count.
+
+    TODO(S1): Onshape GLBs are not expected to carry usable UVs, so any imported UV layers are
+    ignored. shared/glb/GLB.md (spike S1) will confirm.
+    """
+    import array
+
+    if obj.data.users > 1:  # instanced mesh: UVs come from world positions, so give it its own copy
+        obj.data = obj.data.copy()
+    mesh = obj.data
+    nv = len(mesh.vertices)
+    co = array.array("f", bytes(4 * 3 * nv))
+    mesh.vertices.foreach_get("co", co)
+    mw = obj.matrix_world
+    m = [[float(mw[r][c]) for c in range(4)] for r in range(3)]
+    world: list[Vec3] = []
+    for i in range(nv):
+        x, y, z = co[3 * i], co[3 * i + 1], co[3 * i + 2]
+        world.append(
+            (
+                m[0][0] * x + m[0][1] * y + m[0][2] * z + m[0][3],
+                m[1][0] * x + m[1][1] * y + m[1][2] * z + m[1][3],
+                m[2][0] * x + m[2][1] * y + m[2][2] * z + m[2][3],
+            )
+        )
+    key = part_key_of(obj)
+    mappings = {slot: WoodMapping(world, w.grain_axis, w.physical_size_cm, key) for slot, w in wood_by_slot.items()}
+    default_mapping = next(iter(mappings.values()))
+
+    loop_vert = array.array("i", bytes(4 * len(mesh.loops)))
+    mesh.loops.foreach_get("vertex_index", loop_vert)
+    uvs = array.array("f", bytes(4 * 2 * len(mesh.loops)))
+    for poly in mesh.polygons:
+        start, total = poly.loop_start, poly.loop_total
+        corners = [world[loop_vert[li]] for li in range(start, start + total)]
+        mapping = mappings.get(poly.material_index, default_mapping)
+        for j, (u, v) in enumerate(mapping.face_uvs(corners)):
+            uvs[2 * (start + j)] = u
+            uvs[2 * (start + j) + 1] = v
+    layer = mesh.uv_layers.get(WOOD_UV_NAME) or mesh.uv_layers.new(name=WOOD_UV_NAME)
+    layer.data.foreach_set("uv", uvs)
+    mesh.uv_layers.active = layer
+    layer.active_render = True
+    return len(mesh.polygons)
 
 
 def imported_color(mat: Any) -> tuple[float, float, float, float]:
@@ -360,16 +567,26 @@ def override_for(obj: Any, parts: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
-def apply_materials(meshes: list[Any], resolved: dict[str, Any]) -> dict[str, int]:
+def apply_materials(
+    meshes: list[Any], resolved: dict[str, Any], wood: dict[str, WoodSet] | None = None
+) -> tuple[dict[str, int], dict[Any, dict[int, WoodSet]]]:
+    """Assign materials. Returns use counts per label, and per object the wood set of each
+    textured material slot (for apply_wood_uvs)."""
+    wood = wood or {}
     by_color: dict[str, Any] = resolved["byColor"]
     parts: dict[str, Any] = resolved["parts"]
     built: dict[str, Any] = {}
     counts: dict[str, int] = {}
+    wood_slots: dict[Any, dict[int, WoodSet]] = {}
+
+    def wood_for(spec: dict[str, Any]) -> WoodSet | None:
+        tex = spec.get("texture")
+        return wood.get(tex) if tex else None
 
     def material_for(spec: dict[str, Any], rgb: tuple[float, float, float] | None = None) -> Any:
         cache_key = spec["key"] + ("" if rgb is None else ":{:.4f},{:.4f},{:.4f}".format(*rgb))
         if cache_key not in built:
-            built[cache_key] = build_material(spec, rgb)
+            built[cache_key] = build_material(spec, rgb, wood_for(spec))
         counts[spec["label"]] = counts.get(spec["label"], 0) + 1
         return built[cache_key]
 
@@ -377,22 +594,27 @@ def apply_materials(meshes: list[Any], resolved: dict[str, Any]) -> dict[str, in
         ov = override_for(obj, parts)
         if not obj.material_slots:
             obj.data.materials.append(None)
-        for slot in obj.material_slots:
+        for index, slot in enumerate(obj.material_slots):
             if ov is not None:
+                spec = ov
                 slot.material = material_for(ov)
-                continue
-            rgba = imported_color(slot.material)
-            key = color_key(rgba)
-            spec = by_color.get(key)
-            if spec is None:
-                near = nearest_key(key, list(by_color))
-                spec = by_color[near] if near else None
-            if spec is None:
-                # Not in resolved.json (should not happen): fallback family in the part's own color.
-                slot.material = material_for(resolved["fallback"], rgba[:3])
             else:
-                slot.material = material_for(spec)
-    return counts
+                rgba = imported_color(slot.material)
+                key = color_key(rgba)
+                spec = by_color.get(key)
+                if spec is None:
+                    near = nearest_key(key, list(by_color))
+                    spec = by_color[near] if near else None
+                if spec is None:
+                    # Not in resolved.json (should not happen): fallback family in the part's own color.
+                    spec = resolved["fallback"]
+                    slot.material = material_for(spec, rgba[:3])
+                else:
+                    slot.material = material_for(spec)
+            ws = wood_for(spec)
+            if ws is not None:
+                wood_slots.setdefault(obj, {})[index] = ws
+    return counts, wood_slots
 
 
 def world_bbox(objs: list[Any]) -> tuple[list[float], list[float]]:
@@ -660,7 +882,14 @@ def main(job_path: str) -> int:
         info["meshesAfterJoin"] = len(meshes)
         timings["join"] = round(time.monotonic() - t, 2)
     t = time.monotonic()
-    info["materialCounts"] = apply_materials(meshes, job["materials"])
+    texture_dir = job.get("textureDir") or os.path.join(out_dir, "textures")
+    wood, wood_notes = prepare_wood(job.get("textures", {}), texture_dir)
+    info["materialCounts"], wood_slots = apply_materials(meshes, job["materials"], wood)
+    info["wood"] = {
+        "textures": sorted(wood),
+        "fallbacks": wood_notes,
+        "parts": {part_key_of(obj): apply_wood_uvs(obj, slots) for obj, slots in wood_slots.items()},
+    }
     timings["materials"] = round(time.monotonic() - t, 2)
     t = time.monotonic()
     backdrop = build_backdrop(job["environment"], norm["radius"])

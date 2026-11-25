@@ -26,6 +26,7 @@ class Cube:
     center: tuple[float, float, float]
     size: float
     rgba: tuple[float, float, float, float]
+    scale: tuple[float, float, float] = (1.0, 1.0, 1.0)  # node scale, for boards and posts
 
 
 def srgb8_to_linear(c: int) -> float:
@@ -102,7 +103,10 @@ def write_glb(path: Path, cubes: list[Cube]) -> Path:
                 "primitives": [{"attributes": {"POSITION": a - 3, "NORMAL": a - 2}, "indices": a - 1, "material": i}],
             }
         )
-        nodes.append({"name": cube.name, "mesh": i, "translation": list(cube.center)})
+        node: dict[str, object] = {"name": cube.name, "mesh": i, "translation": list(cube.center)}
+        if cube.scale != (1.0, 1.0, 1.0):
+            node["scale"] = list(cube.scale)
+        nodes.append(node)
 
     while len(blob) % 4:
         blob.append(0)
