@@ -1,8 +1,8 @@
-FeatureScript 0;
+FeatureScript 3132;
 // Render Material: records material intent on parts so the booth and the queue can render them.
 // Source of truth: featurescript/src/RenderMaterial.fs in the onshape-render-kit repo.
 // Paste steps: featurescript/README.md. Lines marked VERIFY are std-library guesses to check on first paste.
-import(path : "onshape/std/common.fs", version : "0.0");
+import(path : "onshape/std/common.fs", version : "3132.0");
 
 // The generated library. Replace path and version with the Feature Studio's own import line
 // (Feature Studio toolbar > import button > pick "RenderKitMaterials"). `export import` passes

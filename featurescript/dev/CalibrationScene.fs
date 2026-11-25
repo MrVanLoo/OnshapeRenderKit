@@ -1,8 +1,8 @@
-FeatureScript 0;
+FeatureScript 3132;
 // DEV ONLY. Builds the RK-02 calibration scene (docs/plan.md, "Fixture build specs"). Never ships to students.
 // Dimensions in mm. Origin at the front-left-bottom corner, +Z up. Every part gets Render Material
 // through applyRenderMaterial, the same code the Render Material feature runs.
-import(path : "onshape/std/common.fs", version : "0.0");
+import(path : "onshape/std/common.fs", version : "3132.0");
 
 // RenderMaterial.fs re-exports the generated library, so RenderFamily and the tint enums come with it.
 // rk-import: RenderMaterial.fs

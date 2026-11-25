@@ -78,8 +78,8 @@ The full human-only checklist, with links, is in [HUMAN-TODO.md](HUMAN-TODO.md).
 - **Merge the open PRs** above.
 - **Spike S8 on a student M4:** copy `spikes/s8/dist-single/s8.html` over, follow
   `spikes/s8/README.md` in Safari and then Chrome, and fill in `docs/spikes/S8.md`.
-- **FeatureScript:** pin the std version (ADR 0002), then paste and test on any part per
-  `featurescript/README.md`.
+- **FeatureScript:** paste and test on any part per `featurescript/README.md`. The std version is
+  pinned at 3132 (ADR 0002, 2026-11-25).
 - **Spike S7 (rest):** where Bill's key lives, whether it counts against the organization pool,
   and confirming the Aug 21 cycle date.
 - **Protect `main`** in the GitHub settings.

@@ -1,11 +1,11 @@
-FeatureScript 0;
+FeatureScript 3132;
 // Render Request: the settings for a render-queue render. Makes no geometry.
 // Source of truth: featurescript/src/RenderRequest.fs in the onshape-render-kit repo.
 // Paste steps: featurescript/README.md. Lines marked VERIFY are std-library guesses to check on first paste.
 //
 // The view, environment, and output ids below mirror shared/presets/*.json. featurescript/tools/lint_fs.py
 // fails if a preset id is missing here, so update both together.
-import(path : "onshape/std/common.fs", version : "0.0");
+import(path : "onshape/std/common.fs", version : "3132.0");
 
 // rk-import: RenderCheck.fs
 import(path : "REPLACE_WITH_RenderCheck_ELEMENT", version : "REPLACE_WITH_RenderCheck_VERSION");

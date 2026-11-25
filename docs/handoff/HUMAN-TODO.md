@@ -8,7 +8,7 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 
 **Can do now (no fixtures needed)**
 - [ ] 1. [Run spike S8 on a student M4](#1-run-spike-s8-on-a-student-m4)
-- [ ] 2. [Pin the FeatureScript std version and paste-test Render Prep](#2-pin-the-featurescript-std-version-and-paste-test-render-prep)
+- [ ] 2. [Paste-test Render Prep](#2-paste-test-render-prep) (std version pinned: 3132)
 - [ ] 3. [Finish spike S7: where the API key lives](#3-finish-spike-s7-where-the-api-key-lives)
 - [ ] 4. [Protect `main` on GitHub](#4-protect-main-on-github)
 - [ ] 5. [Run spike S3: which appearance wins](#5-run-spike-s3-which-appearance-wins)
@@ -41,11 +41,10 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 - The results decide whether the booth's BVH build moves to a worker, and they confirm that the
   sample rates are usable on student hardware.
 
-## 2. Pin the FeatureScript std version and paste-test Render Prep
+## 2. Paste-test Render Prep
 
-- In Onshape, create a new Feature Studio and read the version number in its first line. Record
-  it as described in [ADR 0002](../adr/0002-featurescript-std-version.md). Claude then updates
-  `FS_STD_VERSION` and regenerates the files.
+- Done 2026-11-25: the std version is pinned at **3132**
+  ([ADR 0002](../adr/0002-featurescript-std-version.md)), and every `.fs` file carries it.
 - Paste the Render Prep features onto any part using the steps in
   [featurescript/README.md](../../featurescript/README.md).
 - 24 `// VERIFY:` comments mark std-library calls that only Onshape can confirm. Note any errors

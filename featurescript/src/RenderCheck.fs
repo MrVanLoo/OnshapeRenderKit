@@ -1,8 +1,8 @@
-FeatureScript 0;
+FeatureScript 3132;
 // Render Check: tells a student which parts still have no render material.
 // Source of truth: featurescript/src/RenderCheck.fs in the onshape-render-kit repo.
 // Paste steps: featurescript/README.md. Lines marked VERIFY are std-library guesses to check on first paste.
-import(path : "onshape/std/common.fs", version : "0.0");
+import(path : "onshape/std/common.fs", version : "3132.0");
 
 // RenderMaterial.fs re-exports the generated library (RENDER_PALETTE etc.), so one import covers both.
 // VERIFY: `export import` makes the generated constants visible here without a second import.
