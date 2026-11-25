@@ -1,0 +1,79 @@
+// Typed access to the shared scene presets in shared/presets/. Spec: shared/presets/PRESETS.md.
+// The JSON files are bundled at build time, so reading them never touches the network.
+import environmentsJson from '../../../shared/presets/environments.json';
+import lookJson from '../../../shared/presets/look.json';
+import outputsJson from '../../../shared/presets/outputs.json';
+import viewsJson from '../../../shared/presets/views.json';
+import type { Rgb } from '../generated/materials';
+
+export interface ViewPreset {
+  readonly id: string;
+  readonly label: string;
+  readonly azimuthDeg: number;
+  readonly elevationDeg: number;
+  readonly focalLengthMm: number;
+  readonly margin: number;
+}
+
+export interface OutputPreset {
+  readonly id: string;
+  readonly label: string;
+  readonly width: number;
+  readonly height: number;
+  readonly consumers: readonly string[];
+}
+
+export interface QualityPreset {
+  readonly id: string;
+  readonly label: string;
+  readonly samples: number;
+}
+
+export interface EnvironmentPreset {
+  readonly id: string;
+  readonly label: string;
+  readonly hdri: string;
+  readonly rotationDeg: number;
+  readonly exposureEv: number;
+  readonly backdrop: { readonly enabled: boolean; readonly rgb: Rgb; readonly roughness: number };
+  readonly shadowCatcher: boolean;
+}
+
+export interface LookPreset {
+  readonly toneMapping: string;
+  readonly exposureEv: number;
+  readonly whiteBalanceK: number;
+}
+
+export const VIEWS: readonly ViewPreset[] = viewsJson.views;
+export const DEFAULT_VIEW: string = viewsJson.default;
+
+/** Only the outputs the booth offers (consumers includes "booth"). */
+export const OUTPUTS: readonly OutputPreset[] = outputsJson.outputs.filter((o) => o.consumers.includes('booth'));
+export const DEFAULT_OUTPUT: string = outputsJson.default;
+
+export const QUALITIES: readonly QualityPreset[] = outputsJson.quality;
+
+export const ENVIRONMENTS: readonly EnvironmentPreset[] = environmentsJson.environments.map((e) => ({
+  ...e,
+  backdrop: { ...e.backdrop, rgb: toRgb(e.backdrop.rgb) },
+}));
+export const DEFAULT_ENVIRONMENT: string = environmentsJson.default;
+
+export const LOOK: LookPreset = lookJson;
+
+function toRgb(a: readonly number[]): Rgb {
+  if (a.length !== 3) throw new Error(`expected an rgb triple, got ${JSON.stringify(a)}`);
+  return [a[0] ?? 0, a[1] ?? 0, a[2] ?? 0];
+}
+
+function byId<T extends { readonly id: string }>(list: readonly T[], id: string, what: string): T {
+  const found = list.find((x) => x.id === id);
+  if (!found) throw new Error(`unknown ${what} preset "${id}"`);
+  return found;
+}
+
+export const view = (id: string): ViewPreset => byId(VIEWS, id, 'view');
+export const output = (id: string): OutputPreset => byId(OUTPUTS, id, 'output');
+export const quality = (id: string): QualityPreset => byId(QUALITIES, id, 'quality');
+export const environment = (id: string): EnvironmentPreset => byId(ENVIRONMENTS, id, 'environment');
