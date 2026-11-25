@@ -154,6 +154,7 @@ def sweep_profile(radius: float, segments: int = 16) -> list[tuple[float, float]
 # ---------------------------------------------------------------------------------------------
 
 DEFAULT_REPEAT_M = 0.6
+OFFSET_SPAN_M = 2.0
 WOOD_UV_NAME = "RK_WoodUV"
 _TIE = 1e-6
 
@@ -237,12 +238,16 @@ class WoodMapping:
         n = face_normal(corners)
         return dominant_axis((abs(n[0]), abs(n[1]), abs(n[2])))
 
-    def uv(self, p: Vec3, normal_axis: int) -> tuple[float, float]:
+    def wood_coords(self, p: Vec3, normal_axis: int) -> tuple[float, float]:
+        """(a, b) in meters: along the grain and across it, offset per part (WOOD.md step 7)."""
         g_ax, c_ax = wood_axes(normal_axis, self.long_axis)
-        g = (p[g_ax] - self.lo[g_ax]) / self.repeat
-        c = (p[c_ax] - self.lo[c_ax]) / self.repeat
         ou, ov = self.offset
-        return (c + ou, g + ov) if self.grain_v else (g + ou, c + ov)
+        return (p[g_ax] - self.lo[g_ax] + OFFSET_SPAN_M * ou, p[c_ax] - self.lo[c_ax] + OFFSET_SPAN_M * ov)
+
+    def uv(self, p: Vec3, normal_axis: int) -> tuple[float, float]:
+        a, b = self.wood_coords(p, normal_axis)
+        r = self.repeat
+        return (b / r, a / r) if self.grain_v else (a / r, b / r)
 
     def face_uvs(self, corners: list[Vec3]) -> list[tuple[float, float]]:
         n_ax = self.normal_axis(corners)

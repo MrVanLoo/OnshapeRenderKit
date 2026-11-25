@@ -33,9 +33,10 @@ and three.js textures with `flipY = true`). Textures repeat in both directions.
    `physicalSizeCm` is null. One copy of the image covers `R x R` meters. 0.6 m is a placeholder
    until look tuning against real wood parts.
 4. **Offset.** `h = FNV-1a 32-bit` of the part key's UTF-8 bytes (offset basis `0x811c9dc5`,
-   prime `0x01000193`). `ou = (h & 0xffff) / 65536`, `ov = (h >>> 16) / 65536`. Every part starts
-   at a different spot in the image, so two identical boards side by side don't show the same
-   figure.
+   prime `0x01000193`). `ou = (h & 0xffff) / 65536`, `ov = (h >>> 16) / 65536`, both in [0, 1).
+   The offset is in meters, `OFFSET_SPAN_M = 2` times those, so it doesn't depend on the
+   texture. Every part starts at a different spot in the image, so two identical boards side by
+   side don't show the same figure.
 5. **Projection plane per triangle.** Face normal `n = (b - a) x (c - a)` from the triangle's
    corner positions `a, b, c` in winding order (Newell's normal for a polygon with more corners,
    which is the same vector for a triangle). The dominant axis `N` is the axis of the largest
@@ -47,9 +48,21 @@ and three.js textures with `flipY = true`). Textures repeat in both directions.
    - **End faces** (`N == L`). The face is perpendicular to the long axis. v1 does not model
      real end grain (rings and pores). The face gets the same texture at a fixed rotation:
      `G = (L + 1) mod 3`, `C = (L + 2) mod 3`, with axes numbered x = 0, y = 1, z = 2.
-7. **Corner UVs.** For each corner `p` of the triangle:
-   `g = (p[G] - min[G]) / R`, `c = (p[C] - min[C]) / R`.
-   If `grainAxis` is `u`: `(u, v) = (g + ou, c + ov)`. If it is `v`: `(u, v) = (c + ou, g + ov)`.
+7. **Wood coordinates.** For each corner `p` of the triangle, in meters:
+   `a = p[G] - min[G] + 2 * ou`, `b = p[C] - min[C] + 2 * ov`.
+   `a` runs along the grain and `b` across it. They don't depend on the texture.
+8. **Corner UVs.** If `grainAxis` is `u`: `(u, v) = (a / R, b / R)`. If it is `v`:
+   `(u, v) = (b / R, a / R)`.
+
+Step 8 is the only step that depends on the texture. The queue writes the final UVs. The booth
+stores `(a, b)` in the geometry of every part once at load time, not only parts that resolve to a
+wood family, because a student can override any part to any wood later and new UVs would need a
+BVH rebuild. Each texture then applies step 8 itself: a repeat of `1 / R`
+in the texture transform, and for a `v`-grain texture (pine) the map is transposed when it is
+decoded (the color and roughness pixels mirrored across the diagonal, and the normal map's red
+and green channels swapped along with them), which samples exactly the same texel as step 8.
+A transform-matrix swap would sample the same color but leave the normal map's tangent frame
+crossed, so the booth transposes the image.
 
 Moving along the part's long axis on a side face therefore moves along the image's grain
 direction, which is the plan's rule. Opposite faces (for example +Y and -Y) use the same mapping,
@@ -61,7 +74,7 @@ used by triangles with different `N`, since box mapping is discontinuous at thos
 
 Floating point: the booth stores positions as float32 and the queue as Blender float32 with
 double math on top, so results agree to about 1e-6. The vectors compare with a tolerance of
-1e-5 and avoid near-ties in steps 2 and 5.
+1e-5. They avoid near-ties in steps 2 and 5 and test exact ties, which float32 keeps exact.
 
 ## Color
 
@@ -122,6 +135,6 @@ the factors differ by well under 1%.
 ## Vectors
 
 `shared/materials/wood_vectors/uv.json` holds small meshes with expected bounding boxes, long
-axes, offsets, and corner UVs for chosen triangles. `tint.json` holds the tint and roughness
+axes, offsets, and the wood coordinates `(a, b)` and final UVs of chosen triangles. `tint.json` holds the tint and roughness
 math on tiny pixel lists and the FNV-1a hash of a few keys. Tests:
 `booth/src/uv/wood-uv.test.ts` and `render-queue/tests/test_wood.py`.

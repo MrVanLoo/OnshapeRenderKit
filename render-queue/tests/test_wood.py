@@ -62,6 +62,9 @@ def test_uv_vectors(case: dict[str, Any]) -> None:
         assert AXES[n_ax] == t["normalAxis"]
         assert ("end" if n_ax == m.long_axis else "side") == t["face"]
         assert AXES[rj.wood_axes(n_ax, m.long_axis)[0]] == t["grainAxis3d"]
+        for (a, b), (ea, eb) in zip((m.wood_coords(p, n_ax) for p in corners), t["ab"], strict=True):
+            assert a == pytest.approx(ea, abs=tol)
+            assert b == pytest.approx(eb, abs=tol)
         face_index = sum(len(x["triangles"]) for x in meshes[: t["mesh"]]) + t["triangle"]
         for got in (m.face_uvs(corners), all_uvs[face_index]):
             for (u, v), (eu, ev) in zip(got, t["uv"], strict=True):
