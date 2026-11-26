@@ -17,7 +17,7 @@ const chromium = {
 // Playwright's WebKit build: the engine under Safari, not Safari itself (README, "Browsers").
 const webkit = { ...devices['Desktop Safari'] };
 // The smoke and feature tests run on both engines. env-compare is a Chromium-only measurement.
-const bothEngines = /(smoke|features)\.spec\.ts$/;
+const bothEngines = /(smoke|features|a11y)\.spec\.ts$/;
 
 // Every test runs against both production builds: dist/ through `vite preview`, and the
 // single-file dist-single/booth.html opened from disk. Smoke and feature tests also run in

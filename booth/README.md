@@ -38,7 +38,8 @@ two checkouts can run e2e at the same time.
 
 ## Browsers
 
-Playwright runs the smoke and feature tests (`e2e/smoke.spec.ts`, `e2e/features.spec.ts`) in four
+Playwright runs the smoke, feature and accessibility tests (`e2e/smoke.spec.ts`, `e2e/features.spec.ts`,
+`e2e/a11y.spec.ts`) in four
 projects: `dist` and `single` in Chromium, `webkit-dist` and `webkit-single` in WebKit. Run one
 engine with `--project webkit-dist --project webkit-single` (or `--project dist --project single`).
 `e2e/env-compare.spec.ts` stays Chromium-only.
@@ -250,3 +251,53 @@ files without `format`. Precedence: part override, then
 color override ("All this color"), then the resolver. Open the GLB and the setup file together
 (multi-select or drop both); the booth reports overrides that no longer match a part. Unknown
 materials, views, and environments are dropped with a warning instead of failing the load.
+
+## Accessibility
+
+Target: WCAG 2.1 AA. `e2e/a11y.spec.ts` runs in all four projects (both builds, Chromium and
+WebKit) and needs no GPU, so it runs on CI too. It uses `@axe-core/playwright` (a dev dependency
+pinned with `axe-core` 4.14.0 through `pnpm.overrides`; it never reaches the page).
+
+What is covered and checked automatically:
+
+- **axe-core** with the `wcag2a`, `wcag2aa`, `wcag21a` and `wcag21aa` rules, in light and dark
+  color schemes: on the empty booth, after loading a small GLB, and with depth of field and the
+  transparent background on. Any serious or critical violation fails the test; the full results
+  are attached to each test and summarized in the log.
+- **Names.** Every control has a label: selects, checkboxes, sliders (with `aria-valuetext` such as
+  "50 mm"), the aperture (f-stop) select, the color input, the progress bar, the file input
+  ("Open GLB or setup…"), and the part list's family, tint and brightness selects, which name
+  their part ("Tint for Base plate"). "All this color" and "Reset" are described by their part's
+  name. The quality and view buttons are labeled groups with `aria-pressed`.
+- **Keyboard.** The file input is visually hidden but focusable inside its "Open GLB or setup…"
+  label, which shows the focus ring. Before a model is loaded, the drop zone has a "Choose a
+  file…" button. The canvas is focusable: arrow keys orbit 15° per press, + and − change the
+  margin. Depth of field focuses on the model center by default, so clicking the canvas to focus
+  elsewhere is optional; "Focus on the model center" undoes it. Every focusable element gets a
+  2 px accent `:focus-visible` ring.
+- **Live regions.** Errors sit in a `role="alert"` region; "Loading…", "Preparing model…", the
+  load notes and the focus-miss note sit in `role="status"` regions. Render progress is announced
+  only when a render starts and when it finishes ("Render done at 64 samples. Save PNG is
+  ready."), never per sample: the sample counter and progress bar are not live.
+- **Contrast.** Text is at least 4.5:1 and control outlines at least 3:1 against the panel and
+  page in both themes (`--control-line`; the dark theme's primary button uses dark text,
+  `--on-accent`).
+- **Structure.** `lang="en"`, one `h1`, landmarks (header, main with the preview, settings and
+  parts), and the parts table has a caption, column headers and a row header per part.
+- **Reduced motion.** The booth has no CSS animation; `prefers-reduced-motion: reduce` turns off
+  any animation or transition as a guard, and the test checks nothing animates.
+
+Still a human step for Bill (VoiceOver in Safari on a Mac, Command-F5 to turn it on):
+
+- Turn on Safari > Settings > Advanced > "Press Tab to highlight each item on a webpage", or use
+  Option-Tab: by default Safari's Tab skips buttons. Then tab through the whole page and check
+  the order and the focus ring.
+- Open a GLB with the keyboard only (Open GLB or setup…, then the file dialog), and check that
+  VoiceOver reads "Preparing model…", any notes, and an error for a bad file.
+- Start a Draft render and check that VoiceOver says "Rendering" once and the done message once,
+  without reading every sample.
+- Read the parts table with the VoiceOver table commands (Control-Option-arrows): headers and
+  part names should be read with each cell.
+- Check that the canvas reads as "Render preview" with its arrow-key hint, and that the arrow keys
+  orbit while VoiceOver is on (VoiceOver may need Control-Option-Shift-Down to interact first).
+- Check zoom to 200% (Command-+) still leaves every control usable.
