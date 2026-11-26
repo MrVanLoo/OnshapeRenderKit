@@ -1,6 +1,6 @@
 # What waits on a human
 
-Updated 2026-11-25. These are the Render Kit tasks Claude can't do: they need Onshape's UI, a
+Updated 2026-11-26. These are the Render Kit tasks Claude can't do: they need Onshape's UI, a
 a Mac browser, real Safari, GitHub settings, Bill's accounts, or Bill's decision. Everything else is
 built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 
@@ -29,6 +29,10 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 - [ ] 14. [Set the purge retention period](#14-set-the-purge-retention-period)
 - [ ] 15. [Choose the student-facing names](#15-choose-the-student-facing-names)
 - [ ] 16. [Review decisions Claude made without you](#16-review-decisions-claude-made-without-you)
+
+**Proposed: students render in Blender (spike S11)**
+- [ ] 17. [Ask IT about Blender on student MacBooks](#17-ask-it-about-blender-on-student-macbooks)
+- [ ] 18. [Answer the Skadis export questions for S1](#18-answer-the-skadis-export-questions-for-s1)
 
 ---
 
@@ -196,3 +200,22 @@ approval, then reopen the ruleset; it starts enforcing on its own.
   HDRI swap, and four Feature Studios instead of one.
 - Say which to keep or change. Most are a quick edit to `shared/materials/materials.json` or a
   preset.
+
+## 17. Ask IT about Blender on student MacBooks
+
+- Spike [S11](../spikes/S11.md) asks whether students could render their own final images in
+  Blender if IT installs it on student MacBooks the way it does on yours. IT won't push an add-on
+  folder, so the spike compares a student-installed extension zip with a launcher `.blend`.
+- Ask IT the questions in S11's "Method": install timing, holding one version through a unit,
+  whether students' Blender settings folder is writable and kept, free disk space, and whether an
+  add-on could be pushed later.
+- Claude can then measure Blender 5.3 on your M5 and prototype both options.
+
+## 18. Answer the Skadis export questions for S1
+
+- Your IKEA Skadis board export is recorded as early evidence in
+  [S1](../spikes/S1.md#early-evidence-an-ikea-skadis-board-2026-11-26). Two answers would settle
+  big questions early:
+  - Was "Export models oriented Y axis up" on for that export?
+  - In Onshape's appearance dialog, is the part's color 240, 223, 173 or 248, 240, 215? This tells
+    us whether Onshape writes sRGB values into glTF's linear color field.
