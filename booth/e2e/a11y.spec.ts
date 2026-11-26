@@ -42,15 +42,17 @@ for (const scheme of ['light', 'dark'] as const) {
     const errors = await open(page);
     await scan(page, `${scheme}-empty`);
 
-    await loadModel(page);
-    await scan(page, `${scheme}-model`);
-
     // The controls that only show up with options on: aperture, focus note, transparent note.
+    // Set before loading: once a model is in, CI's software WebGL keeps Chromium too busy
+    // previewing to answer clicks and menus in time (see the DoF test in features.spec.ts).
     await page.getByTestId('dof').check();
     await expect(page.getByTestId('fstop')).toBeVisible();
     await page.getByTestId('background').selectOption('transparent');
     await expect(page.getByTestId('transparent-note')).toBeVisible();
     await scan(page, `${scheme}-options`);
+
+    await loadModel(page);
+    await scan(page, `${scheme}-model`);
     expect(errors).toEqual([]);
   });
 }
@@ -109,8 +111,9 @@ test('keyboard: open, the drop-zone button and the canvas are reachable in order
 
 test('labels: every control has an accessible name; the parts table has headers', async ({ page }) => {
   const errors = await open(page);
-  await loadModel(page);
+  // Options before the model, as in the axe test above.
   await page.getByTestId('dof').check();
+  await loadModel(page);
   // A select's name includes its value ("Aperture f/2.8"), so match the start.
   await expect(page.getByLabel(/^Aperture/)).toHaveAttribute('data-testid', 'fstop');
   await expect(page.getByLabel(/^Environment/)).toHaveAttribute('data-testid', 'environment');
