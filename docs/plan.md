@@ -231,7 +231,7 @@ Both renderers read the same preset files, so a booth draft and a queue final ar
 
 Framing is specified as math, not left to each renderer. Fit the model's bounding sphere to the frame at the view's focal length, then add the margin. The model sits on the floor at z = 0, centered on x and y.
 
-`shared/glb/GLB.md` records how Onshape writes GLB files. That covers units, the Z-up or Y-up choice, since the exporter has a [Y-axis-up option](https://cad.onshape.com/help/Content/File/exporting_files.htm), node naming, and the [separate mesh per face](https://forum.onshape.com/discussion/23958/exporting-parts-as-single-meshes-instead-of-many-sub-meshes). Spike S1 writes this file, and both renderers' normalizers test against its vectors.
+`shared/glb/GLB.md` records how Onshape writes GLB files. That covers units, the Z-up or Y-up choice, since the exporter has a [Y-axis-up option](https://cad.onshape.com/help/Content/File/exporting_files.htm), node naming, and the [separate mesh per face](https://forum.onshape.com/discussion/23958/exporting-parts-as-single-meshes-instead-of-many-sub-meshes). Spike S1 writes this file, and both renderers' normalizers test against its vectors. Until then, `shared/glb/vectors/` holds vectors for the provisional rules (Y-up to Z-up, meters, centered on x/y, floor at z=0), including nested and rotated meshes, and both the booth and the queue pass them. Any normalizer change, S1's included, starts with a new vector.
 
 ### Assets
 
@@ -336,7 +336,7 @@ Nobody can run FeatureScript outside Onshape, so the workflow is:
 
 `tools/sync.py` can push source through the Feature Studio API at about 2 calls per push. Manual paste stays the default because of the budget.
 
-Pin the FeatureScript language version in the file header to the current standard library at build time, and record it in `docs/adr/`.
+Pin the FeatureScript language version in the file header to the current standard library at build time, and record it in `docs/adr/`. Pinned at std 3132 on November 25, 2026 (ADR 0002).
 
 ### Acceptance criteria
 
@@ -366,17 +366,17 @@ The booth is a static single-page app that path traces on the student's own GPU.
 4. **Scene.** Pick an environment preset, rotate the environment, toggle the backdrop sweep and its color, and toggle the shadow catcher.
 5. **Camera.** View preset buttons, orbit, focal length, framing margin, and optional depth of field focused by clicking a point.
 6. **Render.** Quality presets are Draft at 64 samples, Good at 256, and Final at 1024. Pick an output preset, watch a progress bar with samples and time left, then save the PNG.
-7. **Save the setup.** Export a `.renderbooth.json` holding overrides, camera, environment, and output. After a design change, the student re-exports the GLB, loads it with this file, and the booth reapplies everything by part key. Students can keep this file in their Onshape document by uploading it through the UI, at no API cost.
+7. **Save the setup.** Export a `.renderbooth.json` holding overrides, camera, environment, and output. After a design change, the student re-exports the GLB, loads it with this file, and the booth reapplies everything by part key. Students can keep this file in their Onshape document by uploading it through the UI, at no API cost. The booth names the file after the loaded GLB (`Rivera-Gearbox.glb` → `Rivera-Gearbox.renderbooth.json`), so the queue pairs the two without the student renaming anything.
 
 ### Rendering details
 
 - **Output size.** Size the render target to the chosen output, not the window, and scale the canvas with CSS. Use the path tracer's tiling and `renderScale` to keep the page responsive. Save with `toBlob` right after a `renderSample()` call in the same task, the pattern in [this path tracing guide](https://bakery3.com/articles/three-js-path-tracing/).
 - **Materials.** Build `MeshPhysicalMaterial` from the library's PBR values, with transmission for acrylic and polycarbonate and clearcoat for anodized and painted metal. Use anisotropy for brushed aluminum only if S8 shows the path tracer honors it. Light parts get emissive color and strength. If S8 shows small emitters stay grainy at Good quality, Light parts switch to glow-only mode, where they look bright but cast no light on other parts.
 - **Wood.** Generate box-projected UVs at load time for parts in texture families, because Onshape GLBs are not expected to carry usable UVs. S1 confirms.
-- **Backdrop.** A sweep mesh, a floor that curves up into a wall, sized from the bounding box. If S8 confirms alpha works, a transparent-background PNG option.
+- **Backdrop.** A sweep mesh, a floor that curves up into a wall, sized from the bounding box. A transparent-background PNG option, with a "keep the ground shadow" toggle. The setup file stores that toggle as `environment.groundShadow`, separate from the sweep's `environment.shadowCatcher`.
 - **Provenance.** Write a PNG `tEXt` chunk with the booth version, presets, and per-part resolver results. That lets Bill see how an image was made.
 
-Performance targets on an M4 Air, to be confirmed or revised in S8:
+Performance targets on an M4 Air, to be confirmed or revised in S8 (measured on Bill's M5 Air and converted to M4 estimates, because no student M4 is available):
 
 | Measure | Target |
 | --- | --- |
@@ -386,7 +386,7 @@ Performance targets on an M4 Air, to be confirmed or revised in S8:
 
 ### Hosting and privacy
 
-- **Static build.** `dist/` deploys to two places. CI publishes every merge to GitHub Pages for development and testing. Students need a billvanloo.com subpath, because the school network blocks GitHub Pages for them. For now a tagged release produces a zip of `dist/` that Bill uploads to the site by hand. The site is on DreamHost today and will move to its own Cloudflare account. Automated deploys wait until that move, and until a student release is actually needed. The booth page must not load the portfolio site's shared scripts, such as analytics, or it breaks the no-network rule.
+- **Static build.** `dist/` deploys to two places. CI publishes every merge to GitHub Pages for development and testing. Students need a billvanloo.com subpath, because the school network blocks GitHub Pages for them. For now Bill builds the release zip on the M5 with `scripts/release-booth.sh`, which embeds the HDRIs and wood, and uploads it to the site by hand. A `booth-v*` tag also builds an asset-less fallback zip in GitHub Actions (`release.yml`). The site is on DreamHost today and will move to its own Cloudflare account. Automated deploys wait until that move, and until a student release is actually needed. The booth page must not load the portfolio site's shared scripts, such as analytics, or it breaks the no-network rule.
 - **Single-file build.** `dist-single/booth.html` inlines everything for offline use. It must stay under 15 MB, which also lets it be published as a Claude artifact if Bill wants that.
 - **Network lockdown.** A CSP meta tag with `connect-src 'none'` makes "no network" something the browser enforces, not just a promise.
 - **Browsers.** Test in Safari and Chrome on macOS. Safari is the default on student Macs.
@@ -418,9 +418,9 @@ Performance targets on an M4 Air, to be confirmed or revised in S8:
 
 | Command | Input | API calls | Notes |
 | --- | --- | --- | --- |
-| `renderq add-glb <file or folder>` | GLB files, such as Schoology submissions | 0 | Settings come from CLI flags, or from a `.renderbooth.json` sidecar if the student included one |
-| `renderq add <url>` | Link to a Part Studio or assembly | About 4 to 8, set by S4 | Reads the Render Request if one exists |
-| `renderq add-batch <urls.txt>` | One link per line, with an optional student name | About 4 to 8 each | Prints the estimated call total and asks before spending |
+| `renderq add-glb <file or folder>` | GLB files, such as Schoology submissions | 0 | Settings come from CLI flags, or from a `.renderbooth.json` sidecar if the student included one. The sidecar pairs by name (`Name.glb` with `Name.renderbooth.json`, ignoring a browser's " (1)" suffix), or is the only sidecar in a one-GLB folder |
+| `renderq add <url>` | Link to a Part Studio or assembly | About 4 to 8, set by S4 | Reads the Render Request if one exists. Until Phase 5b's fetch exists, it validates the link and queues it as "needs fetch" at 0 calls |
+| `renderq add-batch <urls.txt>` | One link per line, with an optional student name | About 4 to 8 each | Prints the estimated call total and refuses a batch over the cap. Queuing spends nothing; the fetch asks before spending |
 
 v1 has no polling and no webhooks. [Webhook notifications don't count against the limit](https://onshape-public.github.io/docs/auth/limits/), but they need a public HTTPS endpoint, and a teacher laptop on a school network doesn't have one. They go in the backlog.
 
@@ -528,11 +528,11 @@ Ten short spikes test the assumptions this plan rests on before anyone writes pr
 | S1 | What exactly is in an Onshape GLB? | Export RK-01 to RK-06 from the UI, as Part Studio and assembly, Y-up on and off, at Coarse, Medium, and Fine. Dump the node tree, names, materials, base colors, alpha, UVs, units, and triangle counts with `gltf-transform inspect` and a script. Record Onshape's default part colors | Part grouping key, normalizer rules, the UV plan, and the default-color exclusion list. Writes `shared/glb/GLB.md` | 0 |
 | S2 | Does an exact RGB survive export? | Set hand-picked appearances on RK-02, export, convert base color back to 8-bit sRGB, and compare | Match tolerance, and whether palette colors work at all. The fallback is a tag in the part name, such as `[rk:al_anodized.red]`, if S1 shows names survive | 0 |
 | S3 | Which appearance wins? | In the UI, compare a feature-set appearance with a parts-list edit and with face appearances | Render Check's mismatch warning, and the student instructions | 0 |
-| S4 | Cheapest reliable export for a link | Compare synchronous glTF export for Part Studios and assemblies, the asynchronous translation, and assembling from tessellated faces as [onshape_exporter](https://github.com/glinscott/onshape_exporter) does. Measure calls, file size, names kept, and linked-document failures | Fetch implementation and the per-job call estimate | about 40 |
-| S5 | What can one FeatureScript evaluation return? | One lambda that reads attributes, material and appearance through `getProperty`, bounding boxes, and a `setVariable` map. Also record Onshape's exact material library names | Request storage, the join key, and the library's `onshapeMaterial` names | about 10 |
+| S4 | Cheapest reliable export for a link | Compare synchronous glTF export for Part Studios and assemblies, the asynchronous translation, and assembling from tessellated faces as [onshape_exporter](https://github.com/glinscott/onshape_exporter) does. Measure calls, file size, names kept, and linked-document failures | Fetch implementation and the per-job call estimate. `spikes/s4/run_s4.py` is ready: dry run by default, about 31 calls planned | about 40 |
+| S5 | What can one FeatureScript evaluation return? | One lambda that reads attributes, material and appearance through `getProperty`, bounding boxes, and a `setVariable` map. Also record Onshape's exact material library names | Request storage, the join key, and the library's `onshapeMaterial` names. `spikes/s5/run_s5.py` and `featurescript/dev/S5Probe.fs` are ready: dry run by default, about 5 calls planned | about 10 |
 | S6 | Can the queue deliver into Onshape? | Upload a PNG to a classroom-owned student document as a blob element | Whether Onshape delivery ships in v1 | about 4 |
 | S7 | Whose call allocation does production use? | Email educustomersuccess@ptc.com, and check the Classroom settings Developer page | Which key the queue uses in production | 0 |
-| S8 | How does the booth perform on an M4? | A prototype page running RK-02 and RK-05 in Safari and Chrome. Measure BVH build time, samples per second at 1080p, and memory. Compare WebGL with WebGPU. Test transmission, clearcoat, anisotropy, transparent backgrounds, Ultra HDR environments, and an LED-sized Light part in `studio_night`. Run 10 minutes to check thermal throttling | Booth performance targets, renderer choice, and material feature list | 0 |
+| S8 | How does the booth perform on an M4? | A prototype page running RK-02 and RK-05 in Safari and Chrome. Measure BVH build time, samples per second at 1080p, and memory. Compare WebGL with WebGPU. Test transmission, clearcoat, anisotropy, transparent backgrounds, Ultra HDR environments, and an LED-sized Light part in `studio_night`. Run 10 minutes to check thermal throttling | Booth performance targets, renderer choice, and material feature list. Runs on Bill's M5 Air; `docs/spikes/S8.md` converts to M4 estimates (GPU × 1.4, CPU × 1.15, 20% margin) | 0 |
 | S9 | How does Blender perform on the M5? | Import RK-05, join meshes per part, render 1080p at 256 samples with denoising, time 10 turntable frames at the default turntable settings, time one view with 20 small Light parts, and render hero views back to back for 20 minutes to measure sustained speed once the fanless MacBook Air heats up. The calibration scene only exists after Phase 2, so the look-parity comparison in both renderers moves to Phase 4 | Queue timing targets, using the sustained number and not the first render, and look parity adjustments in `look.json` | 0 |
 | S10 | How do students get and update the features? | Share the release document with a test student in a class, add the custom features, publish v1.0.1, and update | The distribution steps in the student handout. Runs in Phase 2, once features exist | 0 |
 
@@ -566,7 +566,7 @@ Bill's M5 is home base. Cloud sessions handle well-specified tasks that only nee
 
 | Phase | Cloud session | M5 only |
 | --- | --- | --- |
-| 0: spikes | The S1 inspection script, run against committed GLBs | S1 to S3 exports in the Onshape UI by Bill. S4 to S6 live API calls. S8 in Safari and Chrome. S9 on the Metal GPU |
+| 0: spikes | The S1 inspection script, run against committed GLBs | S1 to S3 exports in the Onshape UI by Bill. S4 to S6 live API calls. S8 in Safari and Chrome (on Bill's M5 Air). S9 on the Metal GPU |
 | 1: shared core | All of it: schema, codegen, both resolvers, vectors, CI | Nothing |
 | 2: Render Prep 1.0 and fixture features | Drafting FeatureScript source | Testing through the FeatureScript MCP server, and Bill's checks in Onshape |
 | 3 and 3b: booth | Logic, UI, unit tests, Playwright smoke tests, the single-file build | Performance targets, look tuning, and acceptance in Safari and Chrome |
@@ -598,6 +598,16 @@ The rules for Claude Code live in `CLAUDE.md` at the repo root. That file is the
 | Turntable MP4s | In v1, rendered by the queue only | Component A, Component C, Phase 0 spikes, build phases |
 | Where the fixture specs come from | This plan. Bill builds most fixtures by hand from `docs/fixture-drawings.md`. Claude Code generates RK-02's calibration scene and full sampler in Phase 2 | Shared core |
 | FeatureScript MCP server | Yes. Claude Code uses it in Phase 2 for Render Prep and the two generated fixture features, within the 300-call FeatureScript cap | Shared core (fixture build specs) |
+| Palette pins | Pin every palette color at the first Render Prep release (`gen.py --pin-all`, ADR 0001) | Shared core |
+| Blender version | 5.2 LTS (ADR 0003) | Component C |
+| API allocation (S7) | The AAPS organization's 10,000-call pool, shared district-wide, cycle starting August 21. Bill's key is on his own account and draws from it. Render Kit budgets 2,500 a year and caps at 2,000. No classroom keys | API budget, Component C |
+| FeatureScript std version | 3132 (ADR 0002) | Component A |
+| Fixture blue | RK-02 S6 and RK-03 A's top face are 32, 82, 192 | Fixture drawings |
+| Booth defaults | Ultra HDR environments, 1024 px wood, transparent PNG with a ground shadow, depth of field at f/2.8 | Component B |
+| Queue and booth settings | The queue honors the booth's background and depth of field. Setup files are named after the GLB | Components B and C |
+| BVH build | Main thread with a status message, until S8 decides on a worker | Component B |
+| S8 hardware | Bill's M5 MacBook Air, converted to an 8-core M4 Air | Phase 0 spikes |
+| Branch protection | `main` requires a pull request and the four always-run CI checks (ruleset "Protect main") | Agent rules, CLAUDE.md |
 | Light-emitting parts | In v1, as a Light family with 6 colors at 3 fixed brightness levels | Shared core, Components A to C, Phase 0 spikes, fixture build specs |
 
 ### Still open

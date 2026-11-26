@@ -1,7 +1,7 @@
 # What waits on a human
 
 Updated 2026-11-25. These are the Render Kit tasks Claude can't do: they need Onshape's UI, a
-student Mac, real Safari, GitHub settings, Bill's accounts, or Bill's decision. Everything else is
+a Mac browser, real Safari, GitHub settings, Bill's accounts, or Bill's decision. Everything else is
 built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 
 ## Checklist
@@ -10,7 +10,7 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 - [ ] 1. [Run spike S8 on your M5](#1-run-spike-s8-on-your-m5) (scaled to a student M4)
 - [ ] 2. [Paste-test Render Prep](#2-paste-test-render-prep) (std version pinned: 3132)
 - [ ] 3. [Store the API key in the Keychain](#3-store-the-api-key-in-the-keychain) (S7 answered)
-- [ ] 4. [Protect `main` on GitHub](#4-protect-main-on-github)
+- [x] 4. [Protect `main` on GitHub](#4-protect-main-on-github) (done 2026-11-25)
 - [ ] 5. [Run spike S3: which appearance wins](#5-run-spike-s3-which-appearance-wins)
 
 **Fixtures and the spikes they unblock**
@@ -63,6 +63,9 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
   `renderq doctor` should stop warning about a missing key.
 
 ## 4. Protect `main` on GitHub
+
+**Done 2026-11-25.** The "Protect main" ruleset is active: it requires a pull request and the four
+checks below, blocks force pushes and deletion, and has no bypass. The steps are kept for reference.
 
 This makes GitHub refuse any change to `main` that didn't come through a pull request with green
 CI, including a mistaken direct push by Claude. Steps (about 5 minutes, using rulesets):
