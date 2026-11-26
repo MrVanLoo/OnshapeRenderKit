@@ -12,10 +12,19 @@ the real exports arrive:
   (``units="m"``, the glTF convention) or millimeters (``units="mm"``), and Z-up or Y-up
 - Y-up either baked into the vertices or applied as a -90 degree root rotation about X
 
-Stdlib only. Colors are given as 8-bit sRGB and written as linear ``baseColorFactor`` floats.
+Stdlib only, except that the palette-based stand-ins import the generated palette from renderq.
+Colors are given as 8-bit sRGB and written as linear ``baseColorFactor`` floats.
 Run it directly to write the RK-01 to RK-06 look-alikes into a folder:
 
     uv run --project render-queue python shared/glb/tools/synth.py /tmp/synth-glb
+
+With ``--standins`` it writes the acceptance-test stand-ins instead (an RK-02 palette sampler,
+RK-04 before and after a dimension change, a 300-part RK-05-lite, an untagged RK-06) and a
+``standins.json`` manifest. They are SYNTHETIC STAND-INS for Bill's real exports, used by the
+booth's acceptance tests until the fixtures exist. That part reads the generated palette, so it
+needs the render queue's environment:
+
+    uv run --project render-queue python shared/glb/tools/synth.py --standins /tmp/standins
 """
 
 from __future__ import annotations
@@ -24,9 +33,10 @@ import json
 import math
 import struct
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 Vec3 = tuple[float, float, float]
 Rgb = tuple[int, int, int]
@@ -363,8 +373,11 @@ def rk03(detail: str = "medium") -> list[Part]:
     ]
 
 
-def rk04(detail: str = "medium") -> list[Part]:
-    """Pivot arm assembly: nested instance names, a 4x pattern, a sub-assembly at 30 degrees."""
+def rk04(detail: str = "medium", arm_length: float = 120.0) -> list[Part]:
+    """Pivot arm assembly: nested instance names, a 4x pattern, a sub-assembly at 30 degrees.
+
+    ``arm_length`` (mm) is the arm's length; change it to fake a re-export after a dimension
+    change (see :func:`rk04_resized`)."""
     del detail
     base = Part("Base plate <1>", box_faces((160, 100, 8), (0, 0, 0), (30, 30, 32)))
     standoffs = [
@@ -376,7 +389,7 @@ def rk04(detail: str = "medium") -> list[Part]:
         for i in range(4)
     ]
     pin = Part("Pin <1>", box_faces((8, 8, 30), (-4, -4, 0), (150, 150, 152)), translation=(130, 70, 0))
-    arm = Part("Arm <1>", box_faces((120, 20, 6), (-10, -10, 0), RED))
+    arm = Part("Arm <1>", box_faces((arm_length, 20, 6), (-10, -10, 0), RED))
     hub = Part("Hub <1>", box_faces((24, 24, 12), (-12, -12, 6), (182, 186, 191)))
     sub = Part("Arm <1>", children=[arm, hub], translation=(130, 70, 8), rotation_z_deg=30)
     bolt = Part("Socket head cap screw <1>", box_faces((8.5, 8.5, 30), (-4.25, -4.25, -5), (40, 40, 40)))
@@ -408,9 +421,242 @@ def write_fixture_set(folder: Path, fixtures: Sequence[str] = ("RK-01", "RK-02",
     return out
 
 
+# --- acceptance-test stand-ins ------------------------------------------------------------------
+#
+# SYNTHETIC STAND-INS. Replace them with Bill's real Onshape exports (docs/plan.md, "Fixtures")
+# once those exist. The booth's acceptance tests (booth/e2e/acceptance.spec.ts) use them: an RK-02
+# palette sampler, RK-04 before and after a dimension change, an untagged RK-06, and a 300-part
+# RK-05-lite. None is an Onshape export, and none is committed as a binary: they are written at
+# test time with write_standin_set() or `synth.py --standins FOLDER`. The palette-based builders
+# need the render queue's environment (`uv run --project render-queue`) for the generated palette.
+
+STANDIN_GENERATOR = "shared/glb/tools/synth.py (SYNTHETIC STAND-IN, not an Onshape export)"
+
+RK04_RESIZED_ARM_LENGTH = 150.0
+"""The arm's length (mm) in the stand-in "re-export after a dimension change" (rk04 uses 120)."""
+
+RK06_UNTAGGED_COLORS: dict[str, tuple[Rgb, float]] = {
+    "Part 1": (SYNTH_DEFAULT_RGB, 1.0),
+    "Part 2": (SYNTH_DEFAULT_RGB, 1.0),
+    "Wheel <1>": (SYNTH_DEFAULT_RGB, 1.0),
+    "Bumper": ((123, 45, 67), 1.0),
+    "Logo plate": ((200, 160, 60), 1.0),
+    "Cover": ((120, 180, 220), 0.4),
+}
+"""The stand-in default gray plus student-picked appearances, all made up. None is within the
+match tolerance of a palette color (test_synth_standins.py checks), so every part falls back."""
+
+VENDORISH_RGB: dict[str, Rgb] = {
+    "channel": (205, 207, 210),
+    "hub": (236, 179, 21),
+    "motor": (24, 24, 26),
+    "servo": (33, 81, 160),
+    "wheel": (60, 62, 64),
+    "screw": (95, 97, 101),
+    "standoff": (176, 180, 186),
+    "control_hub": (230, 105, 25),
+}
+"""goBILDA- and REV-ish colors picked by eye, not vendor data. The real RK-05 decides the list
+(knownCotsColors in shared/materials/materials.json stays empty until then)."""
+
+
+def cylinder_faces(base: Vec3, radius: float, height: float, segments: int, color: Rgb) -> list[Face]:
+    """A Z-axis cylinder standing on ``base`` as three B-rep faces: side, top cap, bottom cap."""
+    cx, cy, cz = base
+    ring = [(math.cos(2 * math.pi * j / segments), math.sin(2 * math.pi * j / segments)) for j in range(segments)]
+    pos: list[Vec3] = []
+    nrm: list[Vec3] = []
+    uvs: list[tuple[float, float]] = []
+    for j, (c, s) in enumerate([*ring, ring[0]]):
+        for k, z in enumerate((0.0, height)):
+            pos.append((cx + radius * c, cy + radius * s, cz + z))
+            nrm.append((c, s, 0.0))
+            uvs.append((j / segments, float(k)))
+    idx: list[int] = []
+    for j in range(segments):
+        a = 2 * j
+        idx += [a, a + 2, a + 3, a, a + 3, a + 1]
+    faces = [Face(pos, nrm, uvs, idx, color)]
+    for z, nz in ((height, 1.0), (0.0, -1.0)):
+        cap: list[Vec3] = [(cx + radius * c, cy + radius * s, cz + z) for c, s in ring]
+        tri: list[int] = []
+        for j in range(1, segments - 1):
+            tri += [0, j, j + 1] if nz > 0 else [0, j + 1, j]
+        cap_uvs = [(0.5 + c / 2, 0.5 + s / 2) for c, s in ring]
+        faces.append(Face(cap, [(0.0, 0.0, nz)] * segments, cap_uvs, tri, color))
+    return faces
+
+
+def _library() -> dict[str, Any]:
+    """The generated material library, from the render queue's environment."""
+    from renderq.generated.materials import LIBRARY
+
+    return dict(LIBRARY)
+
+
+def rk02_palette_sampler(detail: str = "coarse", drift: int = 1, columns: int = 10) -> list[Part]:
+    """STAND-IN for RK-02's full sampler: one Ø40 sphere per palette color, named by palette key.
+
+    Swatches sit on a 60 mm grid. Every other swatch is written ``drift`` units off its palette
+    color on one channel, like export rounding, which the resolver's match tolerance must absorb.
+    Transmissive families (acrylic, polycarbonate) get alpha 0.5, as a transparent Onshape
+    appearance would."""
+    lib = _library()
+    if drift > lib["paletteRules"]["matchTolerance"]:
+        raise ValueError(f"drift {drift} is outside the match tolerance")
+    clear = {f["id"] for f in lib["families"] if f["pbr"].get("transmission", 0) > 0}
+    segs = DETAIL_SEGMENTS[detail]
+    parts = []
+    for i, entry in enumerate(lib["palette"]):
+        rgb = [int(c) for c in entry["rgb"]]
+        if drift and i % 2:
+            ch = (i // 2) % 3
+            rgb[ch] += drift if rgb[ch] + drift <= 255 else -drift
+        alpha = 0.5 if entry["family"] in clear else 1.0
+        face = sphere_face((0, 0, 20), 20, segs, (rgb[0], rgb[1], rgb[2]), alpha)
+        x, y = 60.0 * (i % columns), 60.0 * (i // columns)
+        parts.append(Part(str(entry["key"]), [face], translation=(x, y, 0)))
+    return parts
+
+
+def rk04_resized(detail: str = "medium") -> list[Part]:
+    """STAND-IN for RK-04 re-exported after a dimension change: same part names, a longer arm."""
+    return rk04(detail, arm_length=RK04_RESIZED_ARM_LENGTH)
+
+
+def rk06_untagged(detail: str = "medium") -> list[Part]:
+    """STAND-IN for RK-06: a student-style model in default and hand-picked colors, none a palette color."""
+    segs = DETAIL_SEGMENTS[detail]
+    c = RK06_UNTAGGED_COLORS
+    return [
+        Part("Part 1", box_faces((100, 60, 10), (0, 0, 0), *c["Part 1"])),
+        Part("Part 2", box_faces((20, 20, 40), (0, 0, 10), *c["Part 2"]), translation=(10, 10, 0)),
+        Part("Wheel <1>", [sphere_face((70, 30, 30), 20, segs, *c["Wheel <1>"])]),
+        Part("Bumper", box_faces((100, 6, 14), (0, -6, 0), *c["Bumper"])),
+        Part("Logo plate", box_faces((30, 2, 20), (35, 60, 10), *c["Logo plate"])),
+        Part("Cover", box_faces((40, 30, 3), (5, 20, 50), *c["Cover"])),
+    ]
+
+
+def rk05_lite(detail: str = "coarse", count: int = 300) -> list[Part]:
+    """STAND-IN for RK-05, scaled down: ``count`` parts of an FTC-style drivetrain in vendor-ish colors.
+
+    A channel frame, four wheels with motors and hubs, two servos, a control hub, then standoffs
+    and screws up to ``count``. A few hundred triangles per part at most. S8 and S9 numbers still
+    need the real 300+ part RK-05 (and spikes/s9/robotgen.py is the heavier synthetic robot)."""
+    if count < 20:
+        raise ValueError("rk05_lite needs at least 20 parts")
+    segs = DETAIL_SEGMENTS[detail]
+    v = VENDORISH_RGB
+    frame = [((432, 48, 48), (0, 0, 0)), ((432, 48, 48), (0, 288, 0)), ((48, 240, 48), (0, 48, 0))]
+    frame.append(((48, 240, 48), (384, 48, 0)))
+    parts = [Part(f"1120 U-Channel <{i + 1}>", box_faces(size, o, v["channel"])) for i, (size, o) in enumerate(frame)]
+    for i, (x, y) in enumerate([(48.0, -30.0), (384.0, -30.0), (48.0, 366.0), (384.0, 366.0)]):
+        inward = 60.0 if y < 0 else -60.0
+        parts += [
+            Part(f"96mm Mecanum Wheel <{i + 1}>", cylinder_faces((0, 0, 0), 48, 38, segs * 2, v["wheel"]), (x, y, 0)),
+            Part(
+                f"Yellow Jacket Motor <{i + 1}>",
+                cylinder_faces((0, 0, 0), 18, 110, segs, v["motor"]),
+                (x, y + inward, 10),
+            ),
+            Part(f"Hub <{i + 1}>", cylinder_faces((0, 0, 0), 16, 12, segs, v["hub"]), (x, y, 38)),
+        ]
+    for i in range(2):
+        parts.append(
+            Part(f"Torque Servo <{i + 1}>", box_faces((40, 20, 38), (0, 0, 0), v["servo"]), (150 + 100 * i, 150, 48))
+        )
+    parts.append(Part("Control Hub <1>", box_faces((143, 103, 23), (0, 0, 0), v["control_hub"]), (144, 60, 48)))
+    standoffs = screws = 0
+    while len(parts) < count:
+        k = len(parts)
+        at = (12.0 + (k * 37) % 408, 12.0 + (k * 53) % 312, 48.0)
+        if k % 5 == 0:
+            standoffs += 1
+            faces = cylinder_faces((0, 0, 0), 4, 32, 6, v["standoff"])
+            parts.append(Part(f"Standoff M4 x 32 <{standoffs}>", faces, at))
+        else:
+            screws += 1
+            faces = cylinder_faces((0, 0, 0), 3.5, 4, segs, v["screw"])
+            parts.append(Part(f"Socket head cap screw M4 x 8 <{screws}>", faces, at))
+    return parts[:count]
+
+
+STANDINS: dict[str, tuple[str, Callable[[], list[Part]]]] = {
+    "RK-02-standin": ("RK-02 full sampler: one swatch per palette color", rk02_palette_sampler),
+    "RK-04-standin": ("RK-04 pivot arm assembly, arm 120 mm", rk04),
+    "RK-04-standin-resized": ("RK-04 re-exported after a dimension change: arm 150 mm", rk04_resized),
+    "RK-05-lite-standin": ("RK-05 scaled down to 300 parts in vendor-ish colors", rk05_lite),
+    "RK-06-standin": ("RK-06 untagged student model, no palette colors", rk06_untagged),
+}
+"""Stand-in name -> (what it stands in for, builder). SYNTHETIC: replace with Bill's exports."""
+
+
+def part_records(parts: list[Part]) -> list[dict[str, Any]]:
+    """Mesh-bearing parts in scene order, as the booth lists them: name, colors, alpha, triangles."""
+    out: list[dict[str, Any]] = []
+
+    def walk(p: Part) -> None:
+        if p.faces:
+            out.append(
+                {
+                    "name": p.name or "",
+                    "colors": sorted({"#{:02x}{:02x}{:02x}".format(*f.color) for f in p.faces}),
+                    "alpha": min(f.alpha for f in p.faces),
+                    "triangles": sum(len(f.indices) // 3 for f in p.faces),
+                }
+            )
+        for c in p.children:
+            walk(c)
+
+    for p in parts:
+        walk(p)
+    return out
+
+
+def write_standin_set(folder: Path, *, up: str = "yup") -> dict[str, Path]:
+    """Write every stand-in GLB and ``standins.json``, the manifest the acceptance tests read.
+
+    Y up by default, the booth's provisional rule until S1 writes shared/glb/GLB.md. The manifest
+    lists each file's parts (name, colors, alpha, triangles) and, for RK-02, each swatch's palette
+    entry. Returns stand-in name -> path, plus "manifest"."""
+    folder.mkdir(parents=True, exist_ok=True)
+    palette = {str(e["key"]): e for e in _library()["palette"]}
+    files: dict[str, Any] = {}
+    paths: dict[str, Path] = {}
+    for name, (desc, builder) in STANDINS.items():
+        parts = builder()
+        paths[name] = write_glb(folder / f"{name}.glb", parts, up=up, generator=STANDIN_GENERATOR)
+        records = part_records(parts)
+        if name == "RK-02-standin":
+            for r in records:
+                e = palette[r["name"]]
+                r["palette"] = {k: e[k] for k in ("key", "family", "tint", "level")}
+        files[name] = {
+            "file": paths[name].name,
+            "standsInFor": desc,
+            "triangles": sum(r["triangles"] for r in records),
+            "parts": records,
+        }
+    manifest = {
+        "synthetic": True,
+        "note": "SYNTHETIC STAND-INS written by shared/glb/tools/synth.py. Replace with Bill's real Onshape exports.",
+        "generator": STANDIN_GENERATOR,
+        "up": up,
+        "files": files,
+    }
+    paths["manifest"] = folder / "standins.json"
+    paths["manifest"].write_text(json.dumps(manifest, indent=2) + "\n")
+    return paths
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) != 1:
-        print("usage: synth.py OUTPUT_FOLDER", file=sys.stderr)
+    if len(argv) == 2 and argv[0] == "--standins":
+        paths = write_standin_set(Path(argv[1]))
+        print(f"wrote {len(paths) - 1} SYNTHETIC stand-in GLBs and standins.json to {argv[1]}")
+        return 0
+    if len(argv) != 1 or argv[0].startswith("-"):
+        print("usage: synth.py OUTPUT_FOLDER | synth.py --standins OUTPUT_FOLDER", file=sys.stderr)
         return 2
     paths = write_fixture_set(Path(argv[0]), tuple(FIXTURES))
     print(f"wrote {len(paths)} synthetic GLBs to {argv[0]}")
