@@ -19,6 +19,7 @@ from renderq.onshape import make_client, make_ledger
 from renderq.onshape.client import plan_link_job
 from renderq.onshape.keys import ApiKeys, delete_keys, store_keys
 from renderq.onshape.links import DocRef, parse_link
+from renderq.pairing import find_sidecar, single_glb_in_folder
 from renderq.pipeline import Pipeline, StageError, job_age_cutoff
 from renderq.presets import Presets, load_presets
 from renderq.queue import JobQueue
@@ -75,41 +76,6 @@ def doctor() -> None:
 
 
 # -- intake -----------------------------------------------------------------------------------
-
-
-_SIDECAR = ".renderbooth.json"
-# Browsers add " (1)", " (2)", … when a file of the same name is already in Downloads.
-_DUPLICATE_SUFFIX = re.compile(r" \(\d+\)$")
-
-
-def _base_stem(stem: str) -> str:
-    return _DUPLICATE_SUFFIX.sub("", stem)
-
-
-def find_sidecar(glb: Path, single_in_folder: bool) -> Path | None:
-    """The booth names a setup file after its GLB (Name.glb -> Name.renderbooth.json).
-
-    Exact names win. Next, a browser's duplicate suffix on either file is ignored
-    ("Name (1).renderbooth.json" pairs with "Name.glb"), but only when exactly one setup file
-    matches that way. Last, a folder with one GLB pairs with its only setup file.
-    """
-    for cand in (glb.with_suffix(_SIDECAR), glb.with_name(glb.name + _SIDECAR)):
-        if cand.is_file():
-            return cand
-    base = _base_stem(glb.stem)
-    near = [
-        p
-        for p in sorted(glb.parent.glob("*" + _SIDECAR))
-        if p.is_file() and _base_stem(p.name[: -len(_SIDECAR)]) == base
-    ]
-    if len(near) == 1:
-        return near[0]
-    if single_in_folder:
-        loose = sorted(glb.parent.glob("*.renderbooth.json")) + [glb.parent / ".renderbooth.json"]
-        loose = [p for p in loose if p.is_file()]
-        if len(loose) == 1:
-            return loose[0]
-    return None
 
 
 def spec_for_glb(
@@ -225,7 +191,7 @@ def add_glb(
     if not files:
         raise fail(f"no .glb files in {path}")
     for glb in files:
-        single = sum(1 for p in glb.parent.iterdir() if p.suffix.lower() == ".glb") == 1
+        single = single_glb_in_folder(glb)
         try:
             spec = spec_for_glb(
                 glb,

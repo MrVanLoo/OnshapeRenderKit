@@ -9,12 +9,16 @@ from __future__ import annotations
 
 import math
 from collections.abc import Collection, Mapping, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from renderq.generated.materials import LIBRARY, MATERIALS_SHA256, Family
 from renderq.glb import base_color
-from renderq.models import MaterialOverride
 from renderq.resolver import RenderTag, Resolution, Resolver, ResolverInput, to_srgb8
+
+if TYPE_CHECKING:
+    # Type-only: shading stays standard-library-only at runtime, so student-blender/ can vendor it
+    # into Blender's Python, which has no pydantic. Any object with family, tint and level works.
+    from renderq.models import MaterialOverride
 
 FAMILIES: dict[str, Family] = {f["id"]: f for f in LIBRARY["families"]}
 

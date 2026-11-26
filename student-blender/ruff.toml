@@ -1,0 +1,4 @@
+# Lint student-blender/ with the render queue's ruff settings (line length, rule set).
+#   uv run --project render-queue ruff check student-blender
+extend = "../render-queue/pyproject.toml"
+extend-exclude = ["render_kit/_vendor", "dist"]
