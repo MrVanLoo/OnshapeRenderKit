@@ -689,11 +689,17 @@ def override_for(obj: Any, parts: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def apply_materials(
-    meshes: list[Any], resolved: dict[str, Any], wood: dict[str, WoodSet] | None = None
+    meshes: list[Any],
+    resolved: dict[str, Any],
+    wood: dict[str, WoodSet] | None = None,
+    key_counts: dict[str, int] | None = None,
 ) -> tuple[dict[str, int], dict[Any, dict[int, WoodSet]]]:
     """Assign materials. Returns use counts per label, and per object the wood set of each
-    textured material slot (for apply_wood_uvs)."""
+    textured material slot (for apply_wood_uvs). `key_counts`, if given, gets use counts per
+    resolved.json spec key ("fallback:<color key>" for a color missing from resolved.json), so the
+    contact sheet's legend lists exactly the materials that rendered."""
     wood = wood or {}
+    key_counts = key_counts if key_counts is not None else {}
     by_color: dict[str, Any] = resolved["byColor"]
     parts: dict[str, Any] = resolved["parts"]
     built: dict[str, Any] = {}
@@ -709,6 +715,8 @@ def apply_materials(
         if cache_key not in built:
             built[cache_key] = build_material(spec, rgb, wood_for(spec))
         counts[spec["label"]] = counts.get(spec["label"], 0) + 1
+        used_key = spec["key"] if rgb is None else "fallback:" + color_key((*rgb, 1.0))
+        key_counts[used_key] = key_counts.get(used_key, 0) + 1
         return built[cache_key]
 
     for obj in meshes:
@@ -1041,7 +1049,8 @@ def main(job_path: str) -> int:
     t = time.monotonic()
     texture_dir = job.get("textureDir") or os.path.join(out_dir, "textures")
     wood, wood_notes = prepare_wood(job.get("textures", {}), texture_dir)
-    info["materialCounts"], wood_slots = apply_materials(meshes, job["materials"], wood)
+    info["materialKeys"] = {}
+    info["materialCounts"], wood_slots = apply_materials(meshes, job["materials"], wood, info["materialKeys"])
     info["wood"] = {
         "textures": sorted(wood),
         "fallbacks": wood_notes,
@@ -1129,6 +1138,8 @@ def main(job_path: str) -> int:
         root.rotation_euler = (0.0, 0.0, 0.0)
         info["turntable"] = {
             "frames": int(tt["frames"]),
+            # The model's spin per frame: 0 first, one step short of 360 last, so the MP4 loops.
+            "anglesDeg": turntable_angles(int(tt["frames"])),
             "frameSeconds": frame_secs,
             "background": tt_mode,
             "dof": False,

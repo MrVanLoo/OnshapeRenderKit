@@ -16,14 +16,17 @@ const chromium = {
 };
 // Playwright's WebKit build: the engine under Safari, not Safari itself (README, "Browsers").
 const webkit = { ...devices['Desktop Safari'] };
-// The smoke and feature tests run on both engines. env-compare is a Chromium-only measurement.
-const bothEngines = /(smoke|features|a11y)\.spec\.ts$/;
+// The smoke, feature, acceptance and accessibility tests run on both engines. env-compare is a
+// Chromium-only measurement.
+const bothEngines = /(smoke|features|acceptance|a11y)\.spec\.ts$/;
 
 // Every test runs against both production builds: dist/ through `vite preview`, and the
 // single-file dist-single/booth.html opened from disk. Smoke and feature tests also run in
 // WebKit. Install the browsers once with `pnpm exec playwright install chromium webkit`.
 export default defineConfig({
   testDir: 'e2e',
+  // Writes the synthetic fixture stand-ins (shared/glb/tools/synth.py --standins) with uv.
+  globalSetup: './e2e/global-setup.ts',
   timeout: 180_000,
   expect: { timeout: 90_000 },
   fullyParallel: false,

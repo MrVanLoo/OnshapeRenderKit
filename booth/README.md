@@ -36,11 +36,35 @@ renders, default 32) and `BOOTH_E2E_OUT=/dir` (copies the saved PNGs there). `e2
 is opt-in; its header has the commands. `BOOTH_E2E_PORT=4391` moves the preview server off 4317, so
 two checkouts can run e2e at the same time.
 
+## Development site (GitHub Pages)
+
+`.github/workflows/pages.yml` publishes the booth to <https://mrvanloo.github.io/OnshapeRenderKit/>
+on every push to main, and on demand from the Actions tab (Run workflow). The site has a landing
+page that links to the multi-file build (`dist/`) and the single-file build (`booth.html`).
+`scripts/pages-site.mjs` assembles it. Both builds use Vite's relative base (`./`), so they work
+under the `/OnshapeRenderKit/` subpath with the same strict CSP (`connect-src 'none'`) as the
+billvanloo.com release. It is the asset-less build, because CI has no assets-cache: neutral
+environment and flat wood tints.
+
+It's for development only. The school network blocks GitHub Pages for students, so they use the
+booth on billvanloo.com. The repo is private, but on GitHub Pro a Pages site from a private repo is
+publicly visible to anyone with the URL. That's acceptable here because the booth holds no student
+data: student GLBs open from disk and stay in the browser.
+
+To turn it on (once):
+
+1. On GitHub, open the repo's **Settings → Pages**.
+2. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+3. Open **Actions → Pages (development site) → Run workflow** on `main`, or wait for the next merge.
+
+Until Pages is on, the workflow still builds the site, then skips the deploy job and leaves a
+"GitHub Pages is not enabled" warning on the run with these steps.
+
 ## Browsers
 
-Playwright runs the smoke, feature and accessibility tests (`e2e/smoke.spec.ts`, `e2e/features.spec.ts`,
-`e2e/a11y.spec.ts`) in four
-projects: `dist` and `single` in Chromium, `webkit-dist` and `webkit-single` in WebKit. Run one
+Playwright runs the smoke, feature, acceptance and accessibility tests (`e2e/smoke.spec.ts`,
+`e2e/features.spec.ts`, `e2e/acceptance.spec.ts`, `e2e/a11y.spec.ts`) in four projects: `dist` and
+`single` in Chromium, `webkit-dist` and `webkit-single` in WebKit. Run one
 engine with `--project webkit-dist --project webkit-single` (or `--project dist --project single`).
 `e2e/env-compare.spec.ts` stays Chromium-only.
 
@@ -56,6 +80,52 @@ As in Chromium, the tests that need a real GPU (full-size renders, depth of fiel
 (`test.skip(!!process.env.CI, ...)`) and run locally on the M5.
 
 `src/generated/materials.ts` is written by `shared/codegen/gen.py`. Don't edit it.
+
+## Acceptance tests
+
+`e2e/acceptance.spec.ts` checks Component B's acceptance criteria (docs/plan.md) against
+**synthetic stand-ins**, not Bill's fixtures. Before every e2e run, `e2e/global-setup.ts` runs
+`uv run --project render-queue python shared/glb/tools/synth.py --standins booth/e2e/.standins`
+(gitignored), which writes the stand-in GLBs and a `standins.json` manifest of their parts. So
+the e2e run needs uv, like the Python tests; CI's booth job installs it. No GLB is committed.
+
+| Stand-in | Stands in for |
+| --- | --- |
+| `RK-02-standin.glb` | RK-02's full sampler: one sphere per palette color (90), named by palette key; every other one 1 unit off on a channel, acrylic and polycarbonate at alpha 0.5 |
+| `RK-04-standin.glb`, `RK-04-standin-resized.glb` | RK-04's pivot arm assembly, then a re-export after a dimension change: the same part names, the arm 120 → 150 mm |
+| `RK-05-lite-standin.glb` | RK-05, scaled down: 300 parts of an FTC-style drivetrain, about 12k triangles, in made-up goBILDA- and REV-ish colors |
+| `RK-06-standin.glb` | RK-06: a student model in a made-up default gray and hand-picked colors, none a palette color, one part transparent |
+
+| Acceptance criterion | Test (`e2e/acceptance.spec.ts`) | CI |
+| --- | --- | --- |
+| RK-02 loads, and every swatch resolves by palette match with no fallbacks | "RK-02 stand-in loads, and every swatch resolves by palette match with no fallbacks": every row's resolver step is "palette match", and each material is the swatch's own palette color | Yes |
+| RK-06 loads, and every part shows "fallback" with a working override | "RK-06 stand-in loads, and every part shows "fallback" with a working override": every step is "fallback" (transparent parts to the transparent family), a part override, Reset, and an "All this color" override | Yes; the override steps in WebKit only |
+| A saved `.renderbooth.json` reapplies overrides to a re-exported RK-04 after a dimension change | "a saved .renderbooth.json reapplies overrides to the re-exported RK-04 after a dimension change": overrides on RK-04, Save setup, then on a fresh page the setup plus the resized GLB; both overrides reapply and none is unmatched | WebKit only |
+| DevTools shows zero network requests after load, in both builds | "zero network requests after load ...": loads, overrides and saves with every stand-in while sampling; Playwright request and WebSocket listeners on the context, plus the page's own Resource Timing entries, must stay empty. Every other acceptance test checks the same | Yes; in Chromium, loading and sampling only |
+
+Each runs in all four projects (both builds, Chromium and WebKit). None needs a full-size render,
+and locally every step runs everywhere. On CI, Chromium draws WebGL in software (SwiftShader) and
+the preview path tracer keeps the page too busy to answer menus and file drops in time, so there
+the Chromium projects check loading, the resolver column and the network, and leave the
+interactive steps (overrides, Save setup, the RK-04 reapply) to the WebKit projects, which stay
+responsive on CI.
+`shared/glb/tools/test_synth_standins.py` checks the stand-ins themselves with the Python resolver
+(every RK-02 swatch a palette match, every RK-06 part a fallback, only the RK-04 arm's box changed).
+
+**Still needs the real fixtures.** The stand-ins are guesses at Onshape's GLB layout (one node
+per part, one primitive per face, Y up, meters) until spike S1. Once Bill's exports exist, point
+the tests at `fixtures/glb/` (or the fixture cache) instead of the stand-ins and rerun:
+
+- RK-02: that Onshape's export keeps every palette color within the match tolerance (spike S2),
+  and the full sampler from `SwatchBoard.fs` (Phase 2).
+- RK-06: Onshape's real default part colors (the stand-in gray `SYNTH_DEFAULT_RGB` is made up),
+  and that none of them lands on a palette color.
+- RK-04: that a real re-export keeps part names (instance numbers, sub-assembly nesting, the
+  linked part) after a dimension change. The stand-in only changes one box's size.
+- RK-05: vendor colors (`knownCotsColors` stays empty until then), and every performance number.
+- Not covered here at all: saved PNG size and provenance (`smoke.spec.ts`, GPU only), S8's
+  performance targets on an M4 Air, the billvanloo.com release on the school network, the
+  `studio_night` Light disc, and the by-hand Safari check.
 
 ## HDRIs
 

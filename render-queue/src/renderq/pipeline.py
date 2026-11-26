@@ -205,12 +205,12 @@ class Pipeline:
         views = [(v["label"], render / f"{v['id']}.png") for v in bjob["views"]]
         info_path = render / "blender_info.json"
         info: dict[str, Any] = json.loads(info_path.read_text(encoding="utf-8")) if info_path.exists() else {}
-        contact_sheet(
+        sheet = contact_sheet(
             views,
             post / "contact_sheet.png",
             student=job.spec.student,
             date=date,
-            legend=legend(resolved, info.get("materialCounts")),
+            legend=legend(resolved, info.get("materialCounts"), info.get("materialKeys")),
             title=Path(job.spec.source).name,
         )
         tt = bjob.get("turntable")
@@ -249,6 +249,7 @@ class Pipeline:
                     "parts": resolved["parts"],
                 },
                 "gltf": resolved.get("gltf"),
+                "contactSheet": sheet.to_json(),
                 "blender": info,
             },
         )

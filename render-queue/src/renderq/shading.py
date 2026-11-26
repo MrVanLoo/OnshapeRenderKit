@@ -8,7 +8,7 @@ the booth's bounding-box hash for unnamed nodes (see shared/glb/GLB.md once it e
 from __future__ import annotations
 
 import math
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from renderq.generated.materials import LIBRARY, MATERIALS_SHA256, Family
@@ -124,14 +124,55 @@ def resolve_gltf(gltf: dict[str, Any], overrides: Mapping[str, MaterialOverride]
     }
 
 
-def legend(resolved: Mapping[str, Any], used_labels: Collection[str] | None = None) -> list[dict[str, Any]]:
-    """Distinct materials for the contact sheet, by label.
+LEGEND_RGB_TOLERANCE = 2
+"""sRGB8 steps per channel within which two swatches of one label count as the same color (export
+float drift, as in render_job.nearest_key)."""
 
-    `used_labels` (from Blender's blender_info.json) drops colors that overrides replaced.
+
+def _hex(rgb: Sequence[int]) -> str:
+    return "#{:02X}{:02X}{:02X}".format(*(int(c) for c in rgb[:3]))
+
+
+def legend(
+    resolved: Mapping[str, Any],
+    used_labels: Collection[str] | None = None,
+    used_keys: Collection[str] | None = None,
+) -> list[dict[str, Any]]:
+    """The contact sheet's material legend: one swatch per material that rendered.
+
+    A material is a label plus its swatch color, so the fallback plastic in three different part
+    colors gives three swatches; when one label has several swatches, each `text` adds the color's
+    hex so they read apart. Colors within LEGEND_RGB_TOLERANCE of each other merge.
+
+    `used_keys` (blender_info.json `materialKeys`: resolved.json spec keys, plus "fallback:<key>"
+    for colors Blender found outside resolved.json) keeps exactly the materials that rendered.
+    Without it, `used_labels` (`materialCounts`, from older renders) filters by label only.
     """
-    seen: dict[str, dict[str, Any]] = {}
-    for spec in list(resolved["byColor"].values()) + list(resolved["parts"].values()):
-        if used_labels is not None and spec["label"] not in used_labels:
+    specs: list[dict[str, Any]] = list(resolved["byColor"].values()) + list(resolved["parts"].values())
+    if used_keys is not None:
+        keep = set(used_keys)
+        specs = [s for s in specs if s["key"] in keep]
+        fb = resolved.get("fallback")
+        for key in sorted(k for k in keep if k.startswith("fallback:")):
+            if fb is None:
+                continue
+            hx = key.split(":", 1)[1]
+            rgb = [int(hx[i : i + 2], 16) for i in (0, 2, 4)]
+            specs.append({**fb, "key": key, "rgb": rgb})
+    elif used_labels is not None:
+        specs = [s for s in specs if s["label"] in used_labels]
+
+    by_label: dict[str, list[dict[str, Any]]] = {}
+    for spec in specs:
+        rgb = [int(c) for c in spec["rgb"]]
+        swatches = by_label.setdefault(str(spec["label"]), [])
+        if any(max(abs(a - b) for a, b in zip(rgb, s["rgb"], strict=True)) <= LEGEND_RGB_TOLERANCE for s in swatches):
             continue
-        seen.setdefault(spec["label"], {"label": spec["label"], "rgb": spec["rgb"], "step": spec["step"]})
-    return sorted(seen.values(), key=lambda s: str(s["label"]))
+        swatches.append({"label": spec["label"], "rgb": rgb, "step": spec["step"]})
+    out: list[dict[str, Any]] = []
+    for label in sorted(by_label):
+        swatches = sorted(by_label[label], key=lambda s: s["rgb"])
+        for s in swatches:
+            s["text"] = label if len(swatches) == 1 else f"{label} {_hex(s['rgb'])}"
+        out.extend(swatches)
+    return out

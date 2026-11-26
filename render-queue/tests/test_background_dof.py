@@ -280,7 +280,8 @@ def test_contact_sheet_puts_transparent_stills_on_white(tmp_path: Path) -> None:
     rgba = Image.new("RGBA", (160, 90), (0, 0, 0, 0))
     rgba.paste((200, 30, 30, 255), (60, 30, 100, 60))
     rgba.save(still)
-    sheet_path = contact_sheet([("Hero", still)], tmp_path / "sheet.png", student="S", date="2026-11-25", legend=[])
+    sheet = contact_sheet([("Hero", still)], tmp_path / "sheet.png", student="S", date="2026-11-25", legend=[])
+    sheet_path = sheet.path
     with Image.open(sheet_path) as sheet:
         assert sheet.mode == "RGB"
         # Cell top-left corner (PAD, header): the still's transparent corner, now white.

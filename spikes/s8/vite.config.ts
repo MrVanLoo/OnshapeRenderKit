@@ -44,6 +44,15 @@ export default defineConfig(({ mode }) => {
       assetsInlineLimit: single ? 100_000_000 : 4096,
       // the polyfill fetch()es module preloads, which the CSP forbids
       modulePreload: { polyfill: false },
+      rollupOptions: {
+        onwarn(warning, warn) {
+          // three-mesh-bvh 0.9.18's webgpu/index.js re-exports two different closestPointToTriangle
+          // functions. Nothing here imports that name (the library's own modules import it from its
+          // file directly), so the bundler dropping it from the index is harmless. Gone with 0.10.
+          if (warning.code === 'NAMESPACE_CONFLICT' && /three-mesh-bvh/.test(warning.message)) return;
+          warn(warning);
+        },
+      },
     },
     plugins: single ? [devCsp, viteSingleFile(), renameSingle(outDir)] : [devCsp],
     test: {
