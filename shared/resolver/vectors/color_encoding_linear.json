@@ -1,0 +1,82 @@
+{
+  "description": "colorEncoding linear (the glTF spec, today's default): the same inputs as color_encoding_srgb_in_linear.json read as linear floats and converted to sRGB. Shows what goes wrong if Onshape actually writes 8-bit sRGB / 255: colors come out lighter and miss palette entries that the other reading hits.",
+  "kind": "resolve",
+  "colorEncoding": "linear",
+  "cases": [
+    {
+      "name": "Skadis board material reads as 248, 240, 215 and falls back",
+      "input": {
+        "baseColorFactor": [0.941176, 0.87451, 0.678431, 1.0]
+      },
+      "expected": {
+        "family": "plastic_satin",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [248, 240, 215],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "Skadis board as float32 from the GLB reads the same",
+      "input": {
+        "baseColorFactor": [0.9411764740943909, 0.8745098114013672, 0.6784313917160034, 1.0]
+      },
+      "expected": {
+        "family": "plastic_satin",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [248, 240, 215],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "anodized red written as 8-bit / 255 reads as 212, 102, 112 and misses the palette",
+      "input": {
+        "baseColorFactor": [0.658824, 0.133333, 0.160784, 1.0]
+      },
+      "expected": {
+        "family": "plastic_satin",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [212, 102, 112],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "anodized red written as linear still matches",
+      "input": {
+        "baseColorFactor": [0.391572, 0.015996, 0.022174, 1.0]
+      },
+      "expected": {
+        "family": "al_anodized",
+        "tint": "red",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "al_anodized.red",
+        "rgb": [168, 34, 41],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "RK-02 S7 translucent green written as 8-bit / 255 reads as 133, 208, 160",
+      "input": {
+        "baseColorFactor": [0.235294, 0.627451, 0.352941, 0.4]
+      },
+      "expected": {
+        "family": "acrylic",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [133, 208, 160],
+        "alpha": 0.4
+      }
+    }
+  ]
+}

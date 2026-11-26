@@ -1,0 +1,63 @@
+{
+  "description": "colorEncoding srgb-in-linear with a test-only COTS entry at the Skadis board's Onshape color: knownCotsColors and reservedColors hold 8-bit sRGB as Onshape shows it, so they are compared with the raw reading. Under 'linear' the same board would read 248, 240, 215.",
+  "kind": "resolve",
+  "colorEncoding": "srgb-in-linear",
+  "libraryOverrides": {
+    "knownCotsColors": [
+      {
+        "vendor": "Test vendor",
+        "label": "Skadis board as Onshape shows it (test only)",
+        "rgb": [240, 223, 173],
+        "family": "plywood_birch",
+        "tint": null
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "Skadis board hits the COTS entry",
+      "input": {
+        "baseColorFactor": [0.941176, 0.87451, 0.678431, 1.0]
+      },
+      "expected": {
+        "family": "plywood_birch",
+        "tint": "natural",
+        "level": null,
+        "step": "cots_color",
+        "paletteKey": null,
+        "rgb": [240, 223, 173],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "Skadis board as float32 hits it too",
+      "input": {
+        "baseColorFactor": [0.9411764740943909, 0.8745098114013672, 0.6784313917160034, 1.0]
+      },
+      "expected": {
+        "family": "plywood_birch",
+        "tint": "natural",
+        "level": null,
+        "step": "cots_color",
+        "paletteKey": null,
+        "rgb": [240, 223, 173],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "the linear reading's 248, 240, 215, written raw, is 42 away and falls back",
+      "input": {
+        "baseColorFactor": [0.972549, 0.941176, 0.843137, 1.0]
+      },
+      "expected": {
+        "family": "plastic_satin",
+        "tint": null,
+        "level": null,
+        "step": "fallback",
+        "paletteKey": null,
+        "rgb": [248, 240, 215],
+        "alpha": 1.0
+      }
+    }
+  ]
+}

@@ -10,16 +10,17 @@
     "$schema": { "type": "string" },
     "schemaVersion": { "const": 1 },
     "paletteRules": {
-      "description": "Numbers codegen and both resolvers read. minSeparation is the smallest allowed max-channel distance between two palette colors; it must exceed 2 x matchTolerance so match windows never overlap.",
+      "description": "Rules codegen and both resolvers read. minSeparation is the smallest allowed max-channel distance between two palette colors; it must exceed 2 x matchTolerance so match windows never overlap. colorEncoding says how the resolvers read a glTF baseColorFactor: 'linear' (the glTF spec: convert linear to 8-bit sRGB) or 'srgb-in-linear' (the floats are already sRGB / 255: scale and round, no conversion). See shared/resolver/RESOLVER.md, 'Color encoding'.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["matchTolerance", "minSeparation", "channelMin", "channelMax", "maxNudge"],
+      "required": ["matchTolerance", "minSeparation", "channelMin", "channelMax", "maxNudge", "colorEncoding"],
       "properties": {
         "matchTolerance": { "type": "integer", "minimum": 0, "maximum": 8 },
         "minSeparation": { "type": "integer", "minimum": 1, "maximum": 32 },
         "channelMin": { "type": "integer", "minimum": 1, "maximum": 127 },
         "channelMax": { "type": "integer", "minimum": 128, "maximum": 254 },
-        "maxNudge": { "type": "integer", "minimum": 0, "maximum": 64 }
+        "maxNudge": { "type": "integer", "minimum": 0, "maximum": 64 },
+        "colorEncoding": { "enum": ["linear", "srgb-in-linear"] }
       }
     },
     "tintSets": {

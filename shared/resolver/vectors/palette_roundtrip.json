@@ -1,7 +1,8 @@
 {
-  "description": "Every palette color round trips through a linear baseColorFactor to a palette match. Written by shared/resolver/tools/palette_vectors.py; do not edit by hand.",
+  "description": "Every palette color round trips through a linear baseColorFactor (glTF spec) to a palette match. Written by shared/resolver/tools/palette_vectors.py; do not edit by hand.",
   "kind": "resolve",
-  "materialsSha256": "9f737238e956a4a7f8b43ec1b36e1b333fa98e5c92ab7c66da060856971603d6",
+  "colorEncoding": "linear",
+  "materialsSha256": "6bc641716cf049069169ed914325f8f7a117cabc9cfdab594d9f552f541b9735",
   "cases": [
     {
       "name": "al_machined.natural",

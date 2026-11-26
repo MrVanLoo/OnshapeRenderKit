@@ -1,0 +1,47 @@
+{
+  "description": "colorEncoding srgb-in-linear conversion alone: v = floor(clamp(f, 0, 1) * 255 + 0.5), no curve. 'linear' here is the baseColorFactor as written, whatever it encodes.",
+  "kind": "srgb",
+  "colorEncoding": "srgb-in-linear",
+  "cases": [
+    {
+      "name": "black",
+      "linear": [0, 0, 0],
+      "srgb8": [0, 0, 0]
+    },
+    {
+      "name": "white",
+      "linear": [1, 1, 1],
+      "srgb8": [255, 255, 255]
+    },
+    {
+      "name": "Skadis board, six decimals as in the material name",
+      "linear": [0.941176, 0.87451, 0.678431],
+      "srgb8": [240, 223, 173]
+    },
+    {
+      "name": "Skadis board, float32",
+      "linear": [0.9411764740943909, 0.8745098114013672, 0.6784313917160034],
+      "srgb8": [240, 223, 173]
+    },
+    {
+      "name": "half rounds up to 128",
+      "linear": [0.5, 0.5, 0.5],
+      "srgb8": [128, 128, 128]
+    },
+    {
+      "name": "just under half is 127",
+      "linear": [0.499, 0.499, 0.499],
+      "srgb8": [127, 127, 127]
+    },
+    {
+      "name": "no curve in the dark end",
+      "linear": [0.001, 0.0031308, 0.002],
+      "srgb8": [0, 1, 1]
+    },
+    {
+      "name": "clamps below 0 and above 1",
+      "linear": [-0.1, 1.2, 0.0],
+      "srgb8": [0, 255, 0]
+    }
+  ]
+}

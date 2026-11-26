@@ -1,6 +1,7 @@
 // Material resolver. Spec: shared/resolver/RESOLVER.md. Must pass shared/resolver/vectors/.
 import {
   LIBRARY,
+  type ColorEncoding,
   type CotsColor,
   type Family,
   type MaterialLibrary,
@@ -46,6 +47,39 @@ export function toSrgb8(linear: readonly number[]): Rgb {
   return [linearToSrgb8(linear[0] ?? 0), linearToSrgb8(linear[1] ?? 0), linearToSrgb8(linear[2] ?? 0)];
 }
 
+export const COLOR_ENCODINGS: readonly ColorEncoding[] = ['linear', 'srgb-in-linear'];
+
+/** A float that is already sRGB / 255: clamp, scale, round half up. No curve. */
+export function unitTo8bit(value: number): number {
+  return Math.min(255, Math.max(0, Math.floor(Math.min(1, Math.max(0, value)) * 255 + 0.5)));
+}
+
+/**
+ * The part's 8-bit sRGB color from baseColorFactor, read per paletteRules.colorEncoding.
+ * 'linear' follows the glTF spec (linear floats, converted). 'srgb-in-linear' reads the floats as
+ * 8-bit sRGB / 255, which is what Onshape may write (docs/spikes/S1.md, Skadis board).
+ */
+export function partColor(baseColorFactor: readonly number[], encoding: ColorEncoding): Rgb {
+  if (encoding === 'linear') return toSrgb8(baseColorFactor);
+  if (encoding === 'srgb-in-linear') {
+    return [unitTo8bit(baseColorFactor[0] ?? 0), unitTo8bit(baseColorFactor[1] ?? 0), unitTo8bit(baseColorFactor[2] ?? 0)];
+  }
+  throw new Error(`unknown colorEncoding ${String(encoding)}, expected one of ${COLOR_ENCODINGS.join(', ')}`);
+}
+
+/**
+ * Inverse of partColor for one channel: the baseColorFactor float an export carries for 8-bit
+ * `value`. Defaults to the library's encoding, so test inputs follow paletteRules.colorEncoding.
+ */
+export function srgb8ToFactor(value: number, encoding: ColorEncoding = LIBRARY.paletteRules.colorEncoding): number {
+  if (encoding === 'srgb-in-linear') return value / 255;
+  if (encoding === 'linear') {
+    const s = value / 255;
+    return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  }
+  throw new Error(`unknown colorEncoding ${String(encoding)}, expected one of ${COLOR_ENCODINGS.join(', ')}`);
+}
+
 export function isTransparent(alpha: number): boolean {
   return Math.floor(alpha * 255 + 0.5) < 255;
 }
@@ -61,18 +95,31 @@ const OVERRIDABLE = new Set(['onshapeMaterialAliases', 'knownCotsColors']);
 export class Resolver {
   private readonly families: ReadonlyMap<string, Family>;
   private readonly tolerance: number;
+  readonly colorEncoding: ColorEncoding;
 
-  constructor(private readonly lib: MaterialLibrary = LIBRARY) {
+  constructor(
+    private readonly lib: MaterialLibrary = LIBRARY,
+    colorEncoding?: ColorEncoding,
+  ) {
     this.families = new Map(lib.families.map((f) => [f.id, f]));
     this.tolerance = lib.paletteRules.matchTolerance;
+    this.colorEncoding = colorEncoding ?? lib.paletteRules.colorEncoding;
+    if (!COLOR_ENCODINGS.includes(this.colorEncoding)) {
+      throw new Error(`unknown colorEncoding ${String(this.colorEncoding)}, expected one of ${COLOR_ENCODINGS.join(', ')}`);
+    }
   }
 
-  static withOverrides(overrides: Readonly<Record<string, unknown>>): Resolver {
+  /** The part's 8-bit sRGB color, read with this resolver's colorEncoding. */
+  partColor(baseColorFactor: readonly number[]): Rgb {
+    return partColor(baseColorFactor, this.colorEncoding);
+  }
+
+  static withOverrides(overrides: Readonly<Record<string, unknown>>, colorEncoding?: ColorEncoding): Resolver {
     const bad = Object.keys(overrides).filter((k) => !OVERRIDABLE.has(k));
     if (bad.length > 0) {
       throw new Error(`libraryOverrides may only hold onshapeMaterialAliases and knownCotsColors, got ${bad.join(', ')}`);
     }
-    return new Resolver({ ...LIBRARY, ...(overrides as LibraryOverrides) });
+    return new Resolver({ ...LIBRARY, ...(overrides as LibraryOverrides) }, colorEncoding);
   }
 
   private onlyTint(fam: Family): string | null {
@@ -126,7 +173,7 @@ export class Resolver {
 
   resolve(input: ResolverInput): Resolution {
     const bcf = input.baseColorFactor ?? [1, 1, 1, 1];
-    const part = toSrgb8(bcf);
+    const part = this.partColor(bcf);
     const alpha = bcf[3] ?? 1;
     const notes: string[] = [];
 
@@ -181,7 +228,7 @@ export class Resolver {
 
 let defaultResolver: Resolver | null = null;
 
-/** Resolve one primitive against the committed library. */
+/** Resolve one primitive against the committed library, with its paletteRules.colorEncoding. */
 export function resolve(input: ResolverInput): Resolution {
   defaultResolver ??= new Resolver();
   return defaultResolver.resolve(input);
