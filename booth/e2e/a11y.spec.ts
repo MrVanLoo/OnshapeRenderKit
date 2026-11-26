@@ -36,26 +36,35 @@ async function scan(page: Page, label: string): Promise<void> {
   expect(bad, `axe ${label}`).toEqual([]);
 }
 
-for (const scheme of ['light', 'dark'] as const) {
-  test(`axe: no serious or critical violations (${scheme})`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme });
-    const errors = await open(page);
-    await scan(page, `${scheme}-empty`);
+// One page load for both color schemes: emulateMedia restyles the page live. On CI, Chromium
+// draws WebGL in software (SwiftShader), page loads take a minute or more, and with depth of field
+// and the transparent background on the preview keeps it too busy to answer axe in time, so that
+// third scan runs locally and in WebKit only. The DOM it checks is the same in both engines.
+test('axe: no serious or critical violations, light and dark', async ({ page, browserName }) => {
+  test.setTimeout(420_000);
+  const schemes = ['light', 'dark'] as const;
+  const scanBoth = async (label: string): Promise<void> => {
+    for (const scheme of schemes) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await scan(page, `${scheme}-${label}`);
+    }
+  };
+  const errors = await open(page);
+  await scanBoth('empty');
 
+  await loadModel(page);
+  await scanBoth('model');
+
+  if (!(process.env.CI && browserName === 'chromium')) {
     // The controls that only show up with options on: aperture, focus note, transparent note.
-    // Set before loading: once a model is in, CI's software WebGL keeps Chromium too busy
-    // previewing to answer clicks and menus in time (see the DoF test in features.spec.ts).
     await page.getByTestId('dof').check();
     await expect(page.getByTestId('fstop')).toBeVisible();
     await page.getByTestId('background').selectOption('transparent');
     await expect(page.getByTestId('transparent-note')).toBeVisible();
-    await scan(page, `${scheme}-options`);
-
-    await loadModel(page);
-    await scan(page, `${scheme}-model`);
-    expect(errors).toEqual([]);
-  });
-}
+    await scanBoth('options');
+  }
+  expect(errors).toEqual([]);
+});
 
 /** Tabs from the top of the page and returns each stop as "tag:name". */
 async function tabStops(page: Page, n: number): Promise<string[]> {
@@ -109,11 +118,21 @@ test('keyboard: open, the drop-zone button and the canvas are reachable in order
   expect(errors).toEqual([]);
 });
 
-test('labels: every control has an accessible name; the parts table has headers', async ({ page }) => {
+
+// Labels, table headers, live regions and reduced motion share one page load (see above).
+test('names, table headers, live regions and reduced motion', async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors = await open(page);
-  // Options before the model, as in the axe test above.
+
+  // A bad file: the error goes to the alert region.
+  await page.getByTestId('file-input').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') });
+  await expect(page.getByRole('alert')).toContainText('Drop a .glb file');
+
+  // Depth of field before the model: once a model is in, CI's Chromium answers clicks slowly.
   await page.getByTestId('dof').check();
   await loadModel(page);
+
   // A select's name includes its value ("Aperture f/2.8"), so match the start.
   await expect(page.getByLabel(/^Aperture/)).toHaveAttribute('data-testid', 'fstop');
   await expect(page.getByLabel(/^Environment/)).toHaveAttribute('data-testid', 'environment');
@@ -137,28 +156,17 @@ test('labels: every control has an accessible name; the parts table has headers'
       .map((el) => el.outerHTML.slice(0, 120)),
   );
   expect(unnamed).toEqual([]);
-  expect(errors).toEqual([]);
-});
 
-test('live regions: errors are alerts, notes are polite, the sample counter is silent', async ({ page }) => {
-  const errors = await open(page);
-  await page.getByTestId('file-input').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') });
-  await expect(page.getByRole('alert')).toContainText('Drop a .glb file');
-
-  await loadModel(page);
+  // Live regions: the sample counter and progress bar stay silent; the render announcement is
+  // live and empty while previewing (it changes only when a render starts or ends).
   const live = await page.evaluate(() => {
     const inLive = (sel: string): boolean => !!document.querySelector(sel)?.closest('[role=status], [role=alert], [aria-live]');
     return { samples: inLive('[data-testid=samples]'), progress: inLive('progress'), announce: inLive('[data-testid=render-announcement]') };
   });
   expect(live).toEqual({ samples: false, progress: false, announce: true });
-  // Nothing to announce while previewing; the text changes only when a render starts or ends.
   await expect(page.getByTestId('render-announcement')).toHaveText('');
-  expect(errors).toEqual([]);
-});
 
-test('reduced motion: nothing animates', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await open(page);
-  await loadModel(page);
+  // Reduced motion: nothing animates.
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  expect(errors).toEqual([]);
 });

@@ -262,8 +262,10 @@ What is covered and checked automatically:
 
 - **axe-core** with the `wcag2a`, `wcag2aa`, `wcag21a` and `wcag21aa` rules, in light and dark
   color schemes: on the empty booth, after loading a small GLB, and with depth of field and the
-  transparent background on. Any serious or critical violation fails the test; the full results
-  are attached to each test and summarized in the log.
+  transparent background on (that last scan is skipped in Chromium on CI, where software WebGL
+  keeps the page too busy; WebKit on CI and both engines locally still run it). Any serious or
+  critical violation fails the test; the full results are attached to each test and summarized
+  in the log.
 - **Names.** Every control has a label: selects, checkboxes, sliders (with `aria-valuetext` such as
   "50 mm"), the aperture (f-stop) select, the color input, the progress bar, the file input
   ("Open GLB or setup…"), and the part list's family, tint and brightness selects, which name
