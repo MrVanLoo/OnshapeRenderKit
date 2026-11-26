@@ -126,5 +126,11 @@ names, RK-03-style face colors and a 0.4-alpha plate, Y-up baked or as a root ro
 millimeters, and the RK-02 swatch colors with exact, off-by-one, and collapsed S4/S5 variants.
 `synth.SYNTH_DEFAULT_RGB` is a made-up stand-in for Onshape's default color.
 
+`synth.py --standins FOLDER` (or `synth.write_standin_set`) writes the **synthetic stand-ins** the
+booth's acceptance tests load until Bill's fixtures exist: an RK-02 palette sampler, RK-04 before
+and after a dimension change, a 300-part RK-05-lite, and an untagged RK-06, plus a
+`standins.json` manifest (booth/README.md, "Acceptance tests"). `test_synth_standins.py` checks
+them. Replace them with the real exports when those arrive.
+
 Lint: `uv run --project render-queue ruff check shared/glb` and
 `uv run --project render-queue ruff format --check shared/glb` (settings in `shared/glb/ruff.toml`).

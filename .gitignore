@@ -14,6 +14,8 @@ __pycache__/
 # Large GLBs stay in the cache, not git
 fixtures/glb/*_fine_*.glb
 test-results/
+# Synthetic fixture stand-ins, written at e2e time by booth/e2e/global-setup.ts
+booth/e2e/.standins/
 playwright-report/
 # Agent worktrees
 .claude/worktrees/
