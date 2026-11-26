@@ -20,30 +20,32 @@ function partEffective(part: PartInfo, overrides: Overrides): { first: Effective
 export function PartList({ parts, overrides, onOverride, onColorOverride }: Props): JSX.Element {
   return (
     <table class="parts" data-testid="part-list">
+      <caption class="visually-hidden">Each part, the material the booth chose, why, and controls to override it</caption>
       <thead>
         <tr>
-          <th>Part</th>
-          <th>Material</th>
-          <th>Why</th>
-          <th>Override</th>
+          <th scope="col">Part</th>
+          <th scope="col">Material</th>
+          <th scope="col">Why</th>
+          <th scope="col">Override</th>
         </tr>
       </thead>
       <tbody>
-        {parts.map((part) => (
-          <PartRow key={part.key} part={part} overrides={overrides} onOverride={onOverride} onColorOverride={onColorOverride} />
+        {parts.map((part, i) => (
+          <PartRow key={part.key} rowId={`part-name-${i}`} part={part} overrides={overrides} onOverride={onOverride} onColorOverride={onColorOverride} />
         ))}
       </tbody>
     </table>
   );
 }
 
-function PartRow({ part, overrides, onOverride, onColorOverride }: { part: PartInfo } & Omit<Props, 'parts'>): JSX.Element {
+function PartRow({ rowId, part, overrides, onOverride, onColorOverride }: { rowId: string; part: PartInfo } & Omit<Props, 'parts'>): JSX.Element {
   const { first, mixed } = partEffective(part, overrides);
   const choice = first.choice;
   const fam = getFamily(choice.family);
   const colors = partColors(part);
   const color = colors[0] ?? '#000000';
   const overridden = overrides.parts[part.key] !== undefined;
+  const label = part.name || 'unnamed part';
 
   const set = (c: { family: string; tint?: string | null; level?: string | null }): void => {
     const n = normalizeChoice(c);
@@ -52,15 +54,17 @@ function PartRow({ part, overrides, onOverride, onColorOverride }: { part: PartI
 
   return (
     <tr data-testid="part-row" data-part-key={part.key}>
-      <td>
+      <th scope="row" class="part-cell">
         <span class="swatches">
           {colors.map((c) => (
-            <span key={c} class="swatch" title={c} ref={(el) => el?.style.setProperty('background', c)} />
+            <span key={c} class="swatch" role="img" aria-label={`Color ${c}`} title={c} ref={(el) => el?.style.setProperty('background', c)} />
           ))}
         </span>
-        <span class="part-name">{part.name || '(unnamed part)'}</span>
+        <span class="part-name" id={rowId}>
+          {part.name || '(unnamed part)'}
+        </span>
         <span class="muted"> · {part.triangles.toLocaleString()} tris</span>
-      </td>
+      </th>
       <td data-testid="part-material">{mixed ? `${choiceLabel(choice)} (mixed faces)` : choiceLabel(choice)}</td>
       <td>
         <span class={`step step-${first.source}`} data-testid="part-step">
@@ -69,7 +73,7 @@ function PartRow({ part, overrides, onOverride, onColorOverride }: { part: PartI
       </td>
       <td class="override">
         <select
-          aria-label={`Material family for ${part.name || 'unnamed part'}`}
+          aria-label={`Material family for ${label}`}
           value={choice.family}
           onChange={(e) => set({ family: e.currentTarget.value })}
         >
@@ -80,7 +84,7 @@ function PartRow({ part, overrides, onOverride, onColorOverride }: { part: PartI
           ))}
         </select>
         {fam && fam.tintMode === 'palette' && fam.tints.length > 1 && (
-          <select aria-label="Tint" value={choice.tint ?? ''} onChange={(e) => set({ ...choice, tint: e.currentTarget.value })}>
+          <select aria-label={`Tint for ${label}`} value={choice.tint ?? ''} onChange={(e) => set({ ...choice, tint: e.currentTarget.value })}>
             {choice.tint === null && <option value="">Part's own color</option>}
             {fam.tints.map((t) => (
               <option key={t.id} value={t.id}>
@@ -90,7 +94,7 @@ function PartRow({ part, overrides, onOverride, onColorOverride }: { part: PartI
           </select>
         )}
         {fam?.levels && (
-          <select aria-label="Brightness" value={choice.level ?? ''} onChange={(e) => set({ ...choice, level: e.currentTarget.value })}>
+          <select aria-label={`Brightness for ${label}`} value={choice.level ?? ''} onChange={(e) => set({ ...choice, level: e.currentTarget.value })}>
             {fam.levels.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.label}
@@ -98,11 +102,11 @@ function PartRow({ part, overrides, onOverride, onColorOverride }: { part: PartI
             ))}
           </select>
         )}
-        <button type="button" title={`Use this material for every part colored ${color}`} onClick={() => onColorOverride(color, choice)}>
+        <button type="button" title={`Use this material for every part colored ${color}`} aria-describedby={rowId} onClick={() => onColorOverride(color, choice)}>
           All this color
         </button>
         {overridden && (
-          <button type="button" onClick={() => onOverride(part, null)}>
+          <button type="button" aria-describedby={rowId} onClick={() => onOverride(part, null)}>
             Reset
           </button>
         )}

@@ -51,6 +51,7 @@ function specsFor(model: LoadedModel, overrides: Overrides, flags: MaterialFlags
 
 export function App(): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const boothRef = useRef<Booth | null>(null);
   const flags = useMemo(flagsFromUrl, []);
 
@@ -218,11 +219,27 @@ export function App(): JSX.Element {
     setCamera({ ...camera, dof: { ...camera.dof, focusPoint: point, focusDistanceM: null } });
   };
   const focusM = status?.focusDistanceM ?? null;
+  // Keyboard alternative to dragging: arrows orbit (15° a press), + and - zoom the margin.
+  const onCanvasKey = (e: KeyboardEvent): void => {
+    const step = 50; // pixels of drag; orbit() turns 0.3° per pixel
+    const turn: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    const t = turn[e.key];
+    if (t) {
+      e.preventDefault();
+      setCamera({ ...camera, ...orbit(camera, t[0], t[1]), view: 'custom' });
+    } else if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_') {
+      e.preventDefault();
+      const d = e.key === '-' || e.key === '_' ? 0.1 : -0.1;
+      setCamera({ ...camera, margin: Math.max(-0.5, Math.min(3, camera.margin + d)) });
+    }
+  };
 
   // Rendering.
   const q = qualityPreset(out.quality);
   const rendering = status?.rendering ?? false;
   const prog = status ? progress(status.samples, status.target, status.elapsedMs) : null;
+  // For the live region: changes only when a render starts, finishes or stops, never per sample.
+  const renderAnnouncement = rendering ? (prog?.done ? `Render done at ${prog.target} samples. Save PNG is ready.` : 'Rendering.') : '';
   const startRender = (): void => boothRef.current?.startRender(q.samples);
   const stopRender = (): void => boothRef.current?.stopRender();
   const savePng = (): void => {
@@ -282,7 +299,9 @@ export function App(): JSX.Element {
         <label class="button">
           Open GLB or setup…
           <input
+            ref={fileRef}
             type="file"
+            class="visually-hidden"
             data-testid="file-input"
             accept=".glb,.gltf,model/gltf-binary,.json"
             multiple
@@ -298,238 +317,259 @@ export function App(): JSX.Element {
         <span class="muted">v{BOOTH_VERSION} · nothing leaves this computer</span>
       </header>
 
-      {webglError && <p class="error">{webglError}</p>}
-      {error && <p class="error" data-testid="error">{error}</p>}
-      {loading && <p class="note">Loading…</p>}
-      {preparing && (
-        <p class="note" data-testid="preparing">
-          Preparing model…
-        </p>
-      )}
-      {notes.map((n) => (
-        <p class="note" key={n}>
-          {n}
-        </p>
-      ))}
-
       <main>
-        <section class="viewport">
-          <canvas
-            ref={canvasRef}
-            data-testid="canvas"
-            class={`${transparent ? 'checker' : ''}${camera.dof.enabled ? ' focus-pick' : ''}`}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onWheel={(e) => {
-              e.preventDefault();
-              setCamera({ ...camera, margin: Math.max(-0.5, Math.min(3, camera.margin + e.deltaY * 0.001)) });
-            }}
-          />
-          {!model && <div class="drop-hint">Drop a GLB exported from Onshape here</div>}
-          <div class="progress" data-testid="progress">
-            <progress max={1} value={prog?.fraction ?? 0} />
-            <span data-testid="samples" data-samples={Math.floor(status?.samples ?? 0)}>
-              {Math.floor(prog?.samples ?? 0)} / {prog?.target ?? 0} samples
-            </span>
-            <span class="muted">{rendering ? (prog?.done ? 'done' : formatSeconds(prog?.secondsLeft ?? null)) : 'preview'}</span>
-          </div>
-        </section>
-
-        <aside>
-          {model && (
-            <p data-testid="model-stats">
-              {model.parts.length} parts · {model.triangles.toLocaleString()} triangles
+        {/* Live regions stay in the DOM so screen readers hear what is added to them. */}
+        <div role="alert">
+          {webglError && <p class="error">{webglError}</p>}
+          {error && <p class="error" data-testid="error">{error}</p>}
+        </div>
+        <div role="status">
+          {loading && <p class="note">Loading…</p>}
+          {preparing && (
+            <p class="note" data-testid="preparing">
+              Preparing model…
             </p>
           )}
-
-          <fieldset>
-            <legend>Render</legend>
-            <label>
-              Output
-              <select value={out.id} onChange={(e) => setOut({ ...out, id: e.currentTarget.value })}>
-                {OUTPUTS.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.label} ({o.width}×{o.height})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div class="buttons">
-              {QUALITIES.map((x) => (
-                <button key={x.id} type="button" aria-pressed={x.id === out.quality} onClick={() => setOut({ ...out, quality: x.id })}>
-                  {x.label} {x.samples}
-                </button>
-              ))}
-            </div>
-            <div class="buttons">
-              {rendering ? (
-                <button type="button" onClick={stopRender}>
-                  Stop
-                </button>
-              ) : (
-                <button type="button" class="primary" onClick={startRender} disabled={!model}>
-                  Render
-                </button>
-              )}
-              <button type="button" onClick={savePng} disabled={!model || !rendering}>
-                Save PNG
-              </button>
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend>Camera</legend>
-            <div class="buttons">
-              {VIEWS.map((v) => (
-                <button key={v.id} type="button" aria-pressed={v.id === camera.view} onClick={() => setCamera(defaultCamera(v.id))}>
-                  {v.label}
-                </button>
-              ))}
-            </div>
-            <label>
-              Focal length {camera.focalLengthMm} mm
-              <input type="range" min={18} max={200} step={1} value={camera.focalLengthMm} onInput={(e) => setCamera({ ...camera, focalLengthMm: Number(e.currentTarget.value) })} />
-            </label>
-            <label>
-              Margin {Math.round(camera.margin * 100)}%
-              <input type="range" min={-50} max={100} step={1} value={Math.round(camera.margin * 100)} onInput={(e) => setCamera({ ...camera, margin: Number(e.currentTarget.value) / 100 })} />
-            </label>
-            <label class="check">
-              <input
-                type="checkbox"
-                data-testid="dof"
-                checked={camera.dof.enabled}
-                onChange={(e) => setCamera({ ...camera, dof: { ...camera.dof, enabled: e.currentTarget.checked } })}
-              />
-              Depth of field
-            </label>
-            {camera.dof.enabled && (
-              <>
-                <label>
-                  Aperture
-                  <select
-                    data-testid="fstop"
-                    value={String(camera.dof.fStop)}
-                    onChange={(e) => setCamera({ ...camera, dof: { ...camera.dof, fStop: Number(e.currentTarget.value) } })}
-                  >
-                    {F_STOPS.map((f) => (
-                      <option key={f} value={String(f)}>
-                        f/{f}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <p class="note small" data-testid="focus-note">
-                  Click the model to focus there. Lower f-numbers blur more.
-                  {focusM !== null && (
-                    <>
-                      {' '}
-                      Focus {focusM.toFixed(3)} m, sharp zone about {formatDepth(depthOfFieldM(camera.focalLengthMm, camera.dof.fStop, focusM))}
-                      {camera.dof.focusPoint ? '' : ' (model center)'}.
-                    </>
-                  )}
-                </p>
-                {focusNote && <p class="note small">{focusNote}</p>}
-                {camera.dof.focusPoint && (
-                  <button type="button" onClick={() => setCamera({ ...camera, dof: { ...camera.dof, focusPoint: null, focusDistanceM: null } })}>
-                    Focus on the model center
-                  </button>
-                )}
-              </>
-            )}
-            <p class="muted">Drag the image to orbit.</p>
-          </fieldset>
-
-          <fieldset>
-            <legend>Scene</legend>
-            <label>
-              Environment
-              <select data-testid="environment" value={env.id} onChange={(e) => setEnv(envPresetFor(e.currentTarget.value))}>
-                {ENVIRONMENTS.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.label}
-                    {hdriAvailable(x.hdri) ? '' : ' (neutral)'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {envNote && <p class="note small">{envNote}</p>}
-            <p class="muted small" data-testid="env-encoding" data-encoding={envEncoding}>
-              {envEncoding === 'ultrahdr' ? 'Ultra HDR environment' : envEncoding === 'hdr' ? 'Radiance HDR environment' : 'Neutral environment'}
+          {notes.map((n) => (
+            <p class="note" key={n}>
+              {n}
             </p>
-            <label>
-              Rotate environment {env.rotationDeg}°
-              <input type="range" min={0} max={359} step={1} value={env.rotationDeg} onInput={(e) => setEnv({ ...env, rotationDeg: Number(e.currentTarget.value) })} />
-            </label>
-            <label>
-              Background
-              <select
-                data-testid="background"
-                value={env.background}
-                onChange={(e) =>
-                  setEnv(
-                    // Each mode keeps its own shadow setting (shadowCatcher for the sweep,
-                    // groundShadow for transparent), so switching back and forth loses nothing.
-                    { ...env, background: e.currentTarget.value === 'transparent' ? 'transparent' : 'sweep' },
-                  )
-                }
-              >
-                <option value="sweep">Sweep or environment</option>
-                <option value="transparent">Transparent (PNG)</option>
-              </select>
-            </label>
-            {transparent && (
-              <p class="note small" data-testid="transparent-note">
-                The saved PNG has a see-through background, for slides and posters. The environment still lights the model.
-                {env.groundShadow
-                  ? ' The preview shows the ground; the PNG keeps only its shadow, as see-through black.'
-                  : ' No ground: the model floats, with no shadow.'}
+          ))}
+        </div>
+        <div class="workspace">
+          <section class="viewport" aria-label="Preview">
+            {/* Before the canvas so it comes first in the Tab order; it is drawn on top. */}
+            {!model && (
+              <div class="drop-hint">
+                <p>Drop a GLB exported from Onshape here</p>
+                <button type="button" onClick={() => fileRef.current?.click()}>
+                  Choose a file…
+                </button>
+              </div>
+            )}
+            <canvas
+              ref={canvasRef}
+              data-testid="canvas"
+              tabIndex={0}
+              role="img"
+              aria-label="Render preview. Drag or use the arrow keys to orbit; plus and minus zoom."
+              onKeyDown={onCanvasKey}
+              class={`${transparent ? 'checker' : ''}${camera.dof.enabled ? ' focus-pick' : ''}`}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onWheel={(e) => {
+                e.preventDefault();
+                setCamera({ ...camera, margin: Math.max(-0.5, Math.min(3, camera.margin + e.deltaY * 0.001)) });
+              }}
+            />
+            <div class="progress" data-testid="progress">
+              <progress max={1} value={prog?.fraction ?? 0} aria-label="Render progress" />
+              <span data-testid="samples" data-samples={Math.floor(status?.samples ?? 0)}>
+                {Math.floor(prog?.samples ?? 0)} / {prog?.target ?? 0} samples
+              </span>
+              <span class="muted">{rendering ? (prog?.done ? 'done' : formatSeconds(prog?.secondsLeft ?? null)) : 'preview'}</span>
+              <span role="status" class="visually-hidden" data-testid="render-announcement">
+                {renderAnnouncement}
+              </span>
+            </div>
+          </section>
+
+          <aside>
+            {model && (
+              <p data-testid="model-stats">
+                {model.parts.length} parts · {model.triangles.toLocaleString()} triangles
               </p>
             )}
-            <label class="check">
-              <input
-                type="checkbox"
-                checked={env.backdrop.enabled}
-                disabled={transparent}
-                onChange={(e) => setEnv({ ...env, backdrop: { ...env.backdrop, enabled: e.currentTarget.checked } })}
-              />
-              Backdrop sweep
-            </label>
-            <label>
-              Sweep or ground color
-              <input
-                type="color"
-                value={rgbHex(env.backdrop.rgb)}
-                disabled={transparent || (!env.backdrop.enabled && !env.shadowCatcher)}
-                onInput={(e) => {
-                  const rgb = hexRgb(e.currentTarget.value);
-                  if (rgb) setEnv({ ...env, backdrop: { ...env.backdrop, rgb } });
-                }}
-              />
-            </label>
-            <label class="check" title={env.backdrop.enabled && !transparent ? 'The sweep already catches shadows' : ''}>
-              <input
-                type="checkbox"
-                data-testid="shadow-catcher"
-                checked={transparent ? env.groundShadow : env.shadowCatcher}
-                disabled={env.backdrop.enabled && !transparent}
-                onChange={(e) =>
-                  setEnv(transparent ? { ...env, groundShadow: e.currentTarget.checked } : { ...env, shadowCatcher: e.currentTarget.checked })
-                }
-              />
-              {transparent ? 'Keep the ground shadow' : 'Shadow catcher'}
-            </label>
-          </fieldset>
-        </aside>
-      </main>
 
-      {model && (
-        <section class="part-section">
-          <h2>Parts and materials</h2>
-          <PartList parts={model.parts} overrides={overrides} onOverride={onOverride} onColorOverride={onColorOverride} />
-        </section>
-      )}
+            <fieldset>
+              <legend>Render</legend>
+              <label>
+                Output
+                <select value={out.id} onChange={(e) => setOut({ ...out, id: e.currentTarget.value })}>
+                  {OUTPUTS.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label} ({o.width}×{o.height})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div class="buttons" role="group" aria-label="Quality">
+                {QUALITIES.map((x) => (
+                  <button key={x.id} type="button" aria-pressed={x.id === out.quality} onClick={() => setOut({ ...out, quality: x.id })}>
+                    {x.label} {x.samples}
+                  </button>
+                ))}
+              </div>
+              <div class="buttons">
+                {rendering ? (
+                  <button type="button" onClick={stopRender}>
+                    Stop
+                  </button>
+                ) : (
+                  <button type="button" class="primary" onClick={startRender} disabled={!model}>
+                    Render
+                  </button>
+                )}
+                <button type="button" onClick={savePng} disabled={!model || !rendering}>
+                  Save PNG
+                </button>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Camera</legend>
+              <div class="buttons" role="group" aria-label="View">
+                {VIEWS.map((v) => (
+                  <button key={v.id} type="button" aria-pressed={v.id === camera.view} onClick={() => setCamera(defaultCamera(v.id))}>
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+              <label>
+                Focal length {camera.focalLengthMm} mm
+                <input type="range" min={18} max={200} step={1} aria-valuetext={`${camera.focalLengthMm} mm`} value={camera.focalLengthMm} onInput={(e) => setCamera({ ...camera, focalLengthMm: Number(e.currentTarget.value) })} />
+              </label>
+              <label>
+                Margin {Math.round(camera.margin * 100)}%
+                <input type="range" min={-50} max={100} step={1} aria-valuetext={`${Math.round(camera.margin * 100)}%`} value={Math.round(camera.margin * 100)} onInput={(e) => setCamera({ ...camera, margin: Number(e.currentTarget.value) / 100 })} />
+              </label>
+              <label class="check">
+                <input
+                  type="checkbox"
+                  data-testid="dof"
+                  checked={camera.dof.enabled}
+                  onChange={(e) => setCamera({ ...camera, dof: { ...camera.dof, enabled: e.currentTarget.checked } })}
+                />
+                Depth of field
+              </label>
+              {camera.dof.enabled && (
+                <>
+                  <label>
+                    Aperture
+                    <select
+                      data-testid="fstop"
+                      value={String(camera.dof.fStop)}
+                      onChange={(e) => setCamera({ ...camera, dof: { ...camera.dof, fStop: Number(e.currentTarget.value) } })}
+                    >
+                      {F_STOPS.map((f) => (
+                        <option key={f} value={String(f)}>
+                          f/{f}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p class="note small" data-testid="focus-note">
+                    Focus starts on the model center. Optionally, click the model to focus on another spot. Lower f-numbers blur more.
+                    {focusM !== null && (
+                      <>
+                        {' '}
+                        Focus {focusM.toFixed(3)} m, sharp zone about {formatDepth(depthOfFieldM(camera.focalLengthMm, camera.dof.fStop, focusM))}
+                        {camera.dof.focusPoint ? '' : ' (model center)'}.
+                      </>
+                    )}
+                  </p>
+                  <div role="status">{focusNote && <p class="note small">{focusNote}</p>}</div>
+                  {camera.dof.focusPoint && (
+                    <button type="button" onClick={() => setCamera({ ...camera, dof: { ...camera.dof, focusPoint: null, focusDistanceM: null } })}>
+                      Focus on the model center
+                    </button>
+                  )}
+                </>
+              )}
+              <p class="muted">Drag the image to orbit, or select it and use the arrow keys.</p>
+            </fieldset>
+
+            <fieldset>
+              <legend>Scene</legend>
+              <label>
+                Environment
+                <select data-testid="environment" value={env.id} onChange={(e) => setEnv(envPresetFor(e.currentTarget.value))}>
+                  {ENVIRONMENTS.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.label}
+                      {hdriAvailable(x.hdri) ? '' : ' (neutral)'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {envNote && <p class="note small">{envNote}</p>}
+              <p class="muted small" data-testid="env-encoding" data-encoding={envEncoding}>
+                {envEncoding === 'ultrahdr' ? 'Ultra HDR environment' : envEncoding === 'hdr' ? 'Radiance HDR environment' : 'Neutral environment'}
+              </p>
+              <label>
+                Rotate environment {env.rotationDeg}°
+                <input type="range" min={0} max={359} step={1} aria-valuetext={`${env.rotationDeg} degrees`} value={env.rotationDeg} onInput={(e) => setEnv({ ...env, rotationDeg: Number(e.currentTarget.value) })} />
+              </label>
+              <label>
+                Background
+                <select
+                  data-testid="background"
+                  value={env.background}
+                  onChange={(e) =>
+                    setEnv(
+                      // Each mode keeps its own shadow setting (shadowCatcher for the sweep,
+                      // groundShadow for transparent), so switching back and forth loses nothing.
+                      { ...env, background: e.currentTarget.value === 'transparent' ? 'transparent' : 'sweep' },
+                    )
+                  }
+                >
+                  <option value="sweep">Sweep or environment</option>
+                  <option value="transparent">Transparent (PNG)</option>
+                </select>
+              </label>
+              {transparent && (
+                <p class="note small" data-testid="transparent-note">
+                  The saved PNG has a see-through background, for slides and posters. The environment still lights the model.
+                  {env.groundShadow
+                    ? ' The preview shows the ground; the PNG keeps only its shadow, as see-through black.'
+                    : ' No ground: the model floats, with no shadow.'}
+                </p>
+              )}
+              <label class="check">
+                <input
+                  type="checkbox"
+                  checked={env.backdrop.enabled}
+                  disabled={transparent}
+                  onChange={(e) => setEnv({ ...env, backdrop: { ...env.backdrop, enabled: e.currentTarget.checked } })}
+                />
+                Backdrop sweep
+              </label>
+              <label>
+                Sweep or ground color
+                <input
+                  type="color"
+                  value={rgbHex(env.backdrop.rgb)}
+                  disabled={transparent || (!env.backdrop.enabled && !env.shadowCatcher)}
+                  onInput={(e) => {
+                    const rgb = hexRgb(e.currentTarget.value);
+                    if (rgb) setEnv({ ...env, backdrop: { ...env.backdrop, rgb } });
+                  }}
+                />
+              </label>
+              <label class="check" title={env.backdrop.enabled && !transparent ? 'The sweep already catches shadows' : ''}>
+                <input
+                  type="checkbox"
+                  data-testid="shadow-catcher"
+                  checked={transparent ? env.groundShadow : env.shadowCatcher}
+                  disabled={env.backdrop.enabled && !transparent}
+                  onChange={(e) =>
+                    setEnv(transparent ? { ...env, groundShadow: e.currentTarget.checked } : { ...env, shadowCatcher: e.currentTarget.checked })
+                  }
+                />
+                {transparent ? 'Keep the ground shadow' : 'Shadow catcher'}
+              </label>
+            </fieldset>
+          </aside>
+        </div>
+
+        {model && (
+          <section class="part-section" aria-labelledby="parts-heading">
+            <h2 id="parts-heading">Parts and materials</h2>
+            <PartList parts={model.parts} overrides={overrides} onOverride={onOverride} onColorOverride={onColorOverride} />
+          </section>
+        )}
+      </main>
     </div>
   );
 }
