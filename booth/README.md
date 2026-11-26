@@ -36,6 +36,30 @@ renders, default 32) and `BOOTH_E2E_OUT=/dir` (copies the saved PNGs there). `e2
 is opt-in; its header has the commands. `BOOTH_E2E_PORT=4391` moves the preview server off 4317, so
 two checkouts can run e2e at the same time.
 
+## Development site (GitHub Pages)
+
+`.github/workflows/pages.yml` publishes the booth to <https://mrvanloo.github.io/OnshapeRenderKit/>
+on every push to main, and on demand from the Actions tab (Run workflow). The site has a landing
+page that links to the multi-file build (`dist/`) and the single-file build (`booth.html`).
+`scripts/pages-site.mjs` assembles it. Both builds use Vite's relative base (`./`), so they work
+under the `/OnshapeRenderKit/` subpath with the same strict CSP (`connect-src 'none'`) as the
+billvanloo.com release. It is the asset-less build, because CI has no assets-cache: neutral
+environment and flat wood tints.
+
+It's for development only. The school network blocks GitHub Pages for students, so they use the
+booth on billvanloo.com. The repo is private, but on GitHub Pro a Pages site from a private repo is
+publicly visible to anyone with the URL. That's acceptable here because the booth holds no student
+data: student GLBs open from disk and stay in the browser.
+
+To turn it on (once):
+
+1. On GitHub, open the repo's **Settings → Pages**.
+2. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+3. Open **Actions → Pages (development site) → Run workflow** on `main`, or wait for the next merge.
+
+Until Pages is on, the workflow still builds the site, then skips the deploy job and leaves a
+"GitHub Pages is not enabled" warning on the run with these steps.
+
 ## Browsers
 
 Playwright runs the smoke and feature tests (`e2e/smoke.spec.ts`, `e2e/features.spec.ts`) in four

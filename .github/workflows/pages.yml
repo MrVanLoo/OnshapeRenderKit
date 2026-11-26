@@ -1,0 +1,85 @@
+# Development site on GitHub Pages (docs/plan.md, "Hosting and privacy"; booth/README.md,
+# "Development site (GitHub Pages)").
+#
+# Every push to main builds the booth and publishes it to
+# https://<owner>.github.io/OnshapeRenderKit/ : a landing page, dist/ and booth.html.
+# This is the ASSET-LESS build (CI has no assets-cache/): neutral environment, flat wood tints.
+# For development only. The school blocks GitHub Pages for students; they use billvanloo.com.
+#
+# Bill turns it on once: Settings -> Pages -> Build and deployment -> Source: GitHub Actions.
+# Until then the build job still runs, and the deploy job is skipped with a warning that says so.
+name: Pages (development site)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time. Don't cancel a deploy that has started; queue the next one.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the booth and the Pages site
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.pages.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: booth/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: booth/pnpm-lock.yaml
+      - run: pnpm -C booth install --frozen-lockfile
+      - name: Build dist/ (asset-less)
+        run: pnpm -C booth build
+      - name: Build dist-single/booth.html (15 MB, inline, CSP connect-src 'none' check)
+        run: pnpm -C booth build:single
+      - name: Assemble the site (index.html, dist/, booth.html)
+        run: node booth/scripts/pages-site.mjs "$RUNNER_TEMP/site"
+      - name: Is GitHub Pages enabled with "GitHub Actions" as the source?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if build_type=$(gh api "repos/$REPO/pages" --jq .build_type 2>"$RUNNER_TEMP/pages-err"); then
+            if [ "$build_type" = "workflow" ]; then
+              echo "GitHub Pages is enabled with source GitHub Actions."
+              echo "enabled=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::warning title=Pages source is not GitHub Actions::Pages is set to build from a branch ($build_type). Not deploying. Change Settings -> Pages -> Source to GitHub Actions (booth/README.md, Development site)."
+          else
+            cat "$RUNNER_TEMP/pages-err"
+            echo "::warning title=GitHub Pages is not enabled::The booth built fine, but Pages is off for this repo, so the deploy job is skipped. To turn it on: Settings -> Pages -> Build and deployment -> Source: GitHub Actions (booth/README.md, Development site)."
+          fi
+          echo "enabled=false" >> "$GITHUB_OUTPUT"
+      - if: steps.pages.outputs.enabled == 'true'
+        uses: actions/configure-pages@v6
+      - if: steps.pages.outputs.enabled == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: needs.build.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
