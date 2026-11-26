@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,7 @@ from renderq.config import Config
 from renderq.models import JobSpec
 from renderq.presets import Presets, View, asset_cache_path, load_manifest
 
-RUN_PRESETS = ("ci",)
+RUN_PRESETS = ("ci", "tiny")
 
 
 def _view_dict(v: View) -> dict[str, Any]:
@@ -87,36 +88,62 @@ def wood_textures(config: Config, resolved: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def build_blender_job(
-    spec: JobSpec,
-    presets: Presets,
-    config: Config,
-    job_dir: Path,
-    glb_path: Path,
-    resolved: dict[str, Any],
-    run_preset: str | None = None,
-) -> dict[str, Any]:
+@dataclass(frozen=True)
+class TinyPreset:
+    """`--preset tiny`: every view and the turntable the job asks for, at a thumbnail size with a
+    few samples and a short turntable. It proves the whole pipeline (views, contact sheet, MP4) in
+    seconds instead of GPU minutes. The end-to-end tests run it on the synthetic RK stand-ins."""
+
+    width: int = 128
+    height: int = 72
+    samples: int = 4
+    denoise: bool = False
+    turntable_frames: int = 8
+
+
+TINY = TinyPreset()
+
+
+@dataclass
+class RenderPlan:
+    """What a job renders under a run preset. The scene stage and the time estimate both use it,
+    so the estimate always prices what Blender is asked to render."""
+
+    view_ids: list[str]
+    width: int
+    height: int
+    samples: int
+    denoise: bool
+    device: str | None
+    """None means the job's own device (spec.device, else config.device)."""
+    turntable: dict[str, Any] | None
+    """Turntable settings (its camera view is filled in by build_blender_job), or None."""
+
+
+def render_plan(spec: JobSpec, presets: Presets, run_preset: str | None = None) -> RenderPlan:
     if run_preset is not None and run_preset not in RUN_PRESETS:
         raise ValueError(f"unknown run preset {run_preset!r}; choose from {', '.join(RUN_PRESETS)}")
-    output = presets.output(spec.output)
-    width = spec.width or output.width
-    height = spec.height or output.height
-    samples = spec.samples or presets.quality_samples(spec.quality)
-    denoise = True
-    device = (spec.device or config.device).lower()
-    view_ids = list(spec.views)
-    turntable: dict[str, Any] | None = None
-
     if run_preset == "ci":
         ci = presets.ci
         assert ci.ci is not None
-        view_ids = list(ci.ci.views)
-        width, height = ci.width, ci.height
-        samples, denoise, device = ci.ci.samples, ci.ci.denoise, ci.ci.device.lower()
-    elif spec.turntable:
+        # The CI smoke render: hero only, no turntable.
+        return RenderPlan(
+            list(ci.ci.views), ci.width, ci.height, ci.ci.samples, ci.ci.denoise, ci.ci.device.lower(), None
+        )
+    output = presets.output(spec.output)
+    plan = RenderPlan(
+        view_ids=list(spec.views),
+        width=spec.width or output.width,
+        height=spec.height or output.height,
+        samples=spec.samples or presets.quality_samples(spec.quality),
+        denoise=True,
+        device=None,
+        turntable=None,
+    )
+    if spec.turntable:
         tt = presets.turntable
         assert tt.turntable is not None
-        turntable = {
+        plan.turntable = {
             "frames": spec.turntable_frames or tt.turntable.frames,
             "fps": tt.turntable.fps,
             "width": spec.width or tt.width,
@@ -129,6 +156,33 @@ def build_blender_job(
             "background": "sweep",
             "dof": False,
         }
+    if run_preset == "tiny":
+        plan.width, plan.height, plan.samples, plan.denoise = TINY.width, TINY.height, TINY.samples, TINY.denoise
+        if plan.turntable is not None:
+            plan.turntable.update(
+                frames=min(plan.turntable["frames"], TINY.turntable_frames),
+                width=TINY.width,
+                height=TINY.height,
+                samples=TINY.samples,
+                denoise=TINY.denoise,
+            )
+    return plan
+
+
+def build_blender_job(
+    spec: JobSpec,
+    presets: Presets,
+    config: Config,
+    job_dir: Path,
+    glb_path: Path,
+    resolved: dict[str, Any],
+    run_preset: str | None = None,
+) -> dict[str, Any]:
+    plan = render_plan(spec, presets, run_preset)
+    width, height, samples, denoise = plan.width, plan.height, plan.samples, plan.denoise
+    device = plan.device or (spec.device or config.device).lower()
+    view_ids = plan.view_ids
+    turntable = plan.turntable
 
     views = resolve_views(spec, presets, view_ids)
     if turntable is not None:
