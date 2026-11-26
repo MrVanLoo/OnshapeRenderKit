@@ -16,7 +16,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "preact": "10.29.8",
+    "preact": "11.2.0",
     "three": "0.187.0",
     "three-gpu-pathtracer": "0.0.28",
     "three-mesh-bvh": "0.9.18",
@@ -26,10 +26,10 @@
     "@axe-core/playwright": "4.14.0",
     "@gltf-transform/core": "4.5.1",
     "@playwright/test": "1.65.1",
-    "@types/node": "22.20.5",
+    "@types/node": "26.6.6",
     "@types/three": "0.187.0",
     "jpeg-js": "0.4.4",
-    "typescript": "5.9.3",
+    "typescript": "7.0.2",
     "vite": "8.3.8",
     "vite-plugin-singlefile": "2.3.4",
     "vitest": "5.1.1"

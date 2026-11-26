@@ -25,7 +25,11 @@ export function paletteRgb(key: string): readonly [number, number, number] {
 }
 
 /** 24 vertices (flat normals), 12 triangles. */
-function boxArrays(size: readonly [number, number, number]): { pos: Float32Array; nrm: Float32Array; idx: Uint16Array } {
+function boxArrays(size: readonly [number, number, number]): {
+  pos: Float32Array<ArrayBuffer>;
+  nrm: Float32Array<ArrayBuffer>;
+  idx: Uint16Array<ArrayBuffer>;
+} {
   const [hx, hy, hz] = size.map((s) => s / 2) as [number, number, number];
   const faces: Array<{ n: [number, number, number]; c: Array<[number, number, number]> }> = [
     { n: [1, 0, 0], c: [[hx, -hy, -hz], [hx, hy, -hz], [hx, hy, hz], [hx, -hy, hz]] },
