@@ -32,11 +32,13 @@ SHARED = REPO / "shared"
 PRESETS = load_presets(SHARED)
 STUDENT_PRESETS = core.Presets.load(SHARED / "presets")
 VECTORS: list[dict[str, Any]] = json.loads((SHARED / "sidecar" / "vectors" / "shadows.json").read_text())["cases"]
+UP_VECTORS: list[dict[str, Any]] = json.loads((SHARED / "sidecar" / "vectors" / "up_axis.json").read_text())["cases"]
 
-# booth/README.md's example as serialize() writes it, with depth of field and transparency on.
+# booth/README.md's example as serialize() writes it, with depth of field, transparency, and an
+# up-axis override on.
 BOOTH_FILE: dict[str, Any] = {
     "format": "renderbooth",
-    "schemaVersion": 1,
+    "schemaVersion": 2,
     "boothVersion": "0.1.0",
     "savedAt": "2026-11-24T12:00:00.000Z",
     "overrides": {
@@ -62,6 +64,7 @@ BOOTH_FILE: dict[str, Any] = {
         "background": "transparent",
     },
     "output": {"id": "portfolio_4x5", "quality": "final"},
+    "model": {"upAxis": "+Z"},
 }
 
 
@@ -93,7 +96,12 @@ SIDECARS: dict[str, dict[str, Any] | None] = {
     "no output": _variant(output=_DELETE),
     "dark studio, no backdrop": _variant(environment__id="studio_dark", environment__backdrop__enabled=False),
     "empty object": {},
+    "version 1 file, no model": _variant(schemaVersion=1, model=_DELETE),
+    "up axis -X": _variant(model__upAxis="-X"),
+    "unknown up axis": _variant(model__upAxis="sideways"),
+    "model not an object": _variant(model=[1, 2]),
     **{f"vector: {c['name']}": c["file"] for c in VECTORS},
+    **{f"up vector: {c['name']}": c["file"] for c in UP_VECTORS},
 }
 
 CHOICES: dict[str, core.Choices] = {
@@ -175,6 +183,12 @@ def test_parity_cases_cover_the_interesting_paths(scene: dict[str, Any]) -> None
     assert job["textures"]["tex_plywood_birch"]["zip"] is None
     assert job["materials"]["unmatchedOverrides"] == ["No Such Part"]
     assert job["views"][0]["azimuthDeg"] == 35.0
+    assert job["upAxis"] == "+Z"
+
+
+@pytest.mark.parametrize("case", UP_VECTORS, ids=[c["name"] for c in UP_VECTORS])
+def test_up_axis_vectors(case: dict[str, Any]) -> None:
+    assert core.read_setup(case["file"]).up_axis == case["expected"]["upAxis"]
 
 
 @pytest.mark.parametrize("case", VECTORS, ids=[c["name"] for c in VECTORS])

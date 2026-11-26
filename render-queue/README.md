@@ -27,7 +27,7 @@ uv run --directory render-queue mypy
 | Command | What it does |
 | --- | --- |
 | `doctor` | Checks Blender and its version, the Metal device (headless probe, macOS only), ffmpeg with libx264, the Onshape key's presence in the Keychain (never its value), fetched HDRIs, and the API budget |
-| `add-glb <file or folder>` | Queues GLBs, zero API calls. Flags: `-v/--view` (repeat), `--env`, `--output`, `--quality`, `--turntable`, `--class`, `--student`, `--background sweep\|transparent`, `--ground-shadow/--no-ground-shadow`, `--fstop N` (below) |
+| `add-glb <file or folder>` | Queues GLBs, zero API calls. Flags: `-v/--view` (repeat), `--env`, `--output`, `--quality`, `--turntable`, `--class`, `--student`, `--background sweep\|transparent`, `--ground-shadow/--no-ground-shadow`, `--fstop N`, `--up-axis auto\|+Z\|...` (below) |
 | `add <url> [--student S] [--class C] [--dry-run] [--deliver]` | Parses and validates an Onshape link (below), prints the calls the Phase 5b fetch would spend through the client's dry-run path, refuses if that passes the cap, and queues a `link` job with status `needs fetch (Phase 5b)`. Zero API calls. `run` skips these jobs and `retry` refuses them until Phase 5b |
 | `add-batch <urls.txt> [--class C] [--dry-run] [--deliver]` | The same for a file of `<link> [student name]` lines (blank lines and `#` comments skipped). One bad line queues nothing; a link already waiting is not queued twice |
 | `run [--max N] [--dry-run] [--preset ci\|tiny] [--yes]` | Renders queued jobs one at a time. Prints a render-time estimate first (per job: views, and turntable frames with their time; then the total) and asks before a batch with turntables or longer than `confirm_over_minutes`. `--preset ci` renders the hero only at 320×180, 8 CPU samples, no turntable (the CI smoke render). `--preset tiny` renders every requested view and the turntable at 128×72, 4 samples, no denoise, at most 8 turntable frames: a quick check that a batch goes all the way through |
@@ -54,7 +54,7 @@ and ignores every other key (`format`, `boothVersion`, `savedAt`, `colorOverride
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "overrides": { "<part key = glTF node name>": { "family": "al_anodized", "tint": "red", "level": null } },
   "camera": {
     "view": "hero", "azimuthDeg": 40, "elevationDeg": 20, "focalLengthMm": 50, "margin": 0.08,
@@ -64,7 +64,8 @@ and ignores every other key (`format`, `boothVersion`, `savedAt`, `colorOverride
     "id": "studio_soft", "rotationDeg": 0, "backdrop": { "enabled": true, "rgb": [240, 240, 240] },
     "shadowCatcher": true, "groundShadow": true, "background": "transparent"
   },
-  "output": { "id": "slide_16x9", "quality": "good" }
+  "output": { "id": "slide_16x9", "quality": "good" },
+  "model": { "upAxis": "+Z" }
 }
 ```
 
@@ -81,6 +82,7 @@ and ignores every other key (`format`, `boothVersion`, `savedAt`, `colorOverride
 | `environment.shadowCatcher` | Sweep: catcher floor when the backdrop is off | the preset |
 | `environment.groundShadow` | Transparent: "Keep the ground shadow" (a floor marked `is_shadow_catcher`) | see below; usually on |
 | `output.id`, `output.quality` | Output size and samples | presets' default, `good` |
+| `model.upAxis` (schema version 2) | Which GLB axis points up: `auto`, `+Y`, `+Z`, `-Y`, `-Z`, `+X`, `-X`. `job.json` `upAxis`; `render_job.import_and_normalize` turns the imported scene by `UP_MATRICES` before measuring it, so framing, the floor, the sweep and the shadow catcher follow | `auto` (version 1 files; unknown values too) |
 
 Older sidecars have no `groundShadow` and used `shadowCatcher` for both jobs. Without
 `groundShadow`, a sidecar saved with `"background": "transparent"` reads as
@@ -97,6 +99,8 @@ Precedence is flags, then the sidecar, then the presets:
   change only transparent stills, never the sweep catcher.
 - `--fstop N` turns depth of field on at f/N (or changes the sidecar's f-stop), focused on the
   sidecar's `focusPoint` if it has one, else the model center. `--fstop 0` turns it off.
+- `--up-axis AXIS` replaces `model.upAxis`, for a GLB that loads lying flat or on its side
+  (shared/glb/vectors/up_axis.json pins what each choice does, for the booth and the queue).
 
 ### Transparent background
 

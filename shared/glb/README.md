@@ -89,8 +89,8 @@ bounding box on x and y and put its floor at z = 0.
 Each file has a `description`, the `rules`, an absolute `tolerance` in meters (both sides read
 float32 positions), and `cases`. A case is a minimal glTF scene: `meshes` (vertex positions, at
 least 3), `nodes` (`name`, optional `mesh`, `translation`, `rotation` as a unit quaternion
-[x, y, z, w], `scale`, `children`), and `scene` (root node indices). `expected` is in the presets
-frame after normalizing:
+[x, y, z, w], `scale`, `children`), `scene` (root node indices), and an optional `upAxis` (see
+"Up-axis override"). `expected` is in the presets frame after normalizing:
 
 | Key | Meaning |
 | --- | --- |
@@ -111,6 +111,22 @@ expected values consistent with the rules). The runners:
 - Queue, with Blender: `test_real_blender_normalizer_vectors` in
   `render-queue/tests/test_real_blender.py` writes each case as a GLB
   (`tests/glbgen.py write_vector_glb`) and runs `import_and_normalize` in Blender, no render.
+
+### Up-axis override
+
+Onshape's "Export models oriented Y axis up" option decides whether a part's up direction lands
+on glTF +Y or +Z, and nothing in the file says which (S1's Skadis board, `docs/spikes/S1.md`). So
+the student can say which GLB axis points up: the booth's **Model → Up axis**, saved as
+`.renderbooth.json` `model.upAxis` (schema version 2), and job.json `upAxis` in the queue. The
+values are `auto` (the rules' up axis, provisionally glTF +Y), `+Y`, `+Z`, `-Y`, `-Z`, `+X`, `-X`.
+The normalizer turns the chosen axis onto the presets frame's +Z **before** measuring the box, so
+centering, the floor, framing, and the ground shadow all follow. Every turn is a proper rotation
+(no mirroring); from glTF (x, y, z) to the presets frame: auto and +Y (x, -z, y); +Z (x, y, z);
+-Y (x, z, -y); -Z (x, -y, -z); +X (-z, y, x); -X (z, y, -x). The booth's table is
+`booth/src/glb/up-axis.ts` (in three's frame, P⁻¹·R·P), the queue's `render_job.UP_MATRICES`
+(applied to the imported Z-up scene's root objects). `vectors/up_axis.json` has a case for every
+value, including a Skadis-like board that lies flat on auto and stands up on +Z; its expected
+values come from an independent calculation, not from either implementation.
 
 The box is of world-space vertices on both sides: three's `Box3.setFromObject(root, true)` in the
 booth, and in the queue each mesh's local box when its matrix only scales or permutes axes, and

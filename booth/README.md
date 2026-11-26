@@ -187,6 +187,17 @@ the rules. Until then:
 - `src/glb/normalize.ts` applies glTF defaults (Y up, meters), then puts the model on the floor and
   centers it. The UI says the rules are provisional. It passes `shared/glb/vectors/`, as the
   queue's `render_job.py` does.
+- Because the up axis depends on Onshape's "Export models oriented Y axis up" option (S1's Skadis
+  board loaded lying flat), **Model → Up axis** lets the student say which GLB axis points up:
+  Auto (the rule above), Z up, Y up, X up, or one of the three upside-down choices. The turn is
+  applied in the normalizer, before the box is measured, so framing, the floor, the sweep and the
+  ground shadow all follow it. Changing it loads the kept GLB bytes again (`loadGlb(bytes, up)`),
+  so part boxes, unnamed-part hash keys and wood coordinates are measured in the turned frame,
+  as the queue measures them; `Booth.setModel` then re-frames, rebuilds the BVH and restarts the
+  path tracer. A clicked depth-of-field focus point was in the old frame, so focus goes back to
+  the model center. The choice is saved as `model.upAxis` and the render queue applies the same
+  turn (`render_job.UP_MATRICES`, pinned by `shared/glb/vectors/up_axis.json`). Once S1 decides
+  the rule, Auto may change; files that name an axis keep it.
 - `src/glb/merge.ts` is a pass-through. It will merge Onshape's per-face primitives into one mesh
   per part and material.
 - Parts are the glTF nodes that own meshes (`src/model/load.ts`).
@@ -280,7 +291,7 @@ rendered material. The GLB's file name is left out on purpose.
 ```json
 {
   "format": "renderbooth",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "boothVersion": "0.1.0",
   "savedAt": "2026-11-24T12:00:00.000Z",
   "overrides": { "Base plate": { "family": "al_anodized", "tint": "blue", "level": null } },
@@ -293,9 +304,17 @@ rendered material. The GLB's file name is left out on purpose.
     "id": "studio_soft", "rotationDeg": 0, "backdrop": { "enabled": true, "rgb": [240, 240, 240] },
     "shadowCatcher": false, "groundShadow": true, "background": "sweep"
   },
-  "output": { "id": "slide_16x9", "quality": "good" }
+  "output": { "id": "slide_16x9", "quality": "good" },
+  "model": { "upAxis": "+Z" }
 }
 ```
+
+`schemaVersion` 2 added `model.upAxis`: which GLB axis points up, one of `"auto"`, `"+Y"`,
+`"+Z"`, `"-Y"`, `"-Z"`, `"+X"`, `"-X"`. The booth reads versions 1 and 2 and always writes 2;
+a version 1 file (no `model`) means `"auto"`, and an unknown value means `"auto"` with a warning.
+The render queue and the student Blender package read it the same way
+(`shared/sidecar/vectors/up_axis.json`). A booth from before version 2 refuses a version 2 file
+rather than silently ignoring the turn.
 
 `camera.dof`, `environment.background` and `environment.groundShadow` are optional (files
 without them load with depth of field off and the sweep background). `focusPoint` is the clicked

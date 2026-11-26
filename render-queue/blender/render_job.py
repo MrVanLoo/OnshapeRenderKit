@@ -245,6 +245,28 @@ def mesh_world_box(m: Any, local_box: Box, coords: Callable[[], Any]) -> Box:
     return transform_points_box(m, coords())
 
 
+# The student's up-axis override (shared/glb/vectors/up_axis.json): which GLB axis points up.
+# Blender's glTF importer already turns glTF +Y into +Z, (x, y, z) -> (x, -z, y), which is the
+# provisional rule ("auto"). Each matrix turns that imported, Z-up scene so the chosen GLB axis
+# points up instead. All are proper rotations. The booth's src/glb/up-axis.ts has the same table.
+UP_MATRICES: dict[str, tuple[Vec3, Vec3, Vec3]] = {
+    "auto": ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
+    "+Y": ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
+    "+Z": ((1, 0, 0), (0, 0, 1), (0, -1, 0)),
+    "-Y": ((1, 0, 0), (0, -1, 0), (0, 0, -1)),
+    "-Z": ((1, 0, 0), (0, 0, -1), (0, 1, 0)),
+    "+X": ((0, 1, 0), (0, 0, 1), (1, 0, 0)),
+    "-X": ((0, -1, 0), (0, 0, 1), (-1, 0, 0)),
+}
+
+
+def up_matrix(up: str) -> tuple[Vec3, Vec3, Vec3]:
+    """The 3x3 turn (rows) applied to the imported scene for job.json's "upAxis"."""
+    if up not in UP_MATRICES:
+        raise RuntimeError(f"unknown upAxis {up!r}; expected one of {', '.join(UP_MATRICES)}")
+    return UP_MATRICES[up]
+
+
 def normalize_frame(lo: list[float], hi: list[float]) -> dict[str, Any]:
     """The provisional normalize, in the presets frame (Z up, meters): center the box on x and y
     and put its floor at z = 0. Returns the translation that does it and the framing that
@@ -766,7 +788,8 @@ def world_bbox(objs: list[Any]) -> tuple[list[float], list[float]]:
     return box
 
 
-def import_and_normalize(glb: str) -> tuple[Any, list[Any], dict[str, Any]]:
+def import_and_normalize(glb: str, up: str = "auto") -> tuple[Any, list[Any], dict[str, Any]]:
+    turn = up_matrix(up)
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=glb)
     imported = [o for o in bpy.data.objects if o not in before]
@@ -774,6 +797,16 @@ def import_and_normalize(glb: str) -> tuple[Any, list[Any], dict[str, Any]]:
     if not meshes:
         raise RuntimeError("the GLB has no meshes")
     bpy.context.view_layer.update()
+    if turn != UP_MATRICES["auto"]:
+        # The up-axis override turns the whole scene about the origin before anything is
+        # measured, so the box, floor, framing, and ground all follow it, as in the booth.
+        from mathutils import Matrix
+
+        m = Matrix(([*turn[0], 0.0], [*turn[1], 0.0], [*turn[2], 0.0], [0.0, 0.0, 0.0, 1.0]))
+        for o in imported:
+            if o.parent is None:
+                o.matrix_world = m @ o.matrix_world
+        bpy.context.view_layer.update()
     frame = normalize_frame(*world_bbox(meshes))
     t = frame["translation"]
 
@@ -797,7 +830,7 @@ def import_and_normalize(glb: str) -> tuple[Any, list[Any], dict[str, Any]]:
     bpy.context.view_layer.update()
     # bboxMin/Max, center, radius, and translation, all in the normalized presets frame. The
     # booth's DoF focusPoint is picked in this same frame, so it goes to Cycles unconverted.
-    info = {"objects": len(imported), "meshes": len(meshes), **frame}
+    info = {"objects": len(imported), "meshes": len(meshes), "upAxis": up, **frame}
     return root, meshes, info
 
 
@@ -1038,7 +1071,7 @@ def main(job_path: str) -> int:
     for obj in list(bpy.data.objects):  # factory startup's cube, camera, and light
         bpy.data.objects.remove(obj, do_unlink=True)
     timings: dict[str, float] = {}
-    root, meshes, norm = import_and_normalize(job["glb"])
+    root, meshes, norm = import_and_normalize(job["glb"], job.get("upAxis", "auto"))
     info["normalize"] = norm
     timings["import"] = round(time.monotonic() - t0, 2)
     if job.get("joinPerPart"):

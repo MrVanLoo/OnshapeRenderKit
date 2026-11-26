@@ -7,9 +7,15 @@ import { normalizeChoice, rgbHex, type MaterialChoice } from '../materials/libra
 import type { Overrides, PartInfo } from '../model/parts';
 import { DEFAULT_DOF, F_STOPS, type DofState } from '../framing/focus';
 import type { BackgroundMode } from '../render/transparent';
+import { isUpAxis, type UpAxis } from '../glb/up-axis';
 
 export const FORMAT = 'renderbooth';
-export const SCHEMA_VERSION = 1;
+/**
+ * 2 added `model` (`upAxis`). The booth reads 1 and 2; a version 1 file means upAxis "auto".
+ * The render queue reads both (render-queue/src/renderq/models.py, Sidecar).
+ */
+export const SCHEMA_VERSION = 2;
+const READS_VERSIONS: readonly unknown[] = [1, 2];
 
 /**
  * The name the booth gives a saved setup file. With a model loaded it is the GLB's own name
@@ -55,6 +61,13 @@ export interface OutputState {
   readonly quality: string;
 }
 
+/** How the GLB is placed. `upAxis`: which GLB axis points up (glb/up-axis.ts). */
+export interface ModelState {
+  readonly upAxis: UpAxis;
+}
+
+export const DEFAULT_MODEL: ModelState = { upAxis: 'auto' };
+
 export interface RenderBoothFile {
   readonly format: typeof FORMAT;
   readonly schemaVersion: typeof SCHEMA_VERSION;
@@ -65,6 +78,7 @@ export interface RenderBoothFile {
   readonly camera: CameraState;
   readonly environment: EnvironmentState;
   readonly output: OutputState;
+  readonly model: ModelState;
 }
 
 export interface SceneState {
@@ -72,6 +86,7 @@ export interface SceneState {
   readonly camera: CameraState;
   readonly environment: EnvironmentState;
   readonly output: OutputState;
+  readonly model: ModelState;
 }
 
 export function defaultCamera(viewId = DEFAULT_VIEW): CameraState {
@@ -91,6 +106,7 @@ export function defaultSceneState(): SceneState {
     camera: defaultCamera(),
     environment: defaultEnvironment(),
     output: { id: DEFAULT_OUTPUT, quality: QUALITIES[0]?.id ?? 'draft' },
+    model: DEFAULT_MODEL,
   };
 }
 
@@ -105,6 +121,7 @@ export function toFile(state: SceneState, boothVersion: string, now: Date = new 
     camera: state.camera,
     environment: state.environment,
     output: state.output,
+    model: { upAxis: state.model.upAxis },
   };
 }
 
@@ -207,8 +224,8 @@ export function parse(text: string): ParseResult {
   if (!isObj(raw) || (raw.format !== undefined && raw.format !== FORMAT) || raw.schemaVersion === undefined) {
     throw new Error('This is not a .renderbooth.json file.');
   }
-  if (raw.schemaVersion !== SCHEMA_VERSION) {
-    throw new Error(`This .renderbooth.json uses schema version ${String(raw.schemaVersion)}; this booth reads version ${SCHEMA_VERSION}.`);
+  if (!READS_VERSIONS.includes(raw.schemaVersion)) {
+    throw new Error(`This .renderbooth.json uses schema version ${String(raw.schemaVersion)}; this booth reads versions ${READS_VERSIONS.join(' and ')}.`);
   }
   const warnings: string[] = [];
   const base = defaultSceneState();
@@ -259,7 +276,21 @@ export function parse(text: string): ParseResult {
     output = { id: id ?? base.output.id, quality: q ?? base.output.quality };
   }
 
-  return { state: { overrides: { parts, colors }, camera, environment, output }, warnings };
+  return { state: { overrides: { parts, colors }, camera, environment, output, model: parseModel(raw.model, warnings) }, warnings };
+}
+
+/** `model` (version 2). Missing, as in every version 1 file, means upAxis "auto". */
+function parseModel(v: unknown, warnings: string[]): ModelState {
+  if (v === undefined) return DEFAULT_MODEL;
+  if (!isObj(v)) {
+    warnings.push('model settings are not an object; using the automatic up axis');
+    return DEFAULT_MODEL;
+  }
+  const up = v.upAxis;
+  if (up === undefined) return DEFAULT_MODEL;
+  if (isUpAxis(up)) return { upAxis: up };
+  warnings.push(`unknown up axis "${String(up)}"; using the automatic up axis`);
+  return DEFAULT_MODEL;
 }
 
 export interface ReapplyReport {

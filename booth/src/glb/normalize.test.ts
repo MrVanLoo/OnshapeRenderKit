@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { boundingSphere, placeCamera, threeBoxToPreset, threeToPreset, type Vec3 } from '../framing/framing';
 import { focusCosine, resolveFocusDistance, DEFAULT_DOF } from '../framing/focus';
 import { normalize, PROVISIONAL_RULES } from './normalize';
+import { threeUpMatrix, UP_AXES, UP_MATRICES, type UpAxis } from './up-axis';
 
 const VECTORS = join(dirname(fileURLToPath(import.meta.url)), '../../../shared/glb/vectors');
 
@@ -24,6 +25,7 @@ interface VectorNode {
 }
 interface VectorCase {
   name: string;
+  upAxis?: UpAxis;
   meshes: { name: string; positions: V3[] }[];
   nodes: VectorNode[];
   scene: number[];
@@ -100,8 +102,9 @@ describe('normalizer vectors', () => {
           const tol = doc.tolerance;
           const exp = c.expected;
           const { root, byName } = build(c);
-          const result = normalize(root);
+          const result = normalize(root, PROVISIONAL_RULES, c.upAxis ?? 'auto');
           expect(result.provisional).toBe(true);
+          expect(result.upAxis).toBe(c.upAxis ?? 'auto');
 
           const box = presetBox(result.box);
           close(box.min, exp.bboxMin, tol, 'bboxMin');
@@ -154,4 +157,38 @@ describe('focus frame after normalizing', () => {
       }
     });
   }
+});
+
+describe('up-axis override', () => {
+  // The same table as render_job.UP_MATRICES (render-queue/tests/test_normalize_vectors.py checks
+  // that side); shared/glb/vectors/up_axis.json pins what both do to a model.
+  it('turns the chosen GLB axis to three +Y (presets +Z), without mirroring', () => {
+    const axes: Record<UpAxis, V3> = { '+X': [1, 0, 0], '-X': [-1, 0, 0], '+Y': [0, 1, 0], '-Y': [0, -1, 0], '+Z': [0, 0, 1], '-Z': [0, 0, -1], auto: [0, 1, 0] };
+    for (const up of UP_AXES) {
+      const m = threeUpMatrix(up);
+      expect(m.determinant(), up).toBeCloseTo(1, 12);
+      const v = new Vector3(...axes[up]).applyMatrix4(m);
+      close([v.x, v.y, v.z], [0, 1, 0], 1e-12, up);
+    }
+  });
+
+  it('keeps the table the queue uses', () => {
+    expect(UP_MATRICES['+Z']).toEqual([
+      [1, 0, 0],
+      [0, 0, 1],
+      [0, -1, 0],
+    ]);
+    expect(Object.keys(UP_MATRICES).sort()).toEqual([...UP_AXES].sort());
+  });
+
+  it('normalizing a turned root again does not stack the turns', () => {
+    const doc = JSON.parse(readFileSync(join(VECTORS, 'up_axis.json'), 'utf8')) as VectorFile;
+    const c = doc.cases.find((x) => x.upAxis === '+Z');
+    if (!c) throw new Error('no +Z case');
+    const { root } = build(c);
+    normalize(root, PROVISIONAL_RULES, '+X');
+    root.position.set(0, 0, 0);
+    const box = presetBox(normalize(root, PROVISIONAL_RULES, '+Z').box);
+    close(box.max, c.expected.bboxMax, doc.tolerance, 'bboxMax');
+  });
 });

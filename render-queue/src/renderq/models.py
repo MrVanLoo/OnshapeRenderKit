@@ -6,7 +6,7 @@ import json
 import math
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -33,6 +33,29 @@ class MaterialOverride(BaseModel):
 
 Background = Literal["sweep", "transparent"]
 BACKGROUNDS: tuple[str, ...] = ("sweep", "transparent")
+
+UpAxis = Literal["auto", "+Y", "+Z", "-Y", "-Z", "+X", "-X"]
+UP_AXES: tuple[str, ...] = ("auto", "+Y", "+Z", "-Y", "-Z", "+X", "-X")
+"""The student's up-axis override: which GLB axis points up ("auto" = the provisional rule, glTF's
++Y). blender/render_job.py turns the model with UP_MATRICES; shared/glb/vectors/up_axis.json."""
+
+
+def read_up_axis(v: Any) -> UpAxis:
+    """Lenient, like the booth's parse(): anything unknown is "auto"."""
+    return cast("UpAxis", v) if isinstance(v, str) and v in UP_AXES else "auto"
+
+
+class SidecarModel(BaseModel):
+    """`model` (schema version 2): how the booth places the GLB. Absent in version 1 files."""
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+    up_axis: UpAxis = Field(default="auto", alias="upAxis")
+
+    @field_validator("up_axis", mode="before")
+    @classmethod
+    def _up_axis(cls, v: Any) -> UpAxis:
+        return read_up_axis(v)
+
 
 DEFAULT_FSTOP = 2.8
 """The booth's DEFAULT_DOF.fStop (booth/src/framing/focus.ts)."""
@@ -156,6 +179,7 @@ class Sidecar(BaseModel):
     The queue reads overrides keyed by part key, camera (with `dof`), environment (with
     `background`, `shadowCatcher` and `groundShadow`), and output. Unknown keys (`format`, `boothVersion`,
     `savedAt`, `colorOverrides`, ...) are ignored so the booth can add fields without breaking it.
+    Schema version 2 added `model` (`upAxis`); version 1 files have none, which means "auto".
     """
 
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
@@ -164,6 +188,16 @@ class Sidecar(BaseModel):
     camera: SidecarCamera | None = None
     environment: SidecarEnvironment | None = None
     output: SidecarOutput | None = None
+    model: SidecarModel | None = None
+
+    @field_validator("model", mode="before")
+    @classmethod
+    def _model(cls, v: Any) -> Any:
+        return v if isinstance(v, dict) else None
+
+    @property
+    def up_axis(self) -> UpAxis:
+        return self.model.up_axis if self.model else "auto"
 
     @classmethod
     def load(cls, path: Path) -> Sidecar:
@@ -214,6 +248,8 @@ class JobSpec(BaseModel):
     """Depth of field for stills at this f-stop; None = off. Turntables never use it."""
     dof_focus_point: tuple[float, float, float] | None = None
     """Presets-frame focus point for every still view; None = the model center."""
+    up_axis: UpAxis = "auto"
+    """Which GLB axis points up (the sidecar's model.upAxis). Jobs queued before it existed: auto."""
     sidecar: str | None = None
     # Test and power-user knobs; None means "use the presets".
     width: int | None = None

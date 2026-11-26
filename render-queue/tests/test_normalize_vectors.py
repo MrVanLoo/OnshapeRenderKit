@@ -2,7 +2,9 @@
 
 Blender's glTF importer turns glTF's Y-up data into Z-up by conjugating every node matrix with the
 axis change C, (x, y, z) -> (x, -z, y), and converting vertex positions with C. This test builds
-the same matrices, so render_job's pure functions see what they see inside Blender. The booth runs
+the same matrices, so render_job's pure functions see what they see inside Blender. A case's
+`upAxis` (the student's override) turns the imported scene by render_job.up_matrix first, as
+import_and_normalize does. The booth runs
 the same vectors in booth/src/glb/normalize.test.ts; tests/test_real_blender.py runs them through
 the real importer.
 """
@@ -64,7 +66,8 @@ class ImportedMesh:
 
 def import_case(case: dict[str, Any]) -> list[ImportedMesh]:
     out: list[ImportedMesh] = []
-    ident: Mat = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]
+    # The scene's parent: the up-axis turn (identity for auto), as import_and_normalize applies it.
+    ident: Mat = [[float(c) for c in row] + [0.0] for row in rj.up_matrix(case.get("upAxis", "auto"))]
 
     def walk(i: int, parent: Mat) -> None:
         node = case["nodes"][i]
@@ -174,6 +177,33 @@ def test_rotated_mesh_reads_vertices_and_aligned_mesh_does_not() -> None:
     lo, hi = rj.mesh_world_box([[s, -s, 0, 0], [s, s, 0, 0], [0, 0, 1, 0]], local, coords)
     assert calls == [1]
     assert lo == pytest.approx([-s, 0, 0]) and hi == pytest.approx([s, s, 0])
+
+
+def test_up_matrices_are_rotations() -> None:
+    """Every override is a proper rotation (det +1, orthonormal): no mirrored models."""
+    for up, m in rj.UP_MATRICES.items():
+        det = (
+            m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+            - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+            + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
+        )
+        assert det == 1, up
+        for i in range(3):
+            for j in range(3):
+                assert sum(m[i][k] * m[j][k] for k in range(3)) == (1 if i == j else 0), up
+
+
+def test_up_matrix_turns_the_chosen_glb_axis_up() -> None:
+    axes = {"+X": (1, 0, 0), "-X": (-1, 0, 0), "+Y": (0, 1, 0), "-Y": (0, -1, 0), "+Z": (0, 0, 1), "-Z": (0, 0, -1)}
+    for up, a in {**axes, "auto": axes["+Y"]}.items():
+        imported = apply(C, [float(c) for c in a])  # Blender's importer: glTF -> Z up
+        m = rj.up_matrix(up)
+        assert [sum(m[i][k] * imported[k] for k in range(3)) for i in range(3)] == [0, 0, 1], up
+
+
+def test_unknown_up_axis_is_an_error() -> None:
+    with pytest.raises(RuntimeError, match="unknown upAxis"):
+        rj.up_matrix("Z")
 
 
 def test_no_vertices_is_an_error() -> None:

@@ -14,7 +14,7 @@ import typer
 from renderq.config import Config, Paths, load_config
 from renderq.doctor import FAIL, run_doctor
 from renderq.estimate import RunEstimate, estimate_job, fmt_duration, needs_confirm
-from renderq.models import BACKGROUNDS, JobSpec, JobStatus, LinkRef, Sidecar
+from renderq.models import BACKGROUNDS, UP_AXES, JobSpec, JobStatus, LinkRef, Sidecar, read_up_axis
 from renderq.onshape import make_client, make_ledger
 from renderq.onshape.client import plan_link_job
 from renderq.onshape.keys import ApiKeys, delete_keys, store_keys
@@ -93,6 +93,7 @@ def spec_for_glb(
     background: str | None = None,
     fstop: float | None = None,
     ground_shadow: bool | None = None,
+    up_axis: str | None = None,
 ) -> JobSpec:
     """Flags beat the sidecar, and the sidecar beats the presets' defaults."""
     sidecar_path = find_sidecar(glb, single_in_folder)
@@ -102,6 +103,8 @@ def spec_for_glb(
     sc_dof = sc.camera.dof if sc.camera else None
     if background is not None and background not in BACKGROUNDS:
         raise ValueError(f"unknown background {background!r}; choose from {', '.join(BACKGROUNDS)}")
+    if up_axis is not None and up_axis not in UP_AXES:
+        raise ValueError(f"unknown up axis {up_axis!r}; choose from {', '.join(UP_AXES)}")
     if fstop is not None and not (0 <= fstop < float("inf")):
         raise ValueError(f"--fstop must be a positive number (0 turns depth of field off), got {fstop}")
     sc_background = sc_env.background if sc_env and sc_env.background else "sweep"
@@ -136,6 +139,7 @@ def spec_for_glb(
         background=bg,
         dof_fstop=dof_fstop,
         dof_focus_point=focus_point,
+        up_axis=read_up_axis(up_axis) if up_axis is not None else sc.up_axis,
         sidecar=str(sidecar_path.resolve()) if sidecar_path else None,
     )
     validate_spec(spec, presets)
@@ -179,6 +183,10 @@ def add_glb(
         float | None,
         typer.Option("--fstop", help="Depth of field for stills at this f-stop (0 turns it off)"),
     ] = None,
+    up_axis: Annotated[
+        str | None,
+        typer.Option("--up-axis", help="GLB axis that points up: auto, +Y, +Z, -Y, -Z, +X, -X (sidecar model.upAxis)"),
+    ] = None,
 ) -> None:
     """Queue GLB files. Zero API calls. Settings come from flags, then a .renderbooth.json sidecar."""
     ctx = Ctx()
@@ -207,6 +215,7 @@ def add_glb(
                 background=background,
                 fstop=fstop,
                 ground_shadow=ground_shadow,
+                up_axis=up_axis,
             )
         except ValueError as e:
             raise fail(f"{glb.name}: {e}") from e

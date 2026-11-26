@@ -361,7 +361,7 @@ The booth is a static single-page app that path traces on the student's own GPU.
 ### Student flow
 
 1. **Load.** Drag in a GLB or use the file picker. The booth shows part and triangle counts, and warns above 2 million triangles with advice to re-export at Coarse or Medium resolution.
-2. **Normalize.** Apply `shared/glb/GLB.md`: fix the up axis, convert units, put the model on the floor, and center it.
+2. **Normalize.** Apply `shared/glb/GLB.md`: fix the up axis, convert units, put the model on the floor, and center it. Because the export's up axis depends on Onshape's "Y axis up" option, the student can override it (Model → Up axis: Auto, Z up, Y up, X up, or upside down), saved in the setup file as `model.upAxis` and applied the same way by the queue (`shared/glb/vectors/up_axis.json`).
 3. **Parts and materials.** The booth lists parts by GLB node name, with each part's resolved material and the resolver step that chose it, for example "palette match" or "fallback". A student can override any part with the same family and tint lists the FeatureScript uses, or apply one material to every part of a given color. Overrides are keyed by part, using the node name, or a hash of bounding box and triangle count when names are missing.
 4. **Scene.** Pick an environment preset, rotate the environment, toggle the backdrop sweep and its color, and toggle the shadow catcher.
 5. **Camera.** View preset buttons, orbit, focal length, framing margin, and optional depth of field focused by clicking a point.

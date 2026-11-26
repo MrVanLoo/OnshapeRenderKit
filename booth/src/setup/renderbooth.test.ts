@@ -94,13 +94,15 @@ describe('.renderbooth.json', () => {
     },
     environment: { id: 'studio_dark', rotationDeg: 90, backdrop: { enabled: false, rgb: [1, 2, 3] }, shadowCatcher: true, groundShadow: false, background: 'transparent' },
     output: { id: 'square', quality: 'final' },
+    model: { upAxis: '+Z' },
   };
 
   it('round-trips through serialize and parse', () => {
     const text = serialize(state, '0.1.0', new Date('2026-11-24T12:00:00Z'));
     const json = JSON.parse(text) as Record<string, unknown>;
     expect(json.format).toBe('renderbooth');
-    expect(json.schemaVersion).toBe(1);
+    expect(json.schemaVersion).toBe(2);
+    expect(json.model).toEqual({ upAxis: '+Z' });
     expect(json.savedAt).toBe('2026-11-24T12:00:00.000Z');
     const r = parse(text);
     expect(r.warnings).toEqual([]);
@@ -134,6 +136,17 @@ describe('.renderbooth.json', () => {
     expect(() => parse('{"format":"other","schemaVersion":1}')).toThrow(/not a .renderbooth.json/);
     expect(() => parse('{}')).toThrow(/not a .renderbooth.json/);
     expect(() => parse('{"format":"renderbooth","schemaVersion":99}')).toThrow(/version 99/);
+    expect(() => parse('{"format":"renderbooth","schemaVersion":"2"}')).toThrow(/version 2/);
+  });
+
+  it('reads version 1 files (no model) with the automatic up axis', () => {
+    const r = parse(JSON.stringify({ format: 'renderbooth', schemaVersion: 1, environment: { id: 'workshop' } }));
+    expect(r.warnings).toEqual([]);
+    expect(r.state.model).toEqual({ upAxis: 'auto' });
+    // Saving again upgrades it to version 2.
+    const json = JSON.parse(serialize(r.state, '0.1.0')) as Record<string, unknown>;
+    expect(json.schemaVersion).toBe(2);
+    expect(json.model).toEqual({ upAxis: 'auto' });
   });
 
   it('drops unknown materials and bad settings with warnings', () => {
@@ -198,6 +211,25 @@ describe('sidecar shadow vectors', () => {
       // Saving and reloading keeps both, now in the new format.
       const again = parse(serialize(r.state, '0.1.0')).state.environment;
       expect(again).toEqual(e);
+    });
+  }
+});
+
+interface UpCase {
+  name: string;
+  file: unknown;
+  expected: { upAxis: string; warns: boolean };
+}
+
+describe('sidecar up-axis vectors', () => {
+  const { cases } = JSON.parse(readFileSync(join(SIDECAR_VECTORS, 'up_axis.json'), 'utf8')) as { cases: UpCase[] };
+  it('has cases', () => expect(cases.length).toBeGreaterThan(0));
+  for (const c of cases) {
+    it(c.name, () => {
+      const r = parse(JSON.stringify(c.file));
+      expect(r.state.model.upAxis).toBe(c.expected.upAxis);
+      expect(r.warnings.length > 0).toBe(c.expected.warns);
+      expect(parse(serialize(r.state, '0.1.0')).state.model).toEqual(r.state.model);
     });
   }
 });
