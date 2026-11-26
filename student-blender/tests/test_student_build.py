@@ -82,7 +82,7 @@ for name in ("pydantic", "typer", "keyring", "PIL", "bpy"):
 sys.path.insert(0, sys.argv[1])
 from pathlib import Path
 from render_kit import app, core
-p = app.prepare(Path(sys.argv[2]), core.Choices(views=["hero", "iso"], quality="draft"), "/x/Blender")
+p = app.prepare(Path(sys.argv[2]), core.Choices(views=["hero", "iso"], quality="draft"), sys.argv[3])
 print(json.dumps({"job": str(p.job_path), "sidecar": p.sidecar.name if p.sidecar else None,
                   "out": str(p.out_dir), "command": p.command, "notes": p.notes}))
 """
@@ -106,7 +106,10 @@ def test_prepare_in_a_python_without_pydantic(pkg: Path, tmp_path: Path) -> None
 
     env = {"RENDERKIT_STUDENT_HOME": str(tmp_path / "home"), "PATH": "/usr/bin:/bin"}
     res = subprocess.run(
-        [sys.executable, "-I", "-c", PREPARE, str(pkg.parent), str(glb)], capture_output=True, text=True, env=env
+        [sys.executable, "-I", "-c", PREPARE, str(pkg.parent), str(glb), sys.executable],
+        capture_output=True,
+        text=True,
+        env=env,
     )
     assert res.returncode == 0, res.stderr
     out = json.loads(res.stdout)

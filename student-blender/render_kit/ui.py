@@ -7,7 +7,9 @@ render inside this session would freeze the window for each view. A modal timer 
 
 # No `from __future__ import annotations` here: Blender reads the property annotations on
 # PropertyGroup and Operator classes at register time and needs them evaluated.
+import atexit
 import textwrap
+import traceback
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +17,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, PointerProperty, StringProperty
 from bpy.types import Operator, Panel, PropertyGroup
 
-from . import app, core
+from . import app, core, runner
 from .runner import Progress, RenderRun
 
 # -- session state (not saved in the .blend) ---------------------------------------------------
@@ -77,7 +79,11 @@ def _on_glb_changed(self: "RenderKitSettings", _context: Any) -> None:
     glb = Path(bpy.path.abspath(self.glb_path)) if self.glb_path else None
     if glb is None or not glb.is_file():
         return
-    sidecar = app.setup_file_for(glb)
+    try:
+        sidecar = app.setup_file_for(glb)
+    except OSError as e:
+        STATE.error = app.friendly_os_error(e, f"look for the setup file next to {glb.name}")
+        return
     if sidecar is None:
         STATE.sidecar_line = "No setup file found: using the standard look."
         return
@@ -161,6 +167,7 @@ class RENDERKIT_OT_render(Operator):
     wait: BoolProperty(default=False, options={"HIDDEN", "SKIP_SAVE"})
 
     _timer: Any = None
+    _run: RenderRun | None = None
 
     @classmethod
     def poll(cls, _context: Any) -> bool:
@@ -171,17 +178,27 @@ class RENDERKIT_OT_render(Operator):
 
     def execute(self, context: Any) -> set[str]:
         s = context.scene.render_kit
+        if STATE.running():  # belt and braces: poll() already greys the button out
+            self.report({"WARNING"}, "Render Kit: a render is already running. Stop it first.")
+            return {"CANCELLED"}
         STATE.error = ""
         try:
             glb = Path(bpy.path.abspath(s.glb_path)) if s.glb_path else Path("")
             prepared = app.prepare(glb, choices_from(s), bpy.app.binary_path)
-            run = prepared.start()
-        except (core.SetupError, OSError) as e:
-            STATE.error = str(e)
-            self.report({"ERROR"}, str(e))
-            return {"CANCELLED"}
+            run = prepared.start()  # drops the output folder's lock itself if Blender can't start
+        except core.SetupError as e:
+            return self._refuse(str(e))
+        except OSError as e:
+            return self._refuse(app.friendly_os_error(e, "start the background Blender"))
+        except Exception:  # noqa: BLE001 - a sentence in the panel, not a traceback dialog
+            traceback.print_exc()
+            return self._refuse(
+                "Render Kit hit a problem it didn't expect. Ask your teacher; "
+                "the details are in Blender's system console."
+            )
         STATE.prepared, STATE.run = prepared, run
         STATE.progress = run.progress()
+        self._run = run
         if self.wait or bpy.app.background or context.window is None:
             return self._finish(run.wait())
         wm = context.window_manager
@@ -189,20 +206,32 @@ class RENDERKIT_OT_render(Operator):
         wm.modal_handler_add(self)
         return {"RUNNING_MODAL"}
 
+    def _refuse(self, message: str) -> set[str]:
+        STATE.error = message
+        self.report({"ERROR"}, message)
+        return {"CANCELLED"}
+
     def modal(self, context: Any, event: Any) -> set[str]:
         if event.type == "TIMER":
-            progress = STATE.poll()
+            if STATE.run is not self._run:  # this render was replaced (add-on reloaded): bow out
+                context.window_manager.event_timer_remove(self._timer)
+                self._timer = None
+                return {"CANCELLED"}
+            progress = STATE.poll()  # never blocks (runner.RenderRun.progress)
             _redraw_all()
             if progress is not None and progress.state in END_STATES:
                 context.window_manager.event_timer_remove(self._timer)
+                self._timer = None
                 return self._finish(progress)
         return {"PASS_THROUGH"}
 
     def cancel(self, context: Any) -> None:
-        if STATE.run is not None:
-            STATE.run.cancel()
+        # Blender calls this when it drops the modal handler (window closed, Blender quitting).
+        if self._run is not None:
+            self._run.cancel()
         if self._timer is not None:
             context.window_manager.event_timer_remove(self._timer)
+            self._timer = None
 
     def _finish(self, progress: Progress) -> set[str]:
         STATE.progress = progress
@@ -337,11 +366,16 @@ def register() -> None:
     for cls in CLASSES:
         bpy.utils.register_class(cls)
     bpy.types.Scene.render_kit = PointerProperty(type=RenderKitSettings)
+    # Blender quitting runs atexit (checked headless on 5.2 and 5.3); a crash or Force Quit is
+    # left to the runner's watchdog.
+    atexit.register(runner.kill_all)
 
 
 def unregister() -> None:
-    if STATE.run is not None:
-        STATE.run.cancel()
+    # Disabling the add-on (or the launcher's Run Script again) must not leave a render running.
+    atexit.unregister(runner.kill_all)
+    runner.kill_all()
+    STATE.run = None
     del bpy.types.Scene.render_kit
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)

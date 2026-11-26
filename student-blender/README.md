@@ -124,10 +124,44 @@ preferences can't change the result), survives a crash in the render, and Stop s
 cost: a second Blender process (the S9 Skadis run peaked at 3 to 4 GB) and a fresh GLB import per
 job.
 
-Job files and logs go to `~/Library/Application Support/RenderKit/student-blender/jobs/<name>/`
-(set `RENDERKIT_STUDENT_HOME` to move them); wood maps are unpacked once to `.../textures/`. Render
-clears only this job's `<view>.png` files first, because `render_job.py` skips views whose PNG
-exists (the queue's resume).
+Job files and logs go to `~/Library/Application Support/RenderKit/student-blender/jobs/<name>-<hash>/`
+(the hash is of the GLB's folder, so two `Model.glb` files never share a job; set
+`RENDERKIT_STUDENT_HOME` to move it all); wood maps are unpacked once to `.../textures/`. Render
+clears only this job's `<view>.png` files (and a stopped render's `<view>.png.part.png` and the
+last `blender_info.json`) first, because `render_job.py` skips views whose PNG exists (the queue's
+resume).
+
+## Failure handling
+
+What happens when something goes wrong, and the test that checks it.
+`tests/test_student_runner.py` drives `app.py` and `runner.py` with a fake Blender (under the real
+`caffeinate` on macOS) and runs in CI; `tests/test_student_blender_failures.py` registers the add-on
+in a real `blender -b --factory-startup`, calls the operators, and renders with the real background
+Blender. It is marked `blender` and skips when no Blender is installed; it uses the pinned LTS
+(`Blender5.2 LTS.app`), or `RENDERKIT_TEST_BLENDER=/Applications/Blender.app/Contents/MacOS/Blender`
+for IT's 5.3. Both pass on 5.2.5 and 5.3.0 on Bill's M5.
+
+| Situation | What the student sees | What Render Kit does |
+| --- | --- | --- |
+| Stop pressed | "Stopped after 2 of 6 views. The 2 finished view(s) are in the folder." | SIGTERM to the render's process group (Blender and `caffeinate`), returning at once; SIGKILL after 3 s if anything is left. Half-written `*.part.png` removed; finished PNGs kept. Real Blender stops in about 0.03 s. |
+| Render pressed twice, or the same GLB in a second Blender | Render is greyed out while rendering; otherwise "Another render is already saving into Name renders." | An `flock` per output folder (in `.../locks/`), released when Blender ends; the OS drops it if Blender crashes. |
+| No GLB, GLB moved, a folder, not `.glb`, not a GLB inside, unreadable, macOS privacy block (Downloads, Desktop, Documents) | One sentence saying which and what to do | Checked before Blender starts; nothing is written. A GLB that is cut short passes these checks and fails in Blender as "Blender couldn't load the model … Try exporting the GLB from Onshape again." |
+| Renders folder can't be made or written, a file in its place, disk full or nearly full | One sentence | A test write and a free-space check (8 bytes per pixel per view + 100 MB) before Blender starts |
+| Blender moved or updated while open | "quit Blender and open it again" | `bpy.app.binary_path` is used as is: any app name or path (spaces, "Blender5.2 LTS.app") works; a missing binary is refused rather than swapped for another Blender. |
+| The background Blender crashes, is killed (memory), or exits early | "Blender stopped while rendering iso: it was killed (signal 9); the Mac may have run out of memory …" plus the last Blender message and the log path | Exit code, signal, or a missing `all-done` or PNG is a failure; `*.part.png` removed. |
+| Add-on disabled, Run Script pressed again, Blender quit | (the render stops) | `unregister()` and `atexit` stop every render this Blender started. |
+| Blender crashes or is force-quit | (the render stops) | A small `/bin/sh` watchdog, in its own session, sees the student's Blender gone within a second and ends the render's group. |
+| Blender prints a lot while the log can't be written (disk full) | the render finishes | The reader thread keeps draining Blender's output, so Blender never blocks on a full pipe. |
+
+The panel's timer calls `RenderRun.progress()`, which never waits: under 1 ms per poll with the
+real Blender, and it no longer joins the reader thread (that cost up to 5 s per poll when a
+leftover process held the pipe). Stop no longer blocks the window either (it could for 10 s).
+
+Still needs a person: the modal timer and progress bar in the real window, clicking Stop, a real
+double-click, disabling the add-on from Preferences mid-render (Blender may not like a modal
+operator whose class is unregistered), opening another `.blend` mid-render (Blender cancels modal
+operators on file load, which stops the render), closing the lid or sleeping on battery during a
+render (`caffeinate -i` prevents idle sleep only), and all of it on an M4 Air.
 
 ## Limits (prototype)
 
@@ -135,8 +169,9 @@ exists (the queue's resume).
   the queue's `post.py` does both. `blender_info.json` is the only provenance written.
 - The setup file has one camera. The student picks views; the first view takes the booth camera, as
   in the queue. `colorOverrides` in the setup file are ignored, as in the queue.
-- Tested headless only (`smoke.py`). The file picker, the panel layout, the progress bar, Stop, and
-  the window staying responsive during a render need a person at the GUI.
+- Tested headless only (`smoke.py`, and the failure tests above). The file picker, the panel
+  layout, the progress bar, Stop, and the window staying responsive during a render need a person
+  at the GUI.
 - macOS (the work folder and `caffeinate`); `platforms = ["macos-arm64"]` in the manifest.
 - Option A is per Blender version: see `docs/spikes/S11.md`, "Prototypes".
 - Option B teaches students to press Run Script in a downloaded file. That is safe for this file
