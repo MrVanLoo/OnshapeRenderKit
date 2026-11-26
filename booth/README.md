@@ -74,11 +74,16 @@ the e2e run needs uv, like the Python tests; CI's booth job installs it. No GLB 
 | Acceptance criterion | Test (`e2e/acceptance.spec.ts`) | CI |
 | --- | --- | --- |
 | RK-02 loads, and every swatch resolves by palette match with no fallbacks | "RK-02 stand-in loads, and every swatch resolves by palette match with no fallbacks": every row's resolver step is "palette match", and each material is the swatch's own palette color | Yes |
-| RK-06 loads, and every part shows "fallback" with a working override | "RK-06 stand-in loads, and every part shows "fallback" with a working override": every step is "fallback" (transparent parts to the transparent family), a part override, Reset, and an "All this color" override | Yes |
-| A saved `.renderbooth.json` reapplies overrides to a re-exported RK-04 after a dimension change | "a saved .renderbooth.json reapplies overrides to the re-exported RK-04 after a dimension change": overrides on RK-04, Save setup, then on a fresh page the setup plus the resized GLB; both overrides reapply and none is unmatched | Yes |
-| DevTools shows zero network requests after load, in both builds | "zero network requests after load ...": loads, overrides and saves with every stand-in while sampling; Playwright request and WebSocket listeners on the context, plus the page's own Resource Timing entries, must stay empty. Every other acceptance test checks the same | Yes |
+| RK-06 loads, and every part shows "fallback" with a working override | "RK-06 stand-in loads, and every part shows "fallback" with a working override": every step is "fallback" (transparent parts to the transparent family), a part override, Reset, and an "All this color" override | Yes; the override steps in WebKit only |
+| A saved `.renderbooth.json` reapplies overrides to a re-exported RK-04 after a dimension change | "a saved .renderbooth.json reapplies overrides to the re-exported RK-04 after a dimension change": overrides on RK-04, Save setup, then on a fresh page the setup plus the resized GLB; both overrides reapply and none is unmatched | WebKit only |
+| DevTools shows zero network requests after load, in both builds | "zero network requests after load ...": loads, overrides and saves with every stand-in while sampling; Playwright request and WebSocket listeners on the context, plus the page's own Resource Timing entries, must stay empty. Every other acceptance test checks the same | Yes; in Chromium, loading and sampling only |
 
-Each runs in all four projects (both builds, Chromium and WebKit). None needs a full-size render.
+Each runs in all four projects (both builds, Chromium and WebKit). None needs a full-size render,
+and locally every step runs everywhere. On CI, Chromium draws WebGL in software (SwiftShader) and
+the preview path tracer keeps the page too busy to answer menus and file drops in time, so there
+the Chromium projects check loading, the resolver column and the network, and leave the
+interactive steps (overrides, Save setup, the RK-04 reapply) to the WebKit projects, which stay
+responsive on CI.
 `shared/glb/tools/test_synth_standins.py` checks the stand-ins themselves with the Python resolver
 (every RK-02 swatch a palette match, every RK-06 part a fallback, only the RK-04 arm's box changed).
 
