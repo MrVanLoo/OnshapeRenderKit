@@ -44,7 +44,9 @@ def caffeinate_prefix(enabled: bool) -> list[str]:
     return []
 
 
-def blender_command(blender: str, job_json: Path, caffeinate: bool) -> list[str]:
+def blender_command(blender: str, job_json: Path, caffeinate: bool, render_job: Path = RENDER_JOB) -> list[str]:
+    """The command line the queue runs. student-blender/ vendors this module and passes its own
+    copy of render_job.py, so both roads launch Blender the same way."""
     return [
         *caffeinate_prefix(caffeinate),
         blender,
@@ -53,7 +55,7 @@ def blender_command(blender: str, job_json: Path, caffeinate: bool) -> list[str]
         "--python-exit-code",
         "1",
         "-P",
-        str(RENDER_JOB),
+        str(render_job),
         "--",
         str(job_json),
     ]

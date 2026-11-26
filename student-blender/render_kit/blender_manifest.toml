@@ -1,0 +1,23 @@
+schema_version = "1.0.0"
+
+id = "render_kit"
+version = "0.1.0"
+name = "Render Kit"
+tagline = "Render an Onshape GLB with its Render Booth setup file"
+maintainer = "Onshape Render Kit"
+type = "add-on"
+
+blender_version_min = "4.2.0"
+
+# The code is MIT (the repo's LICENSE). The bundled HDRIs and wood maps are CC0
+# (shared/assets/manifest.json).
+license = ["SPDX:MIT"]
+# Bundled HDRIs (Poly Haven) and wood maps (ambientCG) are CC0, so they need no copyright line.
+copyright = ["2026 Mr. Van Loo"]
+
+platforms = ["macos-arm64"]
+
+[permissions]
+files = "Read the GLB and setup file, write renders next to the GLB"
+
+# student-blender/build.py writes the zip itself (stdlib zipfile), so there is no [build] table.
