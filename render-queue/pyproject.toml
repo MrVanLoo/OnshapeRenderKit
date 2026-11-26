@@ -27,6 +27,7 @@ packages = ["src/renderq"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = ["slow: runs the real Blender many times; skipped unless RENDERQ_SLOW=1 or RENDERQ_TEST_BLENDER is set (tests/conftest.py)"]
 
 [tool.ruff]
 line-length = 120

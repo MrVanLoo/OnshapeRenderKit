@@ -342,3 +342,191 @@ def test_real_blender_normalizer_vectors(tmp_path: Path) -> None:
             # The importer may reorder vertices, so look for the expected point on that object.
             near = min(math.dist(p, v["at"]) for p in verts[v["node"]])
             assert near <= tol, (key, v)
+
+
+# -- queue end to end on the synthetic RK stand-ins (docs/plan.md, Component C acceptance) ------
+#
+# Through the real CLI (`renderq add-glb`, then `renderq run --preset tiny`) with the real Blender:
+# RK-01 to RK-04 and RK-06 as drawn by shared/glb/tools/synth.py (look-alikes, not Onshape
+# exports), the default views, the contact sheet, and an RK-04 turntable. `--preset tiny` renders
+# 128x72 at 4 samples with an 8-frame turntable. Marked slow: conftest.py says when it runs.
+
+SYNTH_DIR = Path(__file__).resolve().parents[2] / "shared" / "glb" / "tools"
+FFPROBE = shutil.which("ffprobe")
+STANDINS = ("RK-01", "RK-02", "RK-03", "RK-04", "RK-06")
+# Swatches each stand-in's legend must show: every color that rendered, with RK-02's deliberate
+# one-step export drift (c83c3c and c93c3c) merged into one swatch.
+LEGEND_SWATCHES = {"RK-01": 1, "RK-02": 7, "RK-03": 4, "RK-04": 6, "RK-06": 2}
+
+
+def _cli(*args: str, input: str | None = None) -> tuple[int, str]:
+    from typer.testing import CliRunner
+
+    from renderq.cli import app
+
+    result = CliRunner().invoke(app, list(args), input=input)
+    return result.exit_code, result.output
+
+
+def _write_standins(folder: Path) -> dict[str, Path]:
+    sys.path.insert(0, str(SYNTH_DIR))
+    try:
+        import synth
+    finally:
+        sys.path.remove(str(SYNTH_DIR))
+    # glTF is Y up; synth's default is the Z-up variant spike S1 also covers, so ask for Y up.
+    return {fx: synth.write_glb(folder / f"{fx}.glb", synth.FIXTURES[fx](), up="yup") for fx in STANDINS}
+
+
+def _mp4_top_level_boxes(path: Path) -> list[str]:
+    data = path.read_bytes()
+    boxes, i = [], 0
+    while i + 8 <= len(data):
+        size = int.from_bytes(data[i : i + 4], "big")
+        kind = data[i + 4 : i + 8].decode("latin-1")
+        if size == 1:
+            size = int.from_bytes(data[i + 8 : i + 16], "big")
+        elif size == 0:
+            size = len(data) - i
+        boxes.append(kind)
+        i += max(size, 8)
+    return boxes
+
+
+def _mean_abs_diff(a: Image.Image, b: Image.Image) -> float:
+    from PIL import ImageChops, ImageStat
+
+    return sum(ImageStat.Stat(ImageChops.difference(a.convert("RGB"), b.convert("RGB"))).mean) / 3
+
+
+def _check_contact_sheet(outbox: Path, prov: dict[str, Any], student: str, date: str, fx: str) -> None:
+    sheet = prov["contactSheet"]
+    w, h = sheet["size"]
+    by_role: dict[str, list[dict[str, Any]]] = {}
+    for it in sheet["items"]:
+        by_role.setdefault(it["role"], []).append(it)
+        x0, y0, x1, y1 = it["box"]
+        assert 0 <= x0 <= x1 < w and 0 <= y0 <= y1 < h, (fx, it)  # nothing drawn off the sheet
+    assert [i["text"] for i in by_role["student"]] == [student], fx
+    assert by_role["subtitle"][0]["text"].startswith(date), fx
+    assert [i["text"] for i in by_role["view"]] == ["Hero", "Front", "Isometric"], fx
+    assert [i["text"] for i in by_role["legendHeading"]] == ["Materials"], fx
+
+    # The legend: one swatch per material that rendered, and every rendered label present.
+    used = set(prov["blender"]["materialCounts"])
+    swatches = by_role["swatch"]
+    assert {s["text"] for s in swatches} == used, fx
+    assert len(swatches) == LEGEND_SWATCHES[fx], (fx, swatches)
+    texts = [t["text"] for t in by_role["legendText"]]
+    assert len(set(texts)) == len(texts) == len(swatches), (fx, texts)  # each swatch reads apart
+    assert not any(t.endswith("...") for t in texts), (fx, texts)
+    with Image.open(outbox / "contact_sheet.png") as im:
+        assert im.size == (w, h)
+        rgb = im.convert("RGB")
+        for s in swatches:
+            x0, y0, x1, y1 = s["box"]
+            assert rgb.getpixel(((x0 + x1) // 2, (y0 + y1) // 2)) == tuple(s["rgb"]), (fx, s)
+        for v in by_role["view"]:  # each cell holds a render, not the flat sheet background
+            lo, hi = rgb.crop(tuple(v["box"])).convert("L").getextrema()
+            assert hi - lo > 20, (fx, v)
+
+
+def _check_turntable(outbox: Path, prov: dict[str, Any], tmp_path: Path) -> None:
+    import subprocess
+
+    mp4 = outbox / "turntable.mp4"
+    frames, fps = prov["turntable"]["frames"], prov["turntable"]["fps"]
+    assert (frames, fps) == (8, 24)
+    # The closing angle: frame 0 at 0 degrees, the last one step short of 360, so the next loop's
+    # frame 0 is one ordinary step after the last frame and nothing repeats at the seam.
+    angles = prov["blender"]["turntable"]["anglesDeg"]
+    step = 360.0 / frames
+    assert angles == pytest.approx([i * step for i in range(frames)])
+    assert angles[-1] + step == pytest.approx(360.0)
+
+    # QuickTime and Safari: H.264 (avc1) in yuv420p, with moov before mdat (faststart).
+    boxes = _mp4_top_level_boxes(mp4)
+    assert "moov" in boxes and "mdat" in boxes and boxes.index("moov") < boxes.index("mdat"), boxes
+    if FFPROBE:
+        cmd = [FFPROBE, "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_streams"]
+        cmd += ["-show_format", "-of", "json", str(mp4)]
+        probe = json.loads(subprocess.run(cmd, capture_output=True, text=True, check=True).stdout)
+        (stream,) = probe["streams"]
+        assert stream["codec_name"] == "h264" and stream["codec_tag_string"] == "avc1", stream
+        assert stream["pix_fmt"] == "yuv420p", stream
+        assert stream["profile"] in ("Constrained Baseline", "Baseline", "Main", "High"), stream
+        assert (stream["width"], stream["height"]) == (128, 72)
+        assert stream["r_frame_rate"] == f"{fps}/1"
+        assert int(stream["nb_read_frames"]) == frames  # no frame added or dropped
+        assert float(probe["format"]["duration"]) == pytest.approx(frames / fps, abs=0.5 / fps)
+
+    # Decode it back: every step, the seam's last-to-first included, moves the model a similar
+    # amount, and no two neighbors are the same picture.
+    out = tmp_path / "decoded"
+    out.mkdir()
+    subprocess.run([FFMPEG or "ffmpeg", "-v", "error", "-i", str(mp4), str(out / "f_%03d.png")], check=True)
+    decoded = [Image.open(p) for p in sorted(out.glob("f_*.png"))]
+    assert len(decoded) == frames
+    steps = [_mean_abs_diff(decoded[i], decoded[(i + 1) % frames]) for i in range(frames)]
+    seam, inner = steps[-1], sorted(steps[:-1])
+    median = inner[len(inner) // 2]
+    assert min(steps) > 0.5, steps  # nothing duplicated
+    assert 0.25 * median < seam < 4 * median, steps  # the seam is an ordinary step
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(FFMPEG is None, reason="ffmpeg is not installed")
+def test_real_blender_queue_e2e_standins(renderkit_home: Path, tmp_path: Path) -> None:
+    import time
+
+    assert BLENDER is not None
+    t0 = time.monotonic()
+    glbs = _write_standins(tmp_path / "submissions")
+    write_config(
+        renderkit_home,
+        blender_path=f'"{BLENDER}"',
+        ffmpeg_path=f'"{FFMPEG}"',
+        caffeinate="false",
+        assets_cache=f'"{REPO_CACHE if PINE_ZIP.exists() else tmp_path / "assets-cache"}"',
+    )
+    students = {fx: f"Stand-in {fx}" for fx in STANDINS}
+    for fx in STANDINS:
+        extra = ["--turntable"] if fx == "RK-04" else []
+        code, out = _cli("add-glb", str(glbs[fx]), "--class", "E2E", "--student", students[fx], *extra)
+        assert code == 0, out
+
+    # The estimate comes first and counts the turntable; a batch with a turntable asks, default no.
+    code, out = _cli("run", "--preset", "tiny", input="n\n")
+    assert code == 1 and "Start this batch?" in out, out
+    assert "Estimated render time" in out and "total:" in out
+    assert out.count("3 view(s)") == len(STANDINS)
+    assert "job 4: 3 view(s)" in out and "turntable 8 frames" in out
+    assert not list(Paths().jobs.glob("*/render/*.png"))  # nothing rendered after "no"
+
+    t_run = time.monotonic()
+    code, out = _cli("run", "--preset", "tiny", "--yes")
+    run_seconds = time.monotonic() - t_run
+    assert code == 0, out
+    assert out.index("Estimated render time") < out.index("job 1: RK-01.glb")
+
+    queue = JobQueue(Paths().queue_db)
+    jobs = {Path(j.spec.source).stem: j for j in queue.jobs()}
+    assert set(jobs) == set(STANDINS)
+    for fx, job in jobs.items():
+        assert job.status == JobStatus.DONE, (fx, job.error)
+        outbox = Path(job.outbox or "")
+        for view in ("hero", "front", "iso"):
+            with Image.open(outbox / f"{view}.png") as im:
+                assert im.size == (128, 72), (fx, view)
+                lo, hi = im.convert("L").getextrema()
+                assert hi - lo > 20, (fx, view)  # the model is in frame, not a blank backdrop
+        assert (outbox / "contact_sheet.png").exists()
+        prov = json.loads((outbox / "provenance.json").read_text())
+        assert prov["runPreset"] == "tiny"
+        date = job.created.astimezone().strftime("%Y-%m-%d")
+        _check_contact_sheet(outbox, prov, students[fx], date, fx)
+        if fx == "RK-04":
+            _check_turntable(outbox, prov, tmp_path)
+        else:
+            assert not (outbox / "turntable.mp4").exists()
+    print(f"\nstand-ins: {time.monotonic() - t0:.1f}s in all, renderq run {run_seconds:.1f}s")
