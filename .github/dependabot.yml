@@ -1,0 +1,58 @@
+# Dependabot version updates. See docs/dependencies.md for how these PRs are handled.
+# Pinned items (three, @types/three, three-gpu-pathtracer, three-mesh-bvh >= 0.10, Blender)
+# are updated by hand, never by Dependabot.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps(actions)"
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  # The npm ecosystem reads pnpm-lock.yaml (pnpm v7 to v12) and updates it with pnpm.
+  - package-ecosystem: npm
+    directories:
+      - /booth
+      - /spikes/s8
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps(npm)"
+    ignore:
+      # three and three-gpu-pathtracer must move together, by hand: the path tracer supports
+      # one three release at a time, and even a 0.0.x "patch" of three-gpu-pathtracer can
+      # require a newer three. @types/three follows three. So ignore every update, not just
+      # major and minor (Dependabot calls 0.0.28 -> 0.0.29 a patch).
+      - dependency-name: three
+      - dependency-name: "@types/three"
+      - dependency-name: three-gpu-pathtracer
+      # 0.10.0 breaks the build (docs/plan.md, Component B). 0.9.x patches are allowed.
+      - dependency-name: three-mesh-bvh
+        versions: [">= 0.10.0"]
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+      npm-major:
+        update-types: [major]
+
+  - package-ecosystem: uv
+    directory: /render-queue
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps(python)"
+    groups:
+      python-minor-and-patch:
+        update-types: [minor, patch]
+      python-major:
+        update-types: [major]
