@@ -1,0 +1,1358 @@
+{
+  "description": "Every palette color round trips through a baseColorFactor holding 8-bit sRGB / 255 (Onshape, if it skips the conversion) to a palette match. Written by shared/resolver/tools/palette_vectors.py; do not edit by hand.",
+  "kind": "resolve",
+  "colorEncoding": "srgb-in-linear",
+  "materialsSha256": "6bc641716cf049069169ed914325f8f7a117cabc9cfdab594d9f552f541b9735",
+  "cases": [
+    {
+      "name": "al_machined.natural",
+      "input": {
+        "baseColorFactor": [0.768627, 0.780392, 0.796078, 1.0]
+      },
+      "expected": {
+        "family": "al_machined",
+        "tint": "natural",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "al_machined.natural",
+        "rgb": [196, 199, 203],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "al_anodized.clear",
+      "input": {
+        "baseColorFactor": [0.713725, 0.729412, 0.74902, 1.0]
+      },
+      "expected": {
+        "family": "al_anodized",
+        "tint": "clear",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "al_anodized.clear",
+        "rgb": [182, 186, 191],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "al_anodized.black",
+      "input": {
+        "baseColorFactor": [0.14902, 0.14902, 0.164706, 1.0]
+      },
+      "expected": {
+        "family": "al_anodized",
+        "tint": "black",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "al_anodized.black",
+        "rgb": [38, 38, 42],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "al_anodized.red",
+      "input": {
+        "baseColorFactor": [0.658824, 0.133333, 0.160784, 1.0]
+      },
+      "expected": {
+        "family": "al_anodized",
+        "tint": "red",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "al_anodized.red",
+        "rgb": [168, 34, 41],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "al_anodized.blue",
+      "input": {
+        "baseColorFactor": [0.141176, 0.282353, 0.627451, 1.0]
+      },
+      "expected": {
+        "family": "al_anodized",
+        "tint": "blue",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "al_anodized.blue",
+        "rgb": [36, 72, 160],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "al_anodized.gold",
+      "input": {
+        "baseColorFactor": [0.768627, 0.596078, 0.235294, 1.0]
+      },
+      "expected": {
+        "family": "al_anodized",
+        "tint": "gold",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "al_anodized.gold",
+        "rgb": [196, 152, 60],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "al_anodized.purple",
+      "input": {
+        "baseColorFactor": [0.407843, 0.203922, 0.54902, 1.0]
+      },
+      "expected": {
+        "family": "al_anodized",
+        "tint": "purple",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "al_anodized.purple",
+        "rgb": [104, 52, 140],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "al_anodized.green",
+      "input": {
+        "baseColorFactor": [0.156863, 0.486275, 0.282353, 1.0]
+      },
+      "expected": {
+        "family": "al_anodized",
+        "tint": "green",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "al_anodized.green",
+        "rgb": [40, 124, 72],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "steel.natural",
+      "input": {
+        "baseColorFactor": [0.54902, 0.556863, 0.572549, 1.0]
+      },
+      "expected": {
+        "family": "steel",
+        "tint": "natural",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "steel.natural",
+        "rgb": [140, 142, 146],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "stainless.natural",
+      "input": {
+        "baseColorFactor": [0.67451, 0.682353, 0.698039, 1.0]
+      },
+      "expected": {
+        "family": "stainless",
+        "tint": "natural",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "stainless.natural",
+        "rgb": [172, 174, 178],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "brass.natural",
+      "input": {
+        "baseColorFactor": [0.784314, 0.643137, 0.329412, 1.0]
+      },
+      "expected": {
+        "family": "brass",
+        "tint": "natural",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "brass.natural",
+        "rgb": [200, 164, 84],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "metal_painted.black",
+      "input": {
+        "baseColorFactor": [0.117647, 0.117647, 0.12549, 1.0]
+      },
+      "expected": {
+        "family": "metal_painted",
+        "tint": "black",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "metal_painted.black",
+        "rgb": [30, 30, 32],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "metal_painted.white",
+      "input": {
+        "baseColorFactor": [0.909804, 0.909804, 0.894118, 1.0]
+      },
+      "expected": {
+        "family": "metal_painted",
+        "tint": "white",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "metal_painted.white",
+        "rgb": [232, 232, 228],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "metal_painted.gray",
+      "input": {
+        "baseColorFactor": [0.470588, 0.478431, 0.494118, 1.0]
+      },
+      "expected": {
+        "family": "metal_painted",
+        "tint": "gray",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "metal_painted.gray",
+        "rgb": [120, 122, 126],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "metal_painted.red",
+      "input": {
+        "baseColorFactor": [0.698039, 0.141176, 0.141176, 1.0]
+      },
+      "expected": {
+        "family": "metal_painted",
+        "tint": "red",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "metal_painted.red",
+        "rgb": [178, 36, 36],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "metal_painted.blue",
+      "input": {
+        "baseColorFactor": [0.117647, 0.27451, 0.588235, 1.0]
+      },
+      "expected": {
+        "family": "metal_painted",
+        "tint": "blue",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "metal_painted.blue",
+        "rgb": [30, 70, 150],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "metal_painted.yellow",
+      "input": {
+        "baseColorFactor": [0.901961, 0.705882, 0.117647, 1.0]
+      },
+      "expected": {
+        "family": "metal_painted",
+        "tint": "yellow",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "metal_painted.yellow",
+        "rgb": [230, 180, 30],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "metal_painted.orange",
+      "input": {
+        "baseColorFactor": [0.862745, 0.392157, 0.117647, 1.0]
+      },
+      "expected": {
+        "family": "metal_painted",
+        "tint": "orange",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "metal_painted.orange",
+        "rgb": [220, 100, 30],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "metal_painted.green",
+      "input": {
+        "baseColorFactor": [0.156863, 0.470588, 0.235294, 1.0]
+      },
+      "expected": {
+        "family": "metal_painted",
+        "tint": "green",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "metal_painted.green",
+        "rgb": [40, 120, 60],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_gloss.white",
+      "input": {
+        "baseColorFactor": [0.92549, 0.92549, 0.913725, 1.0]
+      },
+      "expected": {
+        "family": "plastic_gloss",
+        "tint": "white",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_gloss.white",
+        "rgb": [236, 236, 232],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_gloss.black",
+      "input": {
+        "baseColorFactor": [0.098039, 0.109804, 0.117647, 1.0]
+      },
+      "expected": {
+        "family": "plastic_gloss",
+        "tint": "black",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_gloss.black",
+        "rgb": [28, 28, 30],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_gloss.gray",
+      "input": {
+        "baseColorFactor": [0.501961, 0.509804, 0.517647, 1.0]
+      },
+      "expected": {
+        "family": "plastic_gloss",
+        "tint": "gray",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_gloss.gray",
+        "rgb": [128, 130, 132],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_gloss.red",
+      "input": {
+        "baseColorFactor": [0.768627, 0.117647, 0.141176, 1.0]
+      },
+      "expected": {
+        "family": "plastic_gloss",
+        "tint": "red",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_gloss.red",
+        "rgb": [196, 30, 36],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_gloss.orange",
+      "input": {
+        "baseColorFactor": [0.909804, 0.423529, 0.109804, 1.0]
+      },
+      "expected": {
+        "family": "plastic_gloss",
+        "tint": "orange",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_gloss.orange",
+        "rgb": [232, 108, 28],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_gloss.yellow",
+      "input": {
+        "baseColorFactor": [0.941176, 0.768627, 0.12549, 1.0]
+      },
+      "expected": {
+        "family": "plastic_gloss",
+        "tint": "yellow",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_gloss.yellow",
+        "rgb": [240, 196, 32],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_gloss.green",
+      "input": {
+        "baseColorFactor": [0.156863, 0.588235, 0.27451, 1.0]
+      },
+      "expected": {
+        "family": "plastic_gloss",
+        "tint": "green",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_gloss.green",
+        "rgb": [40, 150, 70],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_gloss.blue",
+      "input": {
+        "baseColorFactor": [0.117647, 0.352941, 0.745098, 1.0]
+      },
+      "expected": {
+        "family": "plastic_gloss",
+        "tint": "blue",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_gloss.blue",
+        "rgb": [30, 90, 190],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_gloss.purple",
+      "input": {
+        "baseColorFactor": [0.431373, 0.235294, 0.627451, 1.0]
+      },
+      "expected": {
+        "family": "plastic_gloss",
+        "tint": "purple",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_gloss.purple",
+        "rgb": [110, 60, 160],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_matte.white",
+      "input": {
+        "baseColorFactor": [0.941176, 0.945098, 0.92549, 1.0]
+      },
+      "expected": {
+        "family": "plastic_matte",
+        "tint": "white",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_matte.white",
+        "rgb": [240, 240, 236],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_matte.black",
+      "input": {
+        "baseColorFactor": [0.133333, 0.133333, 0.145098, 1.0]
+      },
+      "expected": {
+        "family": "plastic_matte",
+        "tint": "black",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_matte.black",
+        "rgb": [34, 34, 36],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_matte.gray",
+      "input": {
+        "baseColorFactor": [0.54902, 0.556863, 0.552941, 1.0]
+      },
+      "expected": {
+        "family": "plastic_matte",
+        "tint": "gray",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_matte.gray",
+        "rgb": [140, 142, 144],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_matte.red",
+      "input": {
+        "baseColorFactor": [0.784314, 0.156863, 0.156863, 1.0]
+      },
+      "expected": {
+        "family": "plastic_matte",
+        "tint": "red",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_matte.red",
+        "rgb": [200, 40, 40],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_matte.orange",
+      "input": {
+        "baseColorFactor": [0.941176, 0.470588, 0.117647, 1.0]
+      },
+      "expected": {
+        "family": "plastic_matte",
+        "tint": "orange",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_matte.orange",
+        "rgb": [240, 120, 30],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_matte.yellow",
+      "input": {
+        "baseColorFactor": [0.956863, 0.807843, 0.156863, 1.0]
+      },
+      "expected": {
+        "family": "plastic_matte",
+        "tint": "yellow",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_matte.yellow",
+        "rgb": [244, 206, 40],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_matte.green",
+      "input": {
+        "baseColorFactor": [0.196078, 0.627451, 0.313725, 1.0]
+      },
+      "expected": {
+        "family": "plastic_matte",
+        "tint": "green",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_matte.green",
+        "rgb": [50, 160, 80],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_matte.blue",
+      "input": {
+        "baseColorFactor": [0.156863, 0.392157, 0.784314, 1.0]
+      },
+      "expected": {
+        "family": "plastic_matte",
+        "tint": "blue",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_matte.blue",
+        "rgb": [40, 100, 200],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "plastic_matte.purple",
+      "input": {
+        "baseColorFactor": [0.470588, 0.27451, 0.666667, 1.0]
+      },
+      "expected": {
+        "family": "plastic_matte",
+        "tint": "purple",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plastic_matte.purple",
+        "rgb": [120, 70, 170],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "petg_printed.white",
+      "input": {
+        "baseColorFactor": [0.945098, 0.92549, 0.92549, 1.0]
+      },
+      "expected": {
+        "family": "petg_printed",
+        "tint": "white",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "petg_printed.white",
+        "rgb": [240, 240, 236],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "petg_printed.black",
+      "input": {
+        "baseColorFactor": [0.133333, 0.137255, 0.12549, 1.0]
+      },
+      "expected": {
+        "family": "petg_printed",
+        "tint": "black",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "petg_printed.black",
+        "rgb": [34, 34, 36],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "petg_printed.gray",
+      "input": {
+        "baseColorFactor": [0.529412, 0.556863, 0.564706, 1.0]
+      },
+      "expected": {
+        "family": "petg_printed",
+        "tint": "gray",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "petg_printed.gray",
+        "rgb": [140, 142, 144],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "petg_printed.red",
+      "input": {
+        "baseColorFactor": [0.764706, 0.156863, 0.156863, 1.0]
+      },
+      "expected": {
+        "family": "petg_printed",
+        "tint": "red",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "petg_printed.red",
+        "rgb": [200, 40, 40],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "petg_printed.orange",
+      "input": {
+        "baseColorFactor": [0.921569, 0.470588, 0.117647, 1.0]
+      },
+      "expected": {
+        "family": "petg_printed",
+        "tint": "orange",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "petg_printed.orange",
+        "rgb": [240, 120, 30],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "petg_printed.yellow",
+      "input": {
+        "baseColorFactor": [0.937255, 0.807843, 0.156863, 1.0]
+      },
+      "expected": {
+        "family": "petg_printed",
+        "tint": "yellow",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "petg_printed.yellow",
+        "rgb": [244, 206, 40],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "petg_printed.green",
+      "input": {
+        "baseColorFactor": [0.176471, 0.627451, 0.313725, 1.0]
+      },
+      "expected": {
+        "family": "petg_printed",
+        "tint": "green",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "petg_printed.green",
+        "rgb": [50, 160, 80],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "petg_printed.blue",
+      "input": {
+        "baseColorFactor": [0.137255, 0.392157, 0.784314, 1.0]
+      },
+      "expected": {
+        "family": "petg_printed",
+        "tint": "blue",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "petg_printed.blue",
+        "rgb": [40, 100, 200],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "petg_printed.purple",
+      "input": {
+        "baseColorFactor": [0.45098, 0.27451, 0.666667, 1.0]
+      },
+      "expected": {
+        "family": "petg_printed",
+        "tint": "purple",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "petg_printed.purple",
+        "rgb": [120, 70, 170],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "tpu_printed.white",
+      "input": {
+        "baseColorFactor": [0.92549, 0.92549, 0.933333, 1.0]
+      },
+      "expected": {
+        "family": "tpu_printed",
+        "tint": "white",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "tpu_printed.white",
+        "rgb": [240, 240, 236],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "tpu_printed.black",
+      "input": {
+        "baseColorFactor": [0.137255, 0.117647, 0.12549, 1.0]
+      },
+      "expected": {
+        "family": "tpu_printed",
+        "tint": "black",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "tpu_printed.black",
+        "rgb": [34, 34, 36],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "tpu_printed.gray",
+      "input": {
+        "baseColorFactor": [0.54902, 0.537255, 0.564706, 1.0]
+      },
+      "expected": {
+        "family": "tpu_printed",
+        "tint": "gray",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "tpu_printed.gray",
+        "rgb": [140, 142, 144],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "tpu_printed.red",
+      "input": {
+        "baseColorFactor": [0.784314, 0.137255, 0.156863, 1.0]
+      },
+      "expected": {
+        "family": "tpu_printed",
+        "tint": "red",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "tpu_printed.red",
+        "rgb": [200, 40, 40],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "tpu_printed.orange",
+      "input": {
+        "baseColorFactor": [0.941176, 0.45098, 0.117647, 1.0]
+      },
+      "expected": {
+        "family": "tpu_printed",
+        "tint": "orange",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "tpu_printed.orange",
+        "rgb": [240, 120, 30],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "tpu_printed.yellow",
+      "input": {
+        "baseColorFactor": [0.956863, 0.788235, 0.156863, 1.0]
+      },
+      "expected": {
+        "family": "tpu_printed",
+        "tint": "yellow",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "tpu_printed.yellow",
+        "rgb": [244, 206, 40],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "tpu_printed.green",
+      "input": {
+        "baseColorFactor": [0.196078, 0.607843, 0.313725, 1.0]
+      },
+      "expected": {
+        "family": "tpu_printed",
+        "tint": "green",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "tpu_printed.green",
+        "rgb": [50, 160, 80],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "tpu_printed.blue",
+      "input": {
+        "baseColorFactor": [0.156863, 0.372549, 0.784314, 1.0]
+      },
+      "expected": {
+        "family": "tpu_printed",
+        "tint": "blue",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "tpu_printed.blue",
+        "rgb": [40, 100, 200],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "tpu_printed.purple",
+      "input": {
+        "baseColorFactor": [0.470588, 0.254902, 0.666667, 1.0]
+      },
+      "expected": {
+        "family": "tpu_printed",
+        "tint": "purple",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "tpu_printed.purple",
+        "rgb": [120, 70, 170],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "rubber.black",
+      "input": {
+        "baseColorFactor": [0.113725, 0.12549, 0.145098, 1.0]
+      },
+      "expected": {
+        "family": "rubber",
+        "tint": "black",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "rubber.black",
+        "rgb": [32, 32, 34],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "rubber.gray",
+      "input": {
+        "baseColorFactor": [0.376471, 0.384314, 0.392157, 1.0]
+      },
+      "expected": {
+        "family": "rubber",
+        "tint": "gray",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "rubber.gray",
+        "rgb": [96, 98, 100],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "acrylic.clear",
+      "input": {
+        "baseColorFactor": [0.901961, 0.917647, 0.92549, 0.5]
+      },
+      "expected": {
+        "family": "acrylic",
+        "tint": "clear",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "acrylic.clear",
+        "rgb": [230, 234, 236],
+        "alpha": 0.5
+      }
+    },
+    {
+      "name": "acrylic.smoke",
+      "input": {
+        "baseColorFactor": [0.313725, 0.321569, 0.337255, 0.5]
+      },
+      "expected": {
+        "family": "acrylic",
+        "tint": "smoke",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "acrylic.smoke",
+        "rgb": [80, 82, 86],
+        "alpha": 0.5
+      }
+    },
+    {
+      "name": "acrylic.red",
+      "input": {
+        "baseColorFactor": [0.784314, 0.117647, 0.160784, 0.5]
+      },
+      "expected": {
+        "family": "acrylic",
+        "tint": "red",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "acrylic.red",
+        "rgb": [200, 30, 40],
+        "alpha": 0.5
+      }
+    },
+    {
+      "name": "acrylic.blue",
+      "input": {
+        "baseColorFactor": [0.156863, 0.352941, 0.784314, 0.5]
+      },
+      "expected": {
+        "family": "acrylic",
+        "tint": "blue",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "acrylic.blue",
+        "rgb": [40, 90, 200],
+        "alpha": 0.5
+      }
+    },
+    {
+      "name": "acrylic.green",
+      "input": {
+        "baseColorFactor": [0.156863, 0.666667, 0.352941, 0.5]
+      },
+      "expected": {
+        "family": "acrylic",
+        "tint": "green",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "acrylic.green",
+        "rgb": [40, 170, 90],
+        "alpha": 0.5
+      }
+    },
+    {
+      "name": "acrylic.orange",
+      "input": {
+        "baseColorFactor": [0.941176, 0.470588, 0.098039, 0.5]
+      },
+      "expected": {
+        "family": "acrylic",
+        "tint": "orange",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "acrylic.orange",
+        "rgb": [240, 120, 30],
+        "alpha": 0.5
+      }
+    },
+    {
+      "name": "polycarb.clear",
+      "input": {
+        "baseColorFactor": [0.878431, 0.901961, 0.909804, 0.5]
+      },
+      "expected": {
+        "family": "polycarb",
+        "tint": "clear",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "polycarb.clear",
+        "rgb": [224, 230, 232],
+        "alpha": 0.5
+      }
+    },
+    {
+      "name": "plywood_birch.natural",
+      "input": {
+        "baseColorFactor": [0.839216, 0.721569, 0.54902, 1.0]
+      },
+      "expected": {
+        "family": "plywood_birch",
+        "tint": "natural",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "plywood_birch.natural",
+        "rgb": [214, 184, 140],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "mdf.natural",
+      "input": {
+        "baseColorFactor": [0.690196, 0.54902, 0.392157, 1.0]
+      },
+      "expected": {
+        "family": "mdf",
+        "tint": "natural",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "mdf.natural",
+        "rgb": [176, 140, 100],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "wood_walnut.natural",
+      "input": {
+        "baseColorFactor": [0.360784, 0.243137, 0.172549, 1.0]
+      },
+      "expected": {
+        "family": "wood_walnut",
+        "tint": "natural",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "wood_walnut.natural",
+        "rgb": [92, 62, 44],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "wood_maple.natural",
+      "input": {
+        "baseColorFactor": [0.886275, 0.784314, 0.627451, 1.0]
+      },
+      "expected": {
+        "family": "wood_maple",
+        "tint": "natural",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "wood_maple.natural",
+        "rgb": [226, 200, 160],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "wood_birch.natural",
+      "input": {
+        "baseColorFactor": [0.870588, 0.768627, 0.588235, 1.0]
+      },
+      "expected": {
+        "family": "wood_birch",
+        "tint": "natural",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "wood_birch.natural",
+        "rgb": [222, 196, 150],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "wood_balsa.natural",
+      "input": {
+        "baseColorFactor": [0.92549, 0.870588, 0.745098, 1.0]
+      },
+      "expected": {
+        "family": "wood_balsa",
+        "tint": "natural",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "wood_balsa.natural",
+        "rgb": [236, 222, 190],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "wood_basswood.natural",
+      "input": {
+        "baseColorFactor": [0.901961, 0.831373, 0.690196, 1.0]
+      },
+      "expected": {
+        "family": "wood_basswood",
+        "tint": "natural",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "wood_basswood.natural",
+        "rgb": [230, 212, 176],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "wood_pine.natural",
+      "input": {
+        "baseColorFactor": [0.862745, 0.705882, 0.470588, 1.0]
+      },
+      "expected": {
+        "family": "wood_pine",
+        "tint": "natural",
+        "level": null,
+        "step": "palette",
+        "paletteKey": "wood_pine.natural",
+        "rgb": [220, 180, 120],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.warm_white.low",
+      "input": {
+        "baseColorFactor": [0.980392, 0.839216, 0.666667, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "warm_white",
+        "level": "low",
+        "step": "palette",
+        "paletteKey": "light.warm_white.low",
+        "rgb": [250, 214, 170],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.warm_white.medium",
+      "input": {
+        "baseColorFactor": [0.960784, 0.839216, 0.666667, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "warm_white",
+        "level": "medium",
+        "step": "palette",
+        "paletteKey": "light.warm_white.medium",
+        "rgb": [250, 214, 170],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.warm_white.high",
+      "input": {
+        "baseColorFactor": [0.980392, 0.819608, 0.666667, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "warm_white",
+        "level": "high",
+        "step": "palette",
+        "paletteKey": "light.warm_white.high",
+        "rgb": [250, 214, 170],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.cool_white.low",
+      "input": {
+        "baseColorFactor": [0.862745, 0.909804, 0.980392, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "cool_white",
+        "level": "low",
+        "step": "palette",
+        "paletteKey": "light.cool_white.low",
+        "rgb": [220, 232, 250],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.cool_white.medium",
+      "input": {
+        "baseColorFactor": [0.843137, 0.909804, 0.980392, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "cool_white",
+        "level": "medium",
+        "step": "palette",
+        "paletteKey": "light.cool_white.medium",
+        "rgb": [220, 232, 250],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.cool_white.high",
+      "input": {
+        "baseColorFactor": [0.862745, 0.890196, 0.980392, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "cool_white",
+        "level": "high",
+        "step": "palette",
+        "paletteKey": "light.cool_white.high",
+        "rgb": [220, 232, 250],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.red.low",
+      "input": {
+        "baseColorFactor": [0.901961, 0.156863, 0.156863, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "red",
+        "level": "low",
+        "step": "palette",
+        "paletteKey": "light.red.low",
+        "rgb": [230, 40, 40],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.red.medium",
+      "input": {
+        "baseColorFactor": [0.882353, 0.156863, 0.156863, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "red",
+        "level": "medium",
+        "step": "palette",
+        "paletteKey": "light.red.medium",
+        "rgb": [230, 40, 40],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.red.high",
+      "input": {
+        "baseColorFactor": [0.901961, 0.137255, 0.156863, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "red",
+        "level": "high",
+        "step": "palette",
+        "paletteKey": "light.red.high",
+        "rgb": [230, 40, 40],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.green.low",
+      "input": {
+        "baseColorFactor": [0.156863, 0.862745, 0.313725, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "green",
+        "level": "low",
+        "step": "palette",
+        "paletteKey": "light.green.low",
+        "rgb": [40, 220, 80],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.green.medium",
+      "input": {
+        "baseColorFactor": [0.137255, 0.862745, 0.313725, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "green",
+        "level": "medium",
+        "step": "palette",
+        "paletteKey": "light.green.medium",
+        "rgb": [40, 220, 80],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.green.high",
+      "input": {
+        "baseColorFactor": [0.156863, 0.843137, 0.313725, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "green",
+        "level": "high",
+        "step": "palette",
+        "paletteKey": "light.green.high",
+        "rgb": [40, 220, 80],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.blue.low",
+      "input": {
+        "baseColorFactor": [0.196078, 0.352941, 0.941176, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "blue",
+        "level": "low",
+        "step": "palette",
+        "paletteKey": "light.blue.low",
+        "rgb": [50, 90, 240],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.blue.medium",
+      "input": {
+        "baseColorFactor": [0.176471, 0.352941, 0.941176, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "blue",
+        "level": "medium",
+        "step": "palette",
+        "paletteKey": "light.blue.medium",
+        "rgb": [50, 90, 240],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.blue.high",
+      "input": {
+        "baseColorFactor": [0.196078, 0.333333, 0.941176, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "blue",
+        "level": "high",
+        "step": "palette",
+        "paletteKey": "light.blue.high",
+        "rgb": [50, 90, 240],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.amber.low",
+      "input": {
+        "baseColorFactor": [0.980392, 0.666667, 0.117647, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "amber",
+        "level": "low",
+        "step": "palette",
+        "paletteKey": "light.amber.low",
+        "rgb": [250, 170, 30],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.amber.medium",
+      "input": {
+        "baseColorFactor": [0.960784, 0.666667, 0.117647, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "amber",
+        "level": "medium",
+        "step": "palette",
+        "paletteKey": "light.amber.medium",
+        "rgb": [250, 170, 30],
+        "alpha": 1.0
+      }
+    },
+    {
+      "name": "light.amber.high",
+      "input": {
+        "baseColorFactor": [0.980392, 0.647059, 0.117647, 1.0]
+      },
+      "expected": {
+        "family": "light",
+        "tint": "amber",
+        "level": "high",
+        "step": "palette",
+        "paletteKey": "light.amber.high",
+        "rgb": [250, 170, 30],
+        "alpha": 1.0
+      }
+    }
+  ]
+}

@@ -13,7 +13,10 @@ the real exports arrive:
 - Y-up either baked into the vertices or applied as a -90 degree root rotation about X
 
 Stdlib only, except that the palette-based stand-ins import the generated palette from renderq.
-Colors are given as 8-bit sRGB and written as linear ``baseColorFactor`` floats.
+Colors are given as 8-bit sRGB and written as ``baseColorFactor`` floats the way the resolver
+expects Onshape to write them: linear, or 8-bit / 255 if ``paletteRules.colorEncoding`` says
+"srgb-in-linear" (shared/resolver/RESOLVER.md, "Color encoding"; read from the generated library,
+"linear" if renderq can't be imported).
 Run it directly to write the RK-01 to RK-06 look-alikes into a folder:
 
     uv run --project render-queue python shared/glb/tools/synth.py /tmp/synth-glb
@@ -67,6 +70,24 @@ def srgb8_to_linear(c: int) -> float:
     return s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4
 
 
+def library_encoding() -> str:
+    """paletteRules.colorEncoding from the generated library, or "linear" without renderq."""
+    try:
+        return str(_library()["paletteRules"]["colorEncoding"])
+    except ImportError:
+        return "linear"
+
+
+def srgb8_to_factor(c: int, encoding: str | None = None) -> float:
+    """The baseColorFactor float for 8-bit ``c``: linear, or c / 255 for "srgb-in-linear"."""
+    enc = encoding or library_encoding()
+    if enc == "linear":
+        return srgb8_to_linear(c)
+    if enc == "srgb-in-linear":
+        return c / 255.0
+    raise ValueError(f"bad encoding {enc}")
+
+
 @dataclass
 class Face:
     """One B-rep face: a triangle list in part-local mm, Z up."""
@@ -79,6 +100,8 @@ class Face:
     alpha: float = 1.0
     linear: Sequence[float] | None = None
     """Exact linear RGB to write instead of converting ``color``, to fake export drift."""
+    material_name: str | None = None
+    """Material name to write instead of ``Appearance RRGGBB`` (see ``onshape_style``)."""
     metallic: float = 0.0
     roughness: float = 0.5
 
@@ -188,11 +211,11 @@ class _Builder:
         return _zup_to_yup(out) if self.bake_yup else out
 
     def material(self, face: Face) -> int:
-        lin = list(face.linear) if face.linear is not None else [srgb8_to_linear(c) for c in face.color]
-        key = (tuple(lin), face.alpha, face.metallic, face.roughness)
+        lin = list(face.linear) if face.linear is not None else [srgb8_to_factor(c) for c in face.color]
+        key = (tuple(lin), face.alpha, face.metallic, face.roughness, face.material_name)
         if key not in self.material_keys:
             mat: dict[str, object] = {
-                "name": "Appearance {:02X}{:02X}{:02X}".format(*face.color),
+                "name": face.material_name or "Appearance {:02X}{:02X}{:02X}".format(*face.color),
                 "pbrMetallicRoughness": {
                     "baseColorFactor": [*lin, face.alpha],
                     "metallicFactor": face.metallic,
@@ -406,6 +429,41 @@ def rk06(detail: str = "medium") -> list[Part]:
         Part("Wheel <1>", [sphere_face((70, 30, 30), 20, segs, SYNTH_DEFAULT_RGB)]),
         Part("Part 3", box_faces((10, 10, 10), (85, 45, 10), RED)),
     ]
+
+
+def onshape_material_name(floats: Sequence[float]) -> str:
+    """Onshape names a GLB material after its color, as underscore-joined six-decimal floats."""
+    return "_".join(f"{x:.6f}" for x in floats)
+
+
+def onshape_style(faces: list[Face], encoding: str = "srgb-in-linear") -> list[Face]:
+    """Write ``faces`` the way the IKEA Skadis export looked (docs/spikes/S1.md): the material is
+    named after its color as five floats, and baseColorFactor holds the same three numbers.
+
+    ``encoding="srgb-in-linear"`` writes 8-bit sRGB / 255 into baseColorFactor (Onshape skipping
+    the linear conversion); ``"linear"`` writes proper linear floats. Either way the name carries
+    exactly what baseColorFactor carries, rounded to six decimals, plus two zeros.
+    """
+    for f in faces:
+        if encoding == "srgb-in-linear":
+            lin = [round(c / 255.0, 6) for c in f.color]
+        elif encoding == "linear":
+            lin = [round(srgb8_to_linear(c), 6) for c in f.color]
+        else:
+            raise ValueError(f"bad encoding {encoding}")
+        f.linear = lin
+        f.material_name = onshape_material_name([*lin, 0.0, 0.0])
+    return faces
+
+
+SKADIS_RGB: Rgb = (240, 223, 173)
+"""The IKEA Skadis board's color, if Onshape writes 8-bit sRGB / 255 (docs/spikes/S1.md)."""
+
+
+def skadis(encoding: str = "srgb-in-linear") -> list[Part]:
+    """A Skadis-like board: one part, 362 x 5 x 562 mm standing on the Front plane, Onshape-style
+    material. Not the real export (that file is never committed)."""
+    return [Part("Ikea Skadis Board", onshape_style(box_faces((361.95, 5, 561.975), (0, -5, 0), SKADIS_RGB), encoding))]
 
 
 FIXTURES = {"RK-01": rk01, "RK-02": rk02, "RK-03": rk03, "RK-04": rk04, "RK-06": rk06}

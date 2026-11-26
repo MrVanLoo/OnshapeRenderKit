@@ -35,6 +35,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import inspect_glb  # noqa: E402
 from glbfile import GlbError, load_glb, transform_box, walk_scene  # noqa: E402
 from inspect_glb import alpha8, collect, material_info, parse_name, srgb_hex  # noqa: E402
 from renderq.generated.materials import LIBRARY  # noqa: E402
@@ -60,6 +61,11 @@ SWATCH_RE = re.compile(r"(?<![A-Za-z0-9])S([1-8])(?![0-9])")
 def srgb8_to_linear(c: int) -> float:
     s = c / 255.0
     return s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4
+
+
+def expected_factor(c: int) -> float:
+    """The baseColorFactor float an exact export of 8-bit ``c`` carries, per paletteRules.colorEncoding."""
+    return srgb8_to_linear(c) if inspect_glb.RESOLVER_ENCODING == "linear" else c / 255.0
 
 
 def _signed(d: list[int]) -> str:
@@ -179,7 +185,7 @@ def check_file(path: Path, against: str = "auto", resolver: Resolver | None = No
             row["alphaDelta8"] = m["alpha8"] - alpha8(exp_alpha)
             if exp_rgb is not None:
                 delta = [a - b for a, b in zip(exported, exp_rgb, strict=True)]
-                ideal = [srgb8_to_linear(c) for c in exp_rgb]
+                ideal = [expected_factor(c) for c in exp_rgb]
                 row["delta"] = delta
                 row["dist"] = max(abs(d) for d in delta)
                 row["exact"] = row["dist"] == 0

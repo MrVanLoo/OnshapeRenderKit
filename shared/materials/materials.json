@@ -6,7 +6,8 @@
     "minSeparation": 5,
     "channelMin": 3,
     "channelMax": 252,
-    "maxNudge": 16
+    "maxNudge": 16,
+    "colorEncoding": "linear"
   },
   "tintSets": {
     "print_colors": {

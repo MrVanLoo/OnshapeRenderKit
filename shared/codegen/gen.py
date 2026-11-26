@@ -622,6 +622,8 @@ def fs_swatch_rows(
 
 TS_TYPES = """\
 export type Rgb = readonly [number, number, number];
+/** How a glTF baseColorFactor is read: shared/resolver/RESOLVER.md, "Color encoding". */
+export type ColorEncoding = 'linear' | 'srgb-in-linear';
 
 export interface Pbr {
   readonly metalness: number;
@@ -683,6 +685,7 @@ export interface PaletteRules {
   readonly channelMin: number;
   readonly channelMax: number;
   readonly maxNudge: number;
+  readonly colorEncoding: ColorEncoding;
 }
 
 export interface MaterialLibrary {
@@ -746,6 +749,10 @@ def py_literal(value: Any, indent: int = 0) -> str:
 
 
 PY_TYPES = '''\
+ColorEncoding = Literal["linear", "srgb-in-linear"]
+"""How a glTF baseColorFactor is read: shared/resolver/RESOLVER.md, "Color encoding"."""
+
+
 class Pbr(TypedDict):
     metalness: float
     roughness: float
@@ -817,6 +824,7 @@ class PaletteRules(TypedDict):
     channelMin: int
     channelMax: int
     maxNudge: int
+    colorEncoding: ColorEncoding
 
 
 class Fallback(TypedDict):
@@ -843,7 +851,7 @@ def emit_py(model: Dict[str, Any], digest: str) -> str:
     L.append("")
     L.append("from __future__ import annotations")
     L.append("")
-    L.append("from typing import Final, TypedDict")
+    L.append("from typing import Final, Literal, TypedDict")
     L.append("")
     L.append("")
     L.append(PY_TYPES)

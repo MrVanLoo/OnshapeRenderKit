@@ -5,16 +5,20 @@
 
 PATH is a .glb file or a folder of them. With no PATH it reads fixtures/glb/ and the fixture
 GLB cache (see shared/glb/README.md). Per file it reports the asset generator, scenes, the node
-tree with transforms, meshes and primitives, every material's baseColorFactor in linear floats and
-as 8-bit sRGB (converted by the resolver's own function), alpha, metallic/roughness, textures,
+tree with transforms, meshes and primitives, every material's baseColorFactor in floats and as
+8-bit sRGB read both ways (as linear and converted, and as 8-bit sRGB / 255 with no conversion,
+by the resolver's own function), the palette color each reading matches, whether the material
+name's first three floats equal baseColorFactor (Onshape names materials after their color),
+alpha, metallic/roughness, textures,
 TEXCOORD_0 and its range, vertex and triangle counts, the world bounding box, and unit and up-axis
 hints checked against the fixture sizes in docs/fixture-drawings.md. With several files it adds a
 comparison table across Y-up/Z-up and Coarse/Medium/Fine.
 
 Options:
     --json          machine-readable output instead of markdown
-    --colors        list every distinct base color with counts, plus a reservedColors snippet
-                    (never edits materials.json)
+    --colors        list every distinct base color with counts, both readings and their palette
+                    matches, plus a reservedColors snippet in the resolver's reading
+                    (paletteRules.colorEncoding; never edits materials.json)
     --primitives    list every primitive in markdown (always in --json)
     --tree-limit N  max node-tree lines per file in markdown (default 300)
     --write-docs    fill the generated blocks of docs/spikes/S1.md
@@ -52,7 +56,16 @@ from glbfile import (  # noqa: E402
 import_renderq()
 
 from renderq.generated.materials import LIBRARY  # noqa: E402
-from renderq.resolver import dist, is_transparent, to_srgb8  # noqa: E402
+from renderq.resolver import COLOR_ENCODINGS, dist, is_transparent, part_color  # noqa: E402
+
+RESOLVER_ENCODING = LIBRARY["paletteRules"]["colorEncoding"]
+"""How the resolver reads baseColorFactor today (shared/resolver/RESOLVER.md, "Color encoding").
+``srgb8``/``hex`` in this tool's output are this reading; ``readings`` has both."""
+
+ENCODING_LABELS = {"linear": "as linear -> sRGB", "srgb-in-linear": "as raw sRGB 8-bit"}
+
+NAME_FLOATS_RE = re.compile(r"^-?\d+(?:\.\d+)?(?:_-?\d+(?:\.\d+)?){2,}$")
+"""An Onshape material name made of color floats, e.g. 0.941176_0.874510_0.678431_0.000000_0.000000."""
 
 FIXTURE_GLB_DIR = ROOT / "fixtures" / "glb"
 
@@ -150,14 +163,64 @@ def alpha8(a: float) -> int:
     return min(255, max(0, math.floor(a * 255.0 + 0.5)))
 
 
+ColorKey = tuple[tuple[int, ...], int, tuple[tuple[int, ...], ...]]
+
+
+def color_key(c: dict[str, Any]) -> ColorKey:
+    """Distinct-color key: the resolver's reading and alpha, plus every reading, so two colors that
+    agree in one reading but not the other stay apart."""
+    return (
+        tuple(c["srgb8"]),
+        c["alpha8"],
+        tuple(tuple(c["readings"][e]["srgb8"]) for e in COLOR_ENCODINGS),
+    )
+
+
 # --- per-file inspection ----------------------------------------------------------------------
+
+
+def encoding_label(encoding: str) -> str:
+    return ENCODING_LABELS[encoding] + (" (resolver)" if encoding == RESOLVER_ENCODING else "")
+
+
+def reading(bcf: Sequence[float], encoding: str) -> dict[str, Any]:
+    """One way of reading baseColorFactor as 8-bit sRGB, and what it matches."""
+    rgb = list(part_color(bcf, encoding))  # type: ignore[arg-type]
+    key, prgb, d = nearest_palette(rgb)
+    tol = LIBRARY["paletteRules"]["matchTolerance"]
+    return {
+        "srgb8": rgb,
+        "hex": srgb_hex(rgb),
+        "nearestPalette": {"key": key, "rgb": prgb, "dist": d, "matches": d <= tol},
+        "palette": key if d <= tol else None,
+        "handSet": hand_set_label(rgb),
+    }
+
+
+def readings(bcf: Sequence[float]) -> dict[str, dict[str, Any]]:
+    return {enc: reading(bcf, enc) for enc in COLOR_ENCODINGS}
+
+
+def name_floats(name: str | None) -> list[float] | None:
+    """The floats in an Onshape-style material name, or None for any other name."""
+    if not name or not NAME_FLOATS_RE.match(name):
+        return None
+    return [float(x) for x in name.split("_")]
+
+
+def name_matches_color(floats: list[float] | None, bcf: Sequence[float]) -> bool | None:
+    """Whether the name's first three floats equal baseColorFactor's RGB (to the name's six decimals)."""
+    if floats is None:
+        return None
+    return all(math.isclose(a, b, rel_tol=0, abs_tol=1e-6) for a, b in zip(floats[:3], bcf[:3], strict=True))
 
 
 def material_info(index: int | None, mat: dict[str, Any] | None) -> dict[str, Any]:
     pbr = (mat or {}).get("pbrMetallicRoughness", {})
     bcf = [float(x) for x in pbr.get("baseColorFactor", [1.0, 1.0, 1.0, 1.0])]
-    srgb = list(to_srgb8(bcf))
+    srgb = list(part_color(bcf, RESOLVER_ENCODING))
     a = bcf[3] if len(bcf) > 3 else 1.0
+    floats = name_floats((mat or {}).get("name"))
     textures = {}
     for slot in ("baseColorTexture", "metallicRoughnessTexture"):
         if slot in pbr:
@@ -171,6 +234,9 @@ def material_info(index: int | None, mat: dict[str, Any] | None) -> dict[str, An
         "baseColorFactor": bcf,
         "srgb8": srgb,
         "hex": srgb_hex(srgb),
+        "readings": readings(bcf),
+        "nameFloats": floats,
+        "nameMatchesBaseColor": name_matches_color(floats, bcf),
         "alpha": a,
         "alpha8": alpha8(a),
         "transparent": is_transparent(a),
@@ -291,7 +357,7 @@ def inspect_file(path: Path) -> dict[str, Any]:
         bbox = {"min": lo_all, "max": hi_all, "size": [h - lo for lo, h in zip(lo_all, hi_all, strict=True)]}
 
     # colors: one entry per primitive instance in the scene
-    colors: dict[tuple[tuple[int, ...], int], dict[str, Any]] = {}
+    colors: dict[ColorKey, dict[str, Any]] = {}
     prim_mats: Counter[int | None] = Counter()
     for n in nodes_out:
         if n["mesh"] is None:
@@ -299,7 +365,7 @@ def inspect_file(path: Path) -> dict[str, Any]:
         for p in meshes[n["mesh"]]["primitives"]:
             prim_mats[p["material"]] += 1
             m = default_mat if p["material"] is None else materials[p["material"]]
-            key = (tuple(m["srgb8"]), m["alpha8"])
+            key = color_key(m)
             c = colors.setdefault(
                 key,
                 {
@@ -308,10 +374,12 @@ def inspect_file(path: Path) -> dict[str, Any]:
                     "alpha": m["alpha"],
                     "alpha8": m["alpha8"],
                     "linear": m["baseColorFactor"],
+                    "readings": m["readings"],
                     "primitives": 0,
                     "nodes": set(),
                     "materialNames": set(),
                     "linearVariants": set(),
+                    "nameMatches": set(),
                 },
             )
             c["primitives"] += 1
@@ -319,6 +387,7 @@ def inspect_file(path: Path) -> dict[str, Any]:
             if m["name"]:
                 c["materialNames"].add(m["name"])
             c["linearVariants"].add(tuple(m["baseColorFactor"]))
+            c["nameMatches"].add(m["nameMatchesBaseColor"])
     for m in materials:
         m["primitiveCount"] = prim_mats.get(m["index"], 0)
 
@@ -374,10 +443,11 @@ def inspect_file(path: Path) -> dict[str, Any]:
         "bbox": bbox,
         "colors": [
             {
-                **{k: v for k, v in c.items() if k not in ("nodes", "materialNames", "linearVariants")},
+                **{k: v for k, v in c.items() if k not in ("nodes", "materialNames", "linearVariants", "nameMatches")},
                 "nodes": len(c["nodes"]),
                 "materialNames": sorted(c["materialNames"]),
                 "linearVariants": len(c["linearVariants"]),
+                "nameMatchesBaseColor": name_match_summary(c["nameMatches"]),
             }
             for c in sorted(colors.values(), key=lambda c: -c["primitives"])
         ],
@@ -580,16 +650,26 @@ def hand_set_label(rgb: Sequence[int]) -> str | None:
     return None
 
 
+def name_match_summary(values: Iterable[bool | None]) -> str:
+    """'yes', 'no', 'mixed', or 'n/a' (no Onshape-style color name) over several materials."""
+    vals = {v for v in values if v is not None}
+    if not vals:
+        return "n/a"
+    if len(vals) > 1:
+        return "mixed"
+    return "yes" if vals.pop() else "no"
+
+
 def nearest_palette(rgb: Sequence[int]) -> tuple[str, list[int], int]:
     best = min(LIBRARY["palette"], key=lambda p: dist(rgb, p["rgb"]))
     return best["key"], list(best["rgb"]), dist(rgb, best["rgb"])
 
 
 def distinct_colors(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    merged: dict[tuple[tuple[int, ...], int], dict[str, Any]] = {}
+    merged: dict[ColorKey, dict[str, Any]] = {}
     for r in results:
         for c in r["colors"]:
-            key = (tuple(c["srgb8"]), c["alpha8"])
+            key = color_key(c)
             m = merged.setdefault(
                 key,
                 {
@@ -597,16 +677,19 @@ def distinct_colors(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "hex": c["hex"],
                     "alpha": c["alpha"],
                     "linear": c["linear"],
+                    "readings": c["readings"],
                     "primitives": 0,
                     "nodes": 0,
                     "files": [],
                     "materialNames": set(),
+                    "nameMatches": [],
                 },
             )
             m["primitives"] += c["primitives"]
             m["nodes"] += c["nodes"]
             m["files"].append(r["file"])
             m["materialNames"].update(c["materialNames"])
+            m["nameMatches"].append(c["nameMatchesBaseColor"])
     out = []
     tol = LIBRARY["paletteRules"]["matchTolerance"]
     reserved = [tuple(rc["rgb"]) for rc in LIBRARY["reservedColors"]]
@@ -614,6 +697,9 @@ def distinct_colors(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
         key, prgb, d = nearest_palette(m["srgb8"])
         hand = hand_set_label(m["srgb8"])
         m["materialNames"] = sorted(m["materialNames"])
+        summaries = set(m.pop("nameMatches"))
+        m["nameMatchesBaseColor"] = summaries.pop() if len(summaries) == 1 else "mixed"
+        m["encoding"] = RESOLVER_ENCODING
         m["handSet"] = hand
         m["nearestPalette"] = {"key": key, "rgb": prgb, "dist": d, "matches": d <= tol}
         m["alreadyReserved"] = tuple(m["srgb8"]) in reserved
@@ -635,25 +721,52 @@ def reserved_snippet(colors: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def reading_cell(rd: dict[str, Any]) -> str:
+    """``240, 223, 173 #F0DFAD; no match (nearest x.y, 9); hand-set: ...`` for a markdown table."""
+    np_ = rd["nearestPalette"]
+    match = f"**{np_['key']}** ({np_['dist']})" if np_["matches"] else f"no match (nearest {np_['key']}, {np_['dist']})"
+    hand = f"; hand-set: {rd['handSet']}" if rd["handSet"] else ""
+    return f"{', '.join(map(str, rd['srgb8']))} {rd['hex']}; {match}{hand}"
+
+
+def reading_headers() -> str:
+    return " | ".join(f"{encoding_label(e)}; palette (dist)" for e in COLOR_ENCODINGS)
+
+
+def reading_cells(rds: dict[str, dict[str, Any]]) -> str:
+    return " | ".join(reading_cell(rds[e]) for e in COLOR_ENCODINGS)
+
+
+def encoding_note() -> str:
+    return (
+        f"Each color is shown read both ways: {ENCODING_LABELS['linear']} (the glTF spec) and "
+        f"{ENCODING_LABELS['srgb-in-linear']} (what Onshape may write). The resolver uses "
+        f'`paletteRules.colorEncoding` = `{RESOLVER_ENCODING}` (shared/resolver/RESOLVER.md, "Color '
+        'encoding"); candidate-default checks and the snippet use that reading. Each column flags its own '
+        "palette match and hand-set fixture color; one that shows up in only one column is evidence for that "
+        "reading. "
+        '"Name = factor" says whether an Onshape-style material name\'s first three floats equal '
+        "baseColorFactor."
+    )
+
+
 def colors_markdown(colors: list[dict[str, Any]]) -> str:
     out = ["## Distinct base colors", ""]
-    out.append(
-        "| sRGB | Hex | Alpha | Primitives | Nodes | Files | Hand-set in fixture-drawings | "
-        "Nearest palette (dist) | Candidate default |"
-    )
-    out.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    out.append(f"| {reading_headers()} | Alpha | Primitives | Nodes | Files | Name = factor | Candidate default |")
+    out.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
     for c in colors:
-        np_ = c["nearestPalette"]
         out.append(
-            f"| {', '.join(map(str, c['srgb8']))} | {c['hex']} | {c['alpha']:.4g} | {c['primitives']} | {c['nodes']} "
-            f"| {len(c['files'])} | {c['handSet'] or ''} | {np_['key']} ({np_['dist']}) "
-            f"| {'yes' if c['candidateDefault'] else ''} |"
+            f"| {reading_cells(c['readings'])} | {c['alpha']:.4g} | {c['primitives']} | {c['nodes']} "
+            f"| {len(c['files'])} | {c['nameMatchesBaseColor']} | {'yes' if c['candidateDefault'] else ''} |"
         )
     out += [
         "",
-        "Candidate defaults are colors that are not hand-set in docs/fixture-drawings.md and match no "
-        "palette entry. Check each one in Onshape before pasting (vendor colors from RK-05 belong in "
-        "`knownCotsColors`, not here). This tool never edits materials.json.",
+        encoding_note(),
+        "",
+        "Candidate defaults are colors that, in the resolver's reading, are not hand-set in "
+        "docs/fixture-drawings.md and match no palette entry. Check each one in Onshape before pasting "
+        "(vendor colors from RK-05 belong in `knownCotsColors`, not here). If `colorEncoding` flips, rerun "
+        "this: the snippet's values change with it. This tool never edits materials.json.",
         "",
         "```json",
         reserved_snippet(colors),
@@ -737,18 +850,21 @@ def file_markdown(r: dict[str, Any], tree_limit: int = 300, primitives: bool = F
 
     out += ["", "### Materials", ""]
     out.append(
-        "| # | Name | baseColorFactor (linear) | sRGB 8-bit | Alpha | alphaMode | Metal | Rough | Textures | Prims |"
+        f"| # | Name | baseColorFactor | {reading_headers()} | Name = factor | Alpha | alphaMode | Metal | Rough "
+        "| Textures | Prims |"
     )
-    out.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    out.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for m in r["materials"]:
         tex = ", ".join(f"{k}={v}" for k, v in m["textures"].items()) or ""
         if m["extensions"]:
             tex += (" " if tex else "") + f"ext {m['extensions']}"
         out.append(
-            f"| {m['index']} | {m['name'] or ''} | {_fmt(m['baseColorFactor'], 7)} | "
-            f"{', '.join(map(str, m['srgb8']))} {m['hex']} | {m['alpha']:.4g} ({m['alpha8']}) | {m['alphaMode']} | "
-            f"{m['metallic']:.3g} | {m['roughness']:.3g} | {tex} | {m['primitiveCount']} |"
+            f"| {m['index']} | {m['name'] or ''} | {_fmt(m['baseColorFactor'], 7)} | {reading_cells(m['readings'])} | "
+            f"{name_match_summary([m['nameMatchesBaseColor']])} | {m['alpha']:.4g} ({m['alpha8']}) | "
+            f"{m['alphaMode']} | {m['metallic']:.3g} | {m['roughness']:.3g} | {tex} | {m['primitiveCount']} |"
         )
+    if r["materials"]:
+        out += ["", encoding_note()]
     if c["primitivesWithoutMaterial"]:
         out.append(f"\n{c['primitivesWithoutMaterial']} primitives have no material (glTF default white).")
     if r["images"]:
@@ -876,18 +992,21 @@ def s1_sections(results: list[dict[str, Any]]) -> dict[str, str]:
         ]
         naming += ["  - top of the tree:", *tree]
     materials_tbl = [
-        "| File | Material | sRGB 8-bit | Alpha | alphaMode | Metal | Rough | Textures | Prims |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        f"| File | Material | {reading_headers()} | Name = factor | Alpha | alphaMode | Metal | Rough | Textures "
+        "| Prims |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in results:
         if r["nameInfo"]["detail"] not in (None, "medium"):
             continue
         for m in r["materials"][:40]:
             materials_tbl.append(
-                f"| {r['file']} | {m['name'] or m['index']} | {', '.join(map(str, m['srgb8']))} | "
+                f"| {r['file']} | {m['name'] or m['index']} | {reading_cells(m['readings'])} | "
+                f"{name_match_summary([m['nameMatchesBaseColor']])} | "
                 f"{m['alpha']:.4g} | {m['alphaMode']} | {m['metallic']:.3g} | {m['roughness']:.3g} | "
                 f"{', '.join(m['textures']) or 'none'} | {m['primitiveCount']} |"
             )
+    materials_tbl += ["", encoding_note()]
     uv = ["| File | Primitives with TEXCOORD_0 | Range (u min, v min) to (u max, v max) |", "| --- | --- | --- |"]
     units = ["| File | Size | Units | Up (name) | Up (contents) | Basis |", "| --- | --- | --- | --- | --- | --- |"]
     for r in results:

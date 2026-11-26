@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from renderq.generated.materials import LIBRARY
+from renderq.resolver import srgb8_to_factor
 
 # 6 faces x 4 corners; each face has its own normal so cubes shade flat.
 _FACES = [
@@ -30,14 +31,10 @@ class Cube:
     scale: tuple[float, float, float] = (1.0, 1.0, 1.0)  # node scale, for boards and posts
 
 
-def srgb8_to_linear(c: int) -> float:
-    s = c / 255.0
-    return s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4
-
-
 def palette_linear(key: str) -> tuple[float, float, float, float]:
+    """The palette color as a baseColorFactor, written per paletteRules.colorEncoding."""
     entry = next(p for p in LIBRARY["palette"] if p["key"] == key)
-    r, g, b = (srgb8_to_linear(c) for c in entry["rgb"])
+    r, g, b = (srgb8_to_factor(c) for c in entry["rgb"])
     return (r, g, b, 1.0)
 
 

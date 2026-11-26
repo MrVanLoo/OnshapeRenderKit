@@ -211,7 +211,7 @@ FeatureScript enums are fixed when a Feature Studio version is created. Adding a
 `shared/resolver/RESOLVER.md` specifies one algorithm, implemented in TypeScript for the booth and Python for the queue. It resolves each GLB primitive, not each part, because Onshape allows a different appearance on each face. For each primitive it tries these steps in order and stops at the first match:
 
 1. Render tag from the FeatureScript evaluation. Queue only.
-2. Palette color match, within ±2 per channel after converting the GLB's linear float color to 8-bit sRGB.
+2. Palette color match, within ±2 per channel after converting the GLB's float color to 8-bit sRGB (as linear per the glTF spec, or as Onshape's raw sRGB / 255 if S1 shows that: `paletteRules.colorEncoding`, `shared/resolver/RESOLVER.md`).
 3. Onshape Material alias, using the part's own color as the tint. Queue only.
 4. Known COTS vendor color, for FTC parts imported from vendor libraries. The list stays empty until the RK-05 fixture shows which colors to add.
 5. Fallback to `plastic_satin` in the part's own color. An opacity below 1 with no palette match becomes tinted clear plastic.

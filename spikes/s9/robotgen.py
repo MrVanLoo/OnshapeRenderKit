@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from renderq.generated.materials import LIBRARY
+from renderq.resolver import srgb8_to_factor
 
 GENERATOR = "spikes/s9/robotgen.py (synthetic FTC-robot stand-in, not an Onshape export)"
 INCH = 0.0254
@@ -90,11 +91,6 @@ def palette_rgb(key: str) -> tuple[int, int, int]:
     entry = next(p for p in LIBRARY["palette"] if p["key"] == key)
     r, g, b = entry["rgb"]
     return (int(r), int(g), int(b))
-
-
-def srgb8_to_linear(c: int) -> float:
-    s = c / 255.0
-    return s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4
 
 
 def allocate_counts(total: int, shares: list[float]) -> list[int]:
@@ -299,7 +295,7 @@ def build_glb(parts: list[Part]) -> tuple[bytes, RobotStats]:
     mat_index = {k: i for i, k in enumerate(palette_keys)}
     materials = []
     for k in palette_keys:
-        rgb = [srgb8_to_linear(c) for c in palette_rgb(k)]
+        rgb = [srgb8_to_factor(c) for c in palette_rgb(k)]
         materials.append(
             {
                 "name": k,
