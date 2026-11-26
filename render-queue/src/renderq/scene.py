@@ -205,6 +205,8 @@ def build_blender_job(
         },
         "views": views,
         "turntable": turntable,
+        # The student's up-axis override (sidecar model.upAxis): render_job turns the model first.
+        "upAxis": spec.up_axis,
         "environment": {
             "id": env.id,
             "hdriPath": str(hdri) if hdri else None,

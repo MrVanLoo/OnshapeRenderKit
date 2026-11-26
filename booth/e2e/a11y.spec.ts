@@ -137,6 +137,13 @@ test('names, table headers, live regions and reduced motion', async ({ page }) =
   await expect(page.getByLabel(/^Aperture/)).toHaveAttribute('data-testid', 'fstop');
   await expect(page.getByLabel(/^Environment/)).toHaveAttribute('data-testid', 'environment');
   await expect(page.getByLabel(/^Background/)).toHaveAttribute('data-testid', 'background');
+  // Up axis: a named select with its help text as the description, reachable from the keyboard.
+  const upAxis = page.getByLabel(/^Up axis/);
+  await expect(upAxis).toHaveAttribute('data-testid', 'up-axis');
+  await expect(upAxis).toHaveAccessibleDescription(/lying flat or on its side/);
+  await upAxis.focus();
+  await expect(upAxis).toBeFocused();
+  expect(await outline(page, '[data-testid=up-axis]:focus-visible, [data-testid=up-axis]:focus')).not.toBe('none');
   await expect(page.getByLabel(/^Depth of field/)).toHaveAttribute('data-testid', 'dof');
   await expect(page.getByLabel('Open GLB or setup…')).toHaveAttribute('data-testid', 'file-input');
   await expect(page.getByLabel('Render progress')).toBeVisible();

@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { decodePng, type DecodedPng } from '../src/png/png-decode';
 import { readTextChunks } from '../src/png/png-text';
 import { alphaCounts } from '../src/render/transparent';
-import { dofModel, woodModel } from './make-glb';
+import { dofModel, smokeModel, woodModel } from './make-glb';
 
 const assets = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets-cache', 'booth');
 const haveHdri = existsSync(join(assets, 'hdri_studio_soft.hdr'));
@@ -143,6 +143,63 @@ test('the ground shadow and the sweep shadow catcher are separate settings in th
   const json = JSON.parse(readFileSync(await (await setup).path(), 'utf8')) as { environment: Record<string, unknown> };
   expect(json.environment).toMatchObject({ id: 'workshop', background: 'transparent', shadowCatcher: true, groundShadow: false });
   expect(w.pageErrors).toEqual([]);
+});
+
+test('up axis: turning the model re-frames it, and the setup file and a reload keep the turn', async ({ page }) => {
+  test.setTimeout(420_000);
+  const w = await open(page);
+  // The smoke model is written Y up: 200 mm wide (x), 120 mm deep (glTF z), 110 mm tall (glTF y).
+  const glb = await smokeModel();
+  await load(page, glb, 'smoke.glb', 4);
+  const stats = page.getByTestId('model-stats');
+  const upAxis = page.getByLabel(/^Up axis/);
+  await expect(upAxis).toHaveValue('auto');
+  await expect(stats).toHaveAttribute('data-size', '200,120,110');
+
+  // Read as a Z-up export, the 120 mm side is the height.
+  await upAxis.selectOption('+Z');
+  await expect(stats).toHaveAttribute('data-size', '200,110,120');
+  await expect(page.getByRole('status').first()).toContainText('Turned the model: Z up');
+  await expect(page.getByTestId('part-row')).toHaveCount(4); // same parts, same keys
+  // X up: the 200 mm width stands up; glTF (x, y, z) -> (-z, y, x), so depth runs across.
+  await upAxis.selectOption('+X');
+  await expect(stats).toHaveAttribute('data-size', '120,110,200');
+  await upAxis.selectOption('+Z');
+  await expect(stats).toHaveAttribute('data-size', '200,110,120');
+
+  const setup = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save setup' }).click();
+  const path = await (await setup).path();
+  const text = readFileSync(path, 'utf8');
+  const json = JSON.parse(text) as { schemaVersion: number; model: { upAxis: string } };
+  expect(json.schemaVersion).toBe(2);
+  expect(json.model).toEqual({ upAxis: '+Z' });
+
+  expect(w.pageErrors).toEqual([]);
+  expect(w.afterLoad).toEqual([]);
+  await page.close();
+
+  // A fresh page: the GLB and its setup file together load already turned.
+  const fresh = await page.context().newPage();
+  const w2 = await open(fresh);
+  await fresh.getByTestId('file-input').setInputFiles([
+    { name: 'smoke.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(glb) },
+    { name: 'smoke.renderbooth.json', mimeType: 'application/json', buffer: Buffer.from(text) },
+  ]);
+  await expect(fresh.getByTestId('part-row')).toHaveCount(4);
+  await expect(fresh.getByLabel(/^Up axis/)).toHaveValue('+Z');
+  await expect(fresh.getByTestId('model-stats')).toHaveAttribute('data-size', '200,110,120');
+
+  // A setup file alone turns the model already loaded: a version 1 file means auto.
+  await fresh.getByTestId('file-input').setInputFiles({
+    name: 'old.renderbooth.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'renderbooth', schemaVersion: 1, environment: { id: 'studio_soft' } })),
+  });
+  await expect(fresh.getByLabel(/^Up axis/)).toHaveValue('auto');
+  await expect(fresh.getByTestId('model-stats')).toHaveAttribute('data-size', '200,120,110');
+  expect(w2.pageErrors).toEqual([]);
+  expect(w2.afterLoad).toEqual([]);
 });
 
 test('depth of field: click focuses on the model, settings reach the PNG and the setup file', async ({ page }) => {

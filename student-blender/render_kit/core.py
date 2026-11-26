@@ -24,6 +24,7 @@ from typing import Any
 BACKGROUNDS = ("sweep", "transparent")
 DEFAULT_FSTOP = 2.8  # renderq.models.DEFAULT_FSTOP, the booth's DEFAULT_DOF.fStop
 DEFAULT_QUALITY = "good"  # renderq.cli.spec_for_glb's fallback
+UP_AXES = ("auto", "+Y", "+Z", "-Y", "-Z", "+X", "-X")  # renderq.models.UP_AXES
 
 
 class SetupError(ValueError):
@@ -158,6 +159,8 @@ class Setup:
     dof_focus_point: tuple[float, float, float] | None = None
     output_id: str | None = None
     quality: str | None = None
+    up_axis: str = "auto"
+    """model.upAxis (setup schema version 2): which GLB axis points up."""
 
 
 def _is_num(v: Any) -> bool:
@@ -258,6 +261,12 @@ def read_setup(data: Any) -> Setup:
     if out is not None:
         setup.output_id = _opt_str(out.get("id"), "output id")
         setup.quality = _opt_str(out.get("quality"), "output quality")
+
+    # renderq.models.Sidecar.up_axis: lenient like the booth, anything unknown (or a version 1
+    # file without `model`) is "auto".
+    model = data.get("model")
+    up = model.get("upAxis") if isinstance(model, dict) else None
+    setup.up_axis = up if isinstance(up, str) and up in UP_AXES else "auto"
     return setup
 
 
@@ -426,6 +435,7 @@ def build_job(
         },
         "views": resolve_views(plan, presets),
         "turntable": None,
+        "upAxis": setup.up_axis,
         "environment": {
             "id": env["id"],
             "hdriPath": str(hdri) if hdri else None,

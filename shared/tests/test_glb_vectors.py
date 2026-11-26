@@ -40,6 +40,20 @@ class GlbVectorTests(unittest.TestCase):
             ]
             self.assertEqual(errors, [], f.name)
 
+    def test_up_axis_vectors_cover_every_choice(self) -> None:
+        """The booth's Up axis control offers every value the schema allows; each needs a case."""
+        choices = set(load(SCHEMA)["$defs"]["case"]["properties"]["upAxis"]["enum"])
+        doc = load(VECTORS / "up_axis.json")
+        self.assertEqual({c.get("upAxis", "auto") for c in doc["cases"]}, choices)
+        # auto is the provisional rule, glTF +Y up: same input, same expected values.
+        by_up = {c["upAxis"]: c for c in doc["cases"] if c["name"].startswith("nested wedge")}
+        self.assertEqual(set(by_up), choices - {"auto"})
+        boards = [c for c in doc["cases"] if c["name"].startswith("Skadis")]
+        self.assertEqual([c["upAxis"] for c in boards], ["auto", "+Z"])
+        # Z up stands the board up: its tallest side becomes the height.
+        self.assertAlmostEqual(boards[1]["expected"]["bboxMax"][2], 0.561975, places=6)
+        self.assertAlmostEqual(boards[0]["expected"]["bboxMax"][2], 0.005, places=6)
+
     def test_schema_rejects_bad_files(self) -> None:
         good = load(VECTORS / "basic.json")
         bad_rotation = json.loads(json.dumps(good))
@@ -48,7 +62,9 @@ class GlbVectorTests(unittest.TestCase):
         del missing_expected["cases"][0]["expected"]["radius"]
         two_points = json.loads(json.dumps(good))
         two_points["cases"][0]["meshes"][0]["positions"] = [[0, 0, 0], [1, 1, 1]]
-        for doc in (bad_rotation, missing_expected, two_points, {**good, "kind": "resolve"}):
+        bad_up = json.loads(json.dumps(good))
+        bad_up["cases"][0]["upAxis"] = "Z"
+        for doc in (bad_rotation, missing_expected, two_points, bad_up, {**good, "kind": "resolve"}):
             self.assertFalse(self.validator.is_valid(doc))
 
     def test_structure(self) -> None:

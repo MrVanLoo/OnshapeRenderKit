@@ -290,10 +290,10 @@ import bpy
 import render_job as rj
 cases = json.load(open(sys.argv[-2]))
 out = {}
-for key, glb in cases.items():
+for key, (glb, up) in cases.items():
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
-    root, meshes, info = rj.import_and_normalize(glb)
+    root, meshes, info = rj.import_and_normalize(glb, up)
     bpy.context.view_layer.update()
     verts = {o.name: [list(o.matrix_world @ v.co) for v in o.data.vertices] for o in meshes}
     out[key] = {"info": info, "vertices": verts}
@@ -311,12 +311,12 @@ def test_real_blender_normalizer_vectors(tmp_path: Path) -> None:
 
     assert BLENDER is not None
     expected: dict[str, tuple[float, dict[str, Any]]] = {}
-    glbs: dict[str, str] = {}
+    glbs: dict[str, tuple[str, str]] = {}
     for f in FILES:
         doc = json.loads(f.read_text(encoding="utf-8"))
         for i, case in enumerate(doc["cases"]):
             key = f"{f.stem}#{i} {case['name']}"
-            glbs[key] = str(write_vector_glb(tmp_path / f"{f.stem}_{i}.glb", case))
+            glbs[key] = (str(write_vector_glb(tmp_path / f"{f.stem}_{i}.glb", case)), case.get("upAxis", "auto"))
             expected[key] = (doc["tolerance"], case["expected"])
     (tmp_path / "cases.json").write_text(json.dumps(glbs))
     (tmp_path / "driver.py").write_text(_VECTOR_DRIVER)

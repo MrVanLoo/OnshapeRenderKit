@@ -1,0 +1,45 @@
+{
+  "description": "How .renderbooth.json model.upAxis (schema version 2) is read: which GLB axis points up, one of auto, +Y, +Z, -Y, -Z, +X, -X. Version 1 files have no model and mean auto (the provisional Y-up rule). Anything unknown is auto; the booth also shows a warning. Read by booth/src/setup/renderbooth.test.ts, render-queue/tests/test_sidecar_vectors.py, and student-blender/tests/test_student_job_parity.py. The normalizer turn for each value is pinned by shared/glb/vectors/up_axis.json.",
+  "cases": [
+    {
+      "name": "version 1 file without model: auto",
+      "file": { "schemaVersion": 1, "environment": { "id": "studio_soft" } },
+      "expected": { "upAxis": "auto", "warns": false }
+    },
+    {
+      "name": "Z up, the Onshape export with 'Y axis up' off",
+      "file": { "format": "renderbooth", "schemaVersion": 2, "model": { "upAxis": "+Z" } },
+      "expected": { "upAxis": "+Z", "warns": false }
+    },
+    {
+      "name": "Y up, said explicitly",
+      "file": { "schemaVersion": 2, "model": { "upAxis": "+Y" } },
+      "expected": { "upAxis": "+Y", "warns": false }
+    },
+    {
+      "name": "minus X up",
+      "file": { "schemaVersion": 2, "model": { "upAxis": "-X" } },
+      "expected": { "upAxis": "-X", "warns": false }
+    },
+    {
+      "name": "auto, said explicitly",
+      "file": { "schemaVersion": 2, "model": { "upAxis": "auto" } },
+      "expected": { "upAxis": "auto", "warns": false }
+    },
+    {
+      "name": "unknown axis name: auto",
+      "file": { "schemaVersion": 2, "model": { "upAxis": "Z" } },
+      "expected": { "upAxis": "auto", "warns": true }
+    },
+    {
+      "name": "model is not an object: auto",
+      "file": { "schemaVersion": 2, "model": "sideways" },
+      "expected": { "upAxis": "auto", "warns": true }
+    },
+    {
+      "name": "version 2 file with an empty model: auto",
+      "file": { "schemaVersion": 2, "model": {} },
+      "expected": { "upAxis": "auto", "warns": false }
+    }
+  ]
+}

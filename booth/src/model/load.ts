@@ -5,7 +5,8 @@ import { Box3, Mesh, TextureLoader, type BufferGeometry, type Object3D } from 't
 import { GLTFLoader, type GLTF, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { threeBoxToPreset, type Box3Like, type Vec3 } from '../framing/framing';
 import { mergePrimitivesPerPart } from '../glb/merge';
-import { normalize, type NormalizeResult } from '../glb/normalize';
+import { normalize, PROVISIONAL_RULES, type NormalizeResult } from '../glb/normalize';
+import type { UpAxis } from '../glb/up-axis';
 import { preloadWoodTextures } from '../materials/wood';
 import { resolve, toSrgb8 } from '../resolver/resolve';
 import { applyWoodCoords } from '../uv/wood-geometry';
@@ -54,11 +55,15 @@ function vec(v: { x: number; y: number; z: number }): Vec3 {
   return [v.x, v.y, v.z];
 }
 
-export async function loadGlb(input: Uint8Array): Promise<LoadedModel> {
+/**
+ * `up` is the student's up-axis override. Changing it means loading again: part boxes, hash keys,
+ * and wood coordinates are all measured in the turned frame, as the render queue measures them.
+ */
+export async function loadGlb(input: Uint8Array, up: UpAxis = 'auto'): Promise<LoadedModel> {
   const bytes = await mergePrimitivesPerPart(input);
   const gltf = await parseGlb(bytes);
   const root = gltf.scene;
-  const norm = normalize(root);
+  const norm = normalize(root, PROVISIONAL_RULES, up);
   const json = gltf.parser.json as GltfJson;
   const assoc = gltf.parser.associations;
 

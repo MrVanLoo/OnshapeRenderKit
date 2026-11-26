@@ -61,6 +61,12 @@ use this link, not a github.io one.) The booth runs on your laptop. Your files n
 
 Drag your `.glb` into the window, or click **Open GLB or setup…**.
 
+### Model lying flat or on its side?
+
+Under **Model**, change **Up axis** until your model stands the right way up. If you exported
+with "Export models oriented Y axis up" off, pick **Z up**; with it on, **Y up**. The camera,
+floor and shadow follow the model. Your setup file remembers the choice.
+
 ### Check the parts list
 
 **Parts and materials** lists every part. The **Why** column says how the booth chose its
@@ -137,4 +143,6 @@ Same name, two endings. Add your PNG too if the assignment asks for it.
 
 - Booth is blank or says WebGL failed: try the other browser (Safari or Chrome).
 - Rendering is very slow: use Draft, a smaller Output, or export your model at Coarse.
-- Parts look wrong or upside down: tell Mr. Van Loo, and include your GLB.
+- Model lying flat, on its side, or upside down: change **Model → Up axis** (step 3). If no
+  choice fixes it, tell Mr. Van Loo, and include your GLB.
+- Parts look wrong: tell Mr. Van Loo, and include your GLB.

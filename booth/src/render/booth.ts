@@ -150,7 +150,11 @@ export class Booth {
   }
 
   setModel(model: LoadedModel | null): void {
-    if (this.model) this.stage.remove(this.model.root);
+    if (this.model) {
+      this.stage.remove(this.model.root);
+      // A new load (another GLB, or the same one turned to a new up axis) replaces every mesh.
+      if (this.model !== model) for (const m of this.model.meshes) m.geometry.dispose();
+    }
     this.model = model;
     if (model) {
       this.stage.add(model.root);

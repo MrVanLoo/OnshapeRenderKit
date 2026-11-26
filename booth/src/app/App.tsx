@@ -12,6 +12,7 @@ import { Booth, type BoothStatus } from '../render/booth';
 import { formatSeconds, progress } from '../render/progress';
 import { hdriAvailable, type EnvEncoding } from '../scene/environment';
 import { defaultCamera, defaultEnvironment, defaultSceneState, parse, reapplyReport, serialize, setupFileName, type CameraState, type EnvironmentState, type OutputState } from '../setup/renderbooth';
+import { UP_AXES, UP_AXIS_LABELS, isUpAxis, type UpAxis } from '../glb/up-axis';
 import { PartList } from './PartList';
 import { provenance, stampPng } from './provenance';
 
@@ -73,6 +74,10 @@ export function App(): JSX.Element {
   const [webglError, setWebglError] = useState<string | null>(null);
   const orbiting = useRef(false);
   const [preparing, setPreparing] = useState(false);
+  // Which GLB axis points up (glb/up-axis.ts). Changing it loads the kept GLB bytes again.
+  const [upAxis, setUpAxis] = useState<UpAxis>('auto');
+  const glbBytes = useRef<Uint8Array | null>(null);
+  const loadSeq = useRef(0);
 
   // Renderer lifetime.
   useEffect(() => {
@@ -119,45 +124,77 @@ export function App(): JSX.Element {
     setError(null);
     const msgs: string[] = [];
     let nextOverrides = overrides;
+    let nextUp = upAxis;
     if (setup) {
       try {
         const r = parse(await setup.text());
         nextOverrides = r.state.overrides;
+        nextUp = r.state.model.upAxis;
         setOverrides(r.state.overrides);
         setCamera(r.state.camera);
         setEnv(r.state.environment);
         setOut(r.state.output);
+        setUpAxis(nextUp);
         msgs.push(`Loaded setup ${setup.name}.`, ...r.warnings);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
         return;
       }
     }
-    if (glb) {
+    const bytes = glb ? new Uint8Array(await glb.arrayBuffer()) : glbBytes.current;
+    // A setup file alone, with a model already loaded, may turn that model.
+    if (bytes && (glb || (model && model.normalize.upAxis !== nextUp))) {
+      const seq = ++loadSeq.current;
       setLoading(true);
       try {
-        const m = await loadGlb(new Uint8Array(await glb.arrayBuffer()));
+        const m = await loadGlb(bytes, nextUp);
+        if (seq !== loadSeq.current) return; // a newer load or up-axis change won
+        glbBytes.current = bytes;
         setModel(m);
-        setGlbName(glb.name);
+        if (glb) setGlbName(glb.name);
         if (m.triangles > TRIANGLE_WARNING) {
           msgs.push(
             `This model has ${m.triangles.toLocaleString()} triangles, more than ${TRIANGLE_WARNING.toLocaleString()}. Rendering will be slow. Re-export the GLB from Onshape at Coarse or Medium resolution.`,
           );
         }
         if (m.normalize.provisional) msgs.push('Using provisional GLB rules (Y up, meters) until spike S1 writes shared/glb/GLB.md.');
+        if (nextUp !== 'auto') msgs.push(`Up axis: ${UP_AXIS_LABELS[nextUp]}.`);
         const rep = reapplyReport(m.parts, nextOverrides);
         if (rep.matched.length + rep.matchedColors.length > 0) msgs.push(`Reapplied ${rep.matched.length} part and ${rep.matchedColors.length} color overrides.`);
         if (rep.unmatched.length > 0) msgs.push(`No part matches ${rep.unmatched.length} saved override(s): ${rep.unmatched.join(', ')}.`);
       } catch (e) {
-        setError(`Couldn't read ${glb.name}: ${e instanceof Error ? e.message : String(e)}`);
+        setError(`Couldn't read ${glb?.name ?? glbName ?? 'the model'}: ${e instanceof Error ? e.message : String(e)}`);
       } finally {
-        setLoading(false);
+        if (seq === loadSeq.current) setLoading(false);
       }
     } else if (!setup) {
       setError('Drop a .glb file exported from Onshape, or a .renderbooth.json setup file.');
     }
     setNotes(msgs);
-  }, [overrides]);
+  }, [overrides, upAxis, model, glbName]);
+
+  // Up axis: load the same GLB again with the new turn, so framing, the floor, the ground shadow,
+  // part boxes and wood coordinates all follow (Booth.setModel re-frames and restarts the tracer).
+  // A clicked focus point was in the old frame, so focus goes back to the model center.
+  const changeUpAxis = useCallback(async (up: UpAxis) => {
+    setUpAxis(up);
+    const bytes = glbBytes.current;
+    if (!bytes) return;
+    const seq = ++loadSeq.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const m = await loadGlb(bytes, up);
+      if (seq !== loadSeq.current) return;
+      setModel(m);
+      setCamera((c) => (c.dof.focusPoint ? { ...c, dof: { ...c.dof, focusPoint: null, focusDistanceM: null } } : c));
+      setNotes([`Turned the model: ${UP_AXIS_LABELS[up]}.`]);
+    } catch (e) {
+      setError(`Couldn't turn the model: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      if (seq === loadSeq.current) setLoading(false);
+    }
+  }, []);
 
   // Overrides.
   const onOverride = useCallback((part: PartInfo, choice: MaterialChoice | null) => {
@@ -263,7 +300,7 @@ export function App(): JSX.Element {
         render: info,
         parts: model.parts,
         overrides,
-        normalizer: model.normalize.provisional ? 'provisional (pre-S1)' : 'GLB.md',
+        normalizer: `${model.normalize.provisional ? 'provisional (pre-S1)' : 'GLB.md'}${model.normalize.upAxis === 'auto' ? '' : `, up axis ${model.normalize.upAxis}`}`,
       });
       void stampPng(blob, meta).then((png) => download(png, `render-${out.id}-${stamp()}.png`));
     });
@@ -271,7 +308,7 @@ export function App(): JSX.Element {
   const saveSetup = (): void => {
     // Record the focus distance the booth resolved, for reference (the render queue uses focusPoint).
     const cam = { ...camera, dof: { ...camera.dof, focusDistanceM: boothRef.current?.focusDistance() ?? camera.dof.focusDistanceM } };
-    const text = serialize({ overrides, camera: cam, environment: env, output: out }, BOOTH_VERSION);
+    const text = serialize({ overrides, camera: cam, environment: env, output: out, model: { upAxis } }, BOOTH_VERSION);
     download(new Blob([text], { type: 'application/json' }), setupFileName(glbName, stamp()));
   };
 
@@ -377,10 +414,36 @@ export function App(): JSX.Element {
 
           <aside>
             {model && (
-              <p data-testid="model-stats">
+              // data-size: width, depth, height in mm (presets frame), for the e2e up-axis checks.
+              <p data-testid="model-stats" data-size={model.box.max.map((v, i) => Math.round((v - model.box.min[i]!) * 1000)).join(',')}>
                 {model.parts.length} parts · {model.triangles.toLocaleString()} triangles
               </p>
             )}
+
+            <fieldset>
+              <legend>Model</legend>
+              <label>
+                Up axis
+                <select
+                  data-testid="up-axis"
+                  aria-describedby="up-axis-help"
+                  value={upAxis}
+                  onChange={(e) => {
+                    const v = e.currentTarget.value;
+                    if (isUpAxis(v)) void changeUpAxis(v);
+                  }}
+                >
+                  {UP_AXES.map((a) => (
+                    <option key={a} value={a}>
+                      {UP_AXIS_LABELS[a]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p class="muted small" id="up-axis-help">
+                Model lying flat or on its side? Pick the axis that should point up. If you exported with “Export models oriented Y axis up” off, try Z up.
+              </p>
+            </fieldset>
 
             <fieldset>
               <legend>Render</legend>

@@ -12,6 +12,7 @@
 // the queue. The box is of world-space vertices (setFromObject's precise mode), not of each mesh's
 // local box corners, which is larger for a rotated mesh. S1 changes start with new vectors there.
 import { Box3, Object3D, Vector3 } from 'three';
+import { threeUpMatrix, type UpAxis } from './up-axis';
 
 export interface NormalizeRules {
   /** Which GLB axis points up. glTF says Y. TODO(S1): confirm what Onshape writes. */
@@ -29,11 +30,19 @@ export interface NormalizeResult {
   readonly rules: NormalizeRules;
   /** Shown in the UI so nobody mistakes the stub for the real thing. */
   readonly provisional: boolean;
+  /** The student's up-axis override that was applied ("auto" = the rules' up axis). */
+  readonly upAxis: UpAxis;
 }
 
-/** Normalizes `root` in place: axis and unit conversion, then floor and centering. */
-export function normalize(root: Object3D, rules: NormalizeRules = PROVISIONAL_RULES): NormalizeResult {
-  if (rules.upAxis === 'Z') root.rotation.x = -Math.PI / 2; // Z up to three's Y up
+/**
+ * Normalizes `root` in place: axis and unit conversion, then floor and centering. `up` is the
+ * student's override (glb/up-axis.ts): the GLB axis that points up, applied before the box is
+ * measured, so framing, the floor, and the ground all follow it.
+ */
+export function normalize(root: Object3D, rules: NormalizeRules = PROVISIONAL_RULES, up: UpAxis = 'auto'): NormalizeResult {
+  // Z up to three's Y up is the +Z turn; an override names the file's up axis outright.
+  const turn: UpAxis = up !== 'auto' ? up : rules.upAxis === 'Z' ? '+Z' : 'auto';
+  root.quaternion.setFromRotationMatrix(threeUpMatrix(turn));
   root.scale.setScalar(rules.metersPerUnit);
   root.updateMatrixWorld(true);
 
@@ -46,5 +55,5 @@ export function normalize(root: Object3D, rules: NormalizeRules = PROVISIONAL_RU
     root.updateMatrixWorld(true);
     box.setFromObject(root, true);
   }
-  return { box, rules, provisional: rules === PROVISIONAL_RULES };
+  return { box, rules, provisional: rules === PROVISIONAL_RULES, upAxis: up };
 }

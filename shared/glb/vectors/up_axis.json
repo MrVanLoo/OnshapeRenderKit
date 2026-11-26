@@ -1,0 +1,953 @@
+{
+  "kind": "normalize",
+  "description": "The student's up-axis override: the booth's 'Up axis' control, .renderbooth.json model.upAxis, job.json upAxis. Each case's upAxis names the GLB axis that points up; the normalizer turns that axis onto the presets frame's +Z before the provisional centering and floor rule. auto is the provisional rule (glTF's +Y up), so it equals +Y. Every turn is a proper rotation (no mirroring), from glTF (x, y, z) to the presets frame: auto and +Y (x, -z, y); +Z (x, y, z); -Y (x, z, -y); -Z (x, -y, -z); +X (-z, y, x); -X (z, y, -x).",
+  "rules": {
+    "upAxis": "Y",
+    "metersPerUnit": 1
+  },
+  "tolerance": 1e-06,
+  "cases": [
+    {
+      "name": "Skadis-like board, up axis auto: lies flat (the provisional Y-up rule)",
+      "note": "S1's early evidence: a board modeled on the Front plane, exported with 'Y axis up' off. auto reads glTF +Y as up, so the 562 mm height lies along the floor.",
+      "upAxis": "auto",
+      "meshes": [
+        {
+          "name": "board",
+          "positions": [
+            [
+              0,
+              -0.005,
+              0
+            ],
+            [
+              0,
+              -0.005,
+              0.561975
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0.561975
+            ],
+            [
+              0.36195,
+              -0.005,
+              0
+            ],
+            [
+              0.36195,
+              -0.005,
+              0.561975
+            ],
+            [
+              0.36195,
+              0,
+              0
+            ],
+            [
+              0.36195,
+              0,
+              0.561975
+            ]
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Ikea Skadis Board",
+          "mesh": 0
+        }
+      ],
+      "scene": [
+        0
+      ],
+      "expected": {
+        "translation": [
+          -0.180975,
+          0.2809875,
+          0.005
+        ],
+        "bboxMin": [
+          -0.180975,
+          -0.2809875,
+          0.0
+        ],
+        "bboxMax": [
+          0.180975,
+          0.2809875,
+          0.005
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.0025
+        ],
+        "radius": 0.334233714,
+        "vertices": [
+          {
+            "node": "Ikea Skadis Board",
+            "index": 7,
+            "at": [
+              0.180975,
+              -0.2809875,
+              0.005
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Skadis-like board, up axis +Z: stands up the way it hangs",
+      "note": "The student picks Z up because 'Export models oriented Y axis up' was off: the 562 mm side is the height.",
+      "upAxis": "+Z",
+      "meshes": [
+        {
+          "name": "board",
+          "positions": [
+            [
+              0,
+              -0.005,
+              0
+            ],
+            [
+              0,
+              -0.005,
+              0.561975
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0.561975
+            ],
+            [
+              0.36195,
+              -0.005,
+              0
+            ],
+            [
+              0.36195,
+              -0.005,
+              0.561975
+            ],
+            [
+              0.36195,
+              0,
+              0
+            ],
+            [
+              0.36195,
+              0,
+              0.561975
+            ]
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Ikea Skadis Board",
+          "mesh": 0
+        }
+      ],
+      "scene": [
+        0
+      ],
+      "expected": {
+        "translation": [
+          -0.180975,
+          0.0025,
+          0.0
+        ],
+        "bboxMin": [
+          -0.180975,
+          -0.0025,
+          0.0
+        ],
+        "bboxMax": [
+          0.180975,
+          0.0025,
+          0.561975
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.2809875
+        ],
+        "radius": 0.334233714,
+        "vertices": [
+          {
+            "node": "Ikea Skadis Board",
+            "index": 7,
+            "at": [
+              0.180975,
+              0.0025,
+              0.561975
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "nested wedge, up axis +Y",
+      "upAxis": "+Y",
+      "meshes": [
+        {
+          "name": "wedge",
+          "positions": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.3,
+              0,
+              0
+            ],
+            [
+              0,
+              0.2,
+              0
+            ],
+            [
+              0,
+              0,
+              0.1
+            ]
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Assembly",
+          "translation": [
+            0.5,
+            -0.25,
+            0.75
+          ],
+          "children": [
+            1
+          ]
+        },
+        {
+          "name": "Wedge",
+          "mesh": 0,
+          "translation": [
+            0.02,
+            0.04,
+            0.06
+          ]
+        }
+      ],
+      "scene": [
+        0
+      ],
+      "expected": {
+        "translation": [
+          -0.67,
+          0.86,
+          0.21
+        ],
+        "bboxMin": [
+          -0.15,
+          -0.05,
+          0.0
+        ],
+        "bboxMax": [
+          0.15,
+          0.05,
+          0.2
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.1
+        ],
+        "radius": 0.187082869,
+        "vertices": [
+          {
+            "node": "Wedge",
+            "index": 1,
+            "at": [
+              0.15,
+              0.05,
+              0.0
+            ]
+          },
+          {
+            "node": "Wedge",
+            "index": 2,
+            "at": [
+              -0.15,
+              0.05,
+              0.2
+            ]
+          },
+          {
+            "node": "Wedge",
+            "index": 3,
+            "at": [
+              -0.15,
+              -0.05,
+              0.0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "nested wedge, up axis +Z",
+      "upAxis": "+Z",
+      "meshes": [
+        {
+          "name": "wedge",
+          "positions": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.3,
+              0,
+              0
+            ],
+            [
+              0,
+              0.2,
+              0
+            ],
+            [
+              0,
+              0,
+              0.1
+            ]
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Assembly",
+          "translation": [
+            0.5,
+            -0.25,
+            0.75
+          ],
+          "children": [
+            1
+          ]
+        },
+        {
+          "name": "Wedge",
+          "mesh": 0,
+          "translation": [
+            0.02,
+            0.04,
+            0.06
+          ]
+        }
+      ],
+      "scene": [
+        0
+      ],
+      "expected": {
+        "translation": [
+          -0.67,
+          0.11,
+          -0.81
+        ],
+        "bboxMin": [
+          -0.15,
+          -0.1,
+          0.0
+        ],
+        "bboxMax": [
+          0.15,
+          0.1,
+          0.1
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.05
+        ],
+        "radius": 0.187082869,
+        "vertices": [
+          {
+            "node": "Wedge",
+            "index": 1,
+            "at": [
+              0.15,
+              -0.1,
+              0.0
+            ]
+          },
+          {
+            "node": "Wedge",
+            "index": 2,
+            "at": [
+              -0.15,
+              0.1,
+              0.0
+            ]
+          },
+          {
+            "node": "Wedge",
+            "index": 3,
+            "at": [
+              -0.15,
+              -0.1,
+              0.1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "nested wedge, up axis -Y",
+      "upAxis": "-Y",
+      "meshes": [
+        {
+          "name": "wedge",
+          "positions": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.3,
+              0,
+              0
+            ],
+            [
+              0,
+              0.2,
+              0
+            ],
+            [
+              0,
+              0,
+              0.1
+            ]
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Assembly",
+          "translation": [
+            0.5,
+            -0.25,
+            0.75
+          ],
+          "children": [
+            1
+          ]
+        },
+        {
+          "name": "Wedge",
+          "mesh": 0,
+          "translation": [
+            0.02,
+            0.04,
+            0.06
+          ]
+        }
+      ],
+      "scene": [
+        0
+      ],
+      "expected": {
+        "translation": [
+          -0.67,
+          -0.86,
+          -0.01
+        ],
+        "bboxMin": [
+          -0.15,
+          -0.05,
+          0.0
+        ],
+        "bboxMax": [
+          0.15,
+          0.05,
+          0.2
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.1
+        ],
+        "radius": 0.187082869,
+        "vertices": [
+          {
+            "node": "Wedge",
+            "index": 1,
+            "at": [
+              0.15,
+              -0.05,
+              0.2
+            ]
+          },
+          {
+            "node": "Wedge",
+            "index": 2,
+            "at": [
+              -0.15,
+              -0.05,
+              0.0
+            ]
+          },
+          {
+            "node": "Wedge",
+            "index": 3,
+            "at": [
+              -0.15,
+              0.05,
+              0.2
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "nested wedge, up axis -Z",
+      "upAxis": "-Z",
+      "meshes": [
+        {
+          "name": "wedge",
+          "positions": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.3,
+              0,
+              0
+            ],
+            [
+              0,
+              0.2,
+              0
+            ],
+            [
+              0,
+              0,
+              0.1
+            ]
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Assembly",
+          "translation": [
+            0.5,
+            -0.25,
+            0.75
+          ],
+          "children": [
+            1
+          ]
+        },
+        {
+          "name": "Wedge",
+          "mesh": 0,
+          "translation": [
+            0.02,
+            0.04,
+            0.06
+          ]
+        }
+      ],
+      "scene": [
+        0
+      ],
+      "expected": {
+        "translation": [
+          -0.67,
+          -0.11,
+          0.91
+        ],
+        "bboxMin": [
+          -0.15,
+          -0.1,
+          0.0
+        ],
+        "bboxMax": [
+          0.15,
+          0.1,
+          0.1
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.05
+        ],
+        "radius": 0.187082869,
+        "vertices": [
+          {
+            "node": "Wedge",
+            "index": 1,
+            "at": [
+              0.15,
+              0.1,
+              0.1
+            ]
+          },
+          {
+            "node": "Wedge",
+            "index": 2,
+            "at": [
+              -0.15,
+              -0.1,
+              0.1
+            ]
+          },
+          {
+            "node": "Wedge",
+            "index": 3,
+            "at": [
+              -0.15,
+              0.1,
+              0.0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "nested wedge, up axis +X",
+      "upAxis": "+X",
+      "meshes": [
+        {
+          "name": "wedge",
+          "positions": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.3,
+              0,
+              0
+            ],
+            [
+              0,
+              0.2,
+              0
+            ],
+            [
+              0,
+              0,
+              0.1
+            ]
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Assembly",
+          "translation": [
+            0.5,
+            -0.25,
+            0.75
+          ],
+          "children": [
+            1
+          ]
+        },
+        {
+          "name": "Wedge",
+          "mesh": 0,
+          "translation": [
+            0.02,
+            0.04,
+            0.06
+          ]
+        }
+      ],
+      "scene": [
+        0
+      ],
+      "expected": {
+        "translation": [
+          0.86,
+          0.11,
+          -0.52
+        ],
+        "bboxMin": [
+          -0.05,
+          -0.1,
+          0.0
+        ],
+        "bboxMax": [
+          0.05,
+          0.1,
+          0.3
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.15
+        ],
+        "radius": 0.187082869,
+        "vertices": [
+          {
+            "node": "Wedge",
+            "index": 1,
+            "at": [
+              0.05,
+              -0.1,
+              0.3
+            ]
+          },
+          {
+            "node": "Wedge",
+            "index": 2,
+            "at": [
+              0.05,
+              0.1,
+              0.0
+            ]
+          },
+          {
+            "node": "Wedge",
+            "index": 3,
+            "at": [
+              -0.05,
+              -0.1,
+              0.0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "nested wedge, up axis -X",
+      "upAxis": "-X",
+      "meshes": [
+        {
+          "name": "wedge",
+          "positions": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.3,
+              0,
+              0
+            ],
+            [
+              0,
+              0.2,
+              0
+            ],
+            [
+              0,
+              0,
+              0.1
+            ]
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Assembly",
+          "translation": [
+            0.5,
+            -0.25,
+            0.75
+          ],
+          "children": [
+            1
+          ]
+        },
+        {
+          "name": "Wedge",
+          "mesh": 0,
+          "translation": [
+            0.02,
+            0.04,
+            0.06
+          ]
+        }
+      ],
+      "scene": [
+        0
+      ],
+      "expected": {
+        "translation": [
+          -0.86,
+          0.11,
+          0.82
+        ],
+        "bboxMin": [
+          -0.05,
+          -0.1,
+          0.0
+        ],
+        "bboxMax": [
+          0.05,
+          0.1,
+          0.3
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.15
+        ],
+        "radius": 0.187082869,
+        "vertices": [
+          {
+            "node": "Wedge",
+            "index": 1,
+            "at": [
+              -0.05,
+              -0.1,
+              0.0
+            ]
+          },
+          {
+            "node": "Wedge",
+            "index": 2,
+            "at": [
+              -0.05,
+              0.1,
+              0.3
+            ]
+          },
+          {
+            "node": "Wedge",
+            "index": 3,
+            "at": [
+              0.05,
+              -0.1,
+              0.3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "turned wedge, up axis +X: the box is still of world-space vertices",
+      "upAxis": "+X",
+      "meshes": [
+        {
+          "name": "wedge",
+          "positions": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.3,
+              0,
+              0
+            ],
+            [
+              0,
+              0.2,
+              0
+            ],
+            [
+              0,
+              0,
+              0.1
+            ]
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Turned Wedge",
+          "mesh": 0,
+          "rotation": [
+            0.0,
+            0.382683432365,
+            0.0,
+            0.923879532511
+          ],
+          "translation": [
+            0.1,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "scene": [
+        0
+      ],
+      "expected": {
+        "translation": [
+          -0.070710678,
+          -0.1,
+          -0.1
+        ],
+        "bboxMin": [
+          -0.141421356,
+          -0.1,
+          0.0
+        ],
+        "bboxMax": [
+          0.141421356,
+          0.1,
+          0.212132034
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.106066017
+        ],
+        "radius": 0.20310096,
+        "naiveBboxMin": [
+          -0.141421356,
+          -0.1,
+          0.0
+        ],
+        "naiveBboxMax": [
+          0.141421356,
+          0.1,
+          0.282842712
+        ],
+        "vertices": [
+          {
+            "node": "Turned Wedge",
+            "index": 1,
+            "at": [
+              0.141421356,
+              -0.1,
+              0.212132034
+            ]
+          },
+          {
+            "node": "Turned Wedge",
+            "index": 3,
+            "at": [
+              -0.141421356,
+              -0.1,
+              0.070710678
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
