@@ -21,3 +21,7 @@ playwright-report/
 .claude/worktrees/
 # Release zips from scripts/release-booth.sh
 out/
+# student-blender/build.py outputs: vendored copies, the extension zip, and RenderKit.blend
+student-blender/render_kit/_vendor/
+student-blender/dist/
+*.blend
