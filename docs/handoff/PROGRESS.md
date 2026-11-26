@@ -1,10 +1,11 @@
 # Build progress (local M5 sessions)
 
-Updated 2026-11-25, evening. Repo: `MrVanLoo/OnshapeRenderKit` (private).
+Updated 2026-11-26. Repo: `MrVanLoo/OnshapeRenderKit` (private).
 Everything below was built without the fixture models. Nothing has been tested in Onshape or in
-real Safari yet. Zero Onshape API or MCP calls so far. Bill's to-dos are in [HUMAN-TODO.md](HUMAN-TODO.md).
+real Safari yet. Zero Onshape API or MCP calls so far. The one real Onshape GLB seen so far is
+Bill's IKEA Skadis board (S1 early evidence, not committed). Bill's to-dos are in [HUMAN-TODO.md](HUMAN-TODO.md).
 
-## On `main` (PRs #2, #4, #6–#26; no open PRs)
+## On `main` (PRs #2, #4, #6–#26, #28–#33, #35–#38)
 
 - **Shared core (Phase 1):** material library and schema; codegen for FeatureScript, TypeScript
   and Python; resolver spec, vectors and both implementations; presets and framing math; asset
@@ -43,8 +44,26 @@ real Safari yet. Zero Onshape API or MCP calls so far. Bill's to-dos are in [HUM
   - the S9 harness and results (#10)
 - **Assets (#7):** verified CC0 Poly Haven HDRIs and ambientCG wood. The files (405 MB) are in
   `assets-cache/` in the main checkout, gitignored; `fetch_assets.py` re-downloads them.
-- **CI (#22):** GitHub Actions on current Node 24 majors. `main` is protected by the "Protect main"
-  ruleset, which requires a PR and the four always-run checks.
+- **CI (#22, #29):** GitHub Actions on current Node 24 majors, plus Dependabot and a dependency
+  audit job (npm and Python). `main` is protected by the "Protect main" ruleset, which requires a
+  PR and the four always-run checks. The dependency audit isn't required yet.
+- **Group 1, 2026-11-25 (#28–#33):**
+  - #28: housekeeping (S8 build warning, HUMAN-TODO link)
+  - #29: Dependabot and the dependency audit
+  - #30: the booth published to GitHub Pages for development; it's live at
+    https://mrvanloo.github.io/OnshapeRenderKit/booth.html. That build has no HDRIs or textures.
+  - #31: the queue run end to end on synthetic RK stand-ins
+  - #32: booth acceptance tests on the stand-ins
+  - #33: a WCAG 2.1 AA pass with axe-core e2e
+- **S1 early evidence (#35):** Bill's Skadis export: one node per part, one primitive per face,
+  material named after its color floats, UVs 0–1 per face, meters. It raised two questions: the
+  up axis, and whether baseColorFactor holds raw sRGB.
+- **Spike S11, students rendering in Blender on their own MacBooks (#36–#38):**
+  - the spike doc
+  - Blender 5.3 measured on the M5: no `render_job.py` changes, 2–4% slower than 5.2, and a
+    six-view Good set estimated at about 4 min on an M4
+  - `student-blender/`: an extension zip (option A) and a launcher `.blend` (option B), with a
+    byte-for-byte job parity test against renderq
 
 ## Commands
 
@@ -60,8 +79,9 @@ bash scripts/where.sh                                                 # environm
 
 - Pin every palette color at the first Render Prep release (`gen.py --pin-all`, ADR 0001).
 - One Python test command, run from the repo root (`pytest.ini`).
-- Blender **5.2 LTS** (ADR 0003). 5.2.5 is installed at `/Applications/Blender.app`.
-  `renderq doctor` fails on any other version.
+- Blender **5.2 LTS** (ADR 0003). 5.2.5 is installed at `/Applications/Blender5.2 LTS.app`.
+  `renderq doctor` fails on any other version. `/Applications/Blender.app` is IT's managed 5.3:
+  leave it alone. S11 uses it only for student-side measurements.
 - The booth's BVH builds on the main thread with a "Preparing model…" status. Spike S8 decides
   whether to move it to a worker.
 - Onshape API: the AAPS organization has one 10,000-call yearly pool shared district-wide, with
@@ -74,6 +94,27 @@ bash scripts/where.sh                                                 # environm
   ground shadow ships. The default aperture is f/2.8.
 - The queue honors the booth's background and depth-of-field settings.
 
+## Open PRs (2026-11-26, all green, waiting for Bill to merge)
+
+- **#34, Dependabot:** Preact 11, TypeScript 7 and @types/node 26. Two type fixes. E2e passed in
+  Chromium and WebKit, and the single file grew by 77 bytes. Check in real Safari that switching
+  models still frees the renderer, because Preact 11 defers effect cleanup.
+- **#39, S1 color encoding:** one switch, `paletteRules.colorEncoding` in `materials.json`
+  (`linear` today, `srgb-in-linear` if Onshape writes raw sRGB). Both resolvers are tested in
+  both modes, and `inspect_glb.py` shows both readings. The flip steps are in
+  `shared/resolver/RESOLVER.md`. Neither reading of the Skadis color matches the palette, so
+  RK-02's swatches will settle it.
+- **#40, S11 failure paths:** 9 bugs fixed in the student-blender runner, including Stop freezing
+  the window, a hang on a full disk, and an orphaned render when Blender quits or crashes. 39 new
+  tests; the ones needing Blender passed on 5.2.5 and 5.3.0 (headless).
+- **#41, up-axis override:** a booth "Up axis" select (Auto, ±X, ±Y, ±Z), saved in
+  `.renderbooth.json` schema 2 as `model.upAxis`, and honored by the queue (`job.json` `upAxis`,
+  `add-glb --up-axis`) and by student-blender. Shared vectors keep both in parity. A booth from
+  before this change refuses schema 2 setup files.
+
+#39 and #41 both edit `docs/plan.md` and `shared/glb/README.md`; the second one merged may need a
+small conflict fix.
+
 ## Waiting on Bill
 
 The full human-only checklist, with links, is in [HUMAN-TODO.md](HUMAN-TODO.md).
@@ -85,6 +126,10 @@ The full human-only checklist, with links, is in [HUMAN-TODO.md](HUMAN-TODO.md).
   pinned at 3132 (ADR 0002, 2026-11-25).
 - **API key:** store it on the M5 with `renderq keys set`. S7 is answered: the key is on Bill's account and
   draws from the organization pool, and the cycle starts Aug 21.
+- **S1 Skadis answers (HUMAN-TODO 18):** was "Y axis up" on, and does Onshape show
+  240, 223, 173 or 248, 240, 215? The second answer decides #39's switch.
+- **IT on student MacBooks (HUMAN-TODO 17)** for S11, and a person trying the student-blender
+  GUI, on battery, with the lid closed, and on a real M4.
 - **Fixtures RK-01 to RK-06** and their GLB exports. They unblock:
   - S1 and S2: `reservedColors`, `shared/glb/GLB.md`, final normalizer rules (start with new
     vectors in `shared/glb/vectors/`), and the per-part mesh merge
