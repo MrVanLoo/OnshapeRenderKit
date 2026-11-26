@@ -75,7 +75,7 @@ def test_s4_s5_collapsed(tmp_path: Path) -> None:
 
 
 def test_float_drift_below_one_unit(tmp_path: Path) -> None:
-    lin = [synth.srgb8_to_linear(c) + 1e-4 for c in (250, 250, 248)]
+    lin = [synth.srgb8_to_factor(c) + 1e-4 for c in (250, 250, 248)]
     res = _check(tmp_path, synth.rk02(linear_overrides={"S1": lin}))
     row = _by_swatch(res)["S1"]
     assert row["exact"] and row["linearError"] == pytest.approx(1e-4, rel=1e-3)

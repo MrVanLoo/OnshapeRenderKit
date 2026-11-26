@@ -44,15 +44,22 @@ def test_parses_rk01(tmp_path: Path) -> None:
 
 
 def test_srgb_conversion_is_the_resolvers(tmp_path: Path) -> None:
-    assert inspect_glb.to_srgb8 is resolver.to_srgb8
-    vectors = json.loads((ROOT / "shared/resolver/vectors/srgb.json").read_text())
-    for case in vectors["cases"]:
-        m = inspect_glb.material_info(0, {"pbrMetallicRoughness": {"baseColorFactor": [*case["linear"], 1.0]}})
-        assert m["srgb8"] == case["srgb8"], case["name"]
-    # Every 8-bit value survives the synth writer and the reader unchanged.
-    for v in range(256):
-        lin = synth.srgb8_to_linear(v)
-        assert resolver.to_srgb8([lin, lin, lin]) == (v, v, v)
+    assert inspect_glb.part_color is resolver.part_color
+    assert inspect_glb.RESOLVER_ENCODING == resolver.Resolver().color_encoding
+    for file, encoding in (("srgb.json", "linear"), ("srgb_in_linear.json", "srgb-in-linear")):
+        vectors = json.loads((ROOT / "shared/resolver/vectors" / file).read_text())
+        assert vectors.get("colorEncoding", "linear") == encoding
+        for case in vectors["cases"]:
+            m = inspect_glb.material_info(0, {"pbrMetallicRoughness": {"baseColorFactor": [*case["linear"], 1.0]}})
+            assert m["readings"][encoding]["srgb8"] == case["srgb8"], case["name"]
+            if encoding == inspect_glb.RESOLVER_ENCODING:
+                assert m["srgb8"] == case["srgb8"], case["name"]
+    # Every 8-bit value survives the synth writer and the reader unchanged, in both encodings.
+    for encoding in resolver.COLOR_ENCODINGS:
+        for v in range(256):
+            f = synth.srgb8_to_factor(v, encoding)
+            assert resolver.part_color([f, f, f], encoding) == (v, v, v)
+    assert synth.library_encoding() == inspect_glb.RESOLVER_ENCODING
 
 
 def test_missing_material_is_gltf_default_white() -> None:
@@ -173,6 +180,83 @@ def test_colors_mode_and_snippet(tmp_path: Path) -> None:
     snippet = inspect_glb.reserved_snippet(colors)
     parsed = json.loads("{" + snippet + "}")
     assert [e["rgb"] for e in parsed["reservedColors"]] == [list(synth.SYNTH_DEFAULT_RGB)]
+
+
+def test_skadis_raw_export_both_readings(tmp_path: Path) -> None:
+    """The Skadis-style export: name == factor == 240/255, 223/255, 173/255 (docs/spikes/S1.md)."""
+    r = _inspect(tmp_path, "skadis.glb", synth.skadis("srgb-in-linear"))
+    (mat,) = r["materials"]
+    assert mat["name"] == "0.941176_0.874510_0.678431_0.000000_0.000000"
+    assert mat["nameFloats"] == [0.941176, 0.87451, 0.678431, 0.0, 0.0]
+    assert mat["nameMatchesBaseColor"] is True
+    lin, raw = mat["readings"]["linear"], mat["readings"]["srgb-in-linear"]
+    assert lin["srgb8"] == [248, 240, 215] and lin["hex"] == "#F8F0D7"
+    assert raw["srgb8"] == [240, 223, 173] and raw["hex"] == "#F0DFAD"
+    assert lin["palette"] is None and raw["palette"] is None
+    assert raw["nearestPalette"]["dist"] > 2
+    assert mat["srgb8"] == mat["readings"][inspect_glb.RESOLVER_ENCODING]["srgb8"]
+    (color,) = r["colors"]
+    assert color["nameMatchesBaseColor"] == "yes"
+    assert color["readings"] == mat["readings"]
+    md = inspect_glb.file_markdown(r)
+    assert "248, 240, 215 #F8F0D7; no match" in md and "240, 223, 173 #F0DFAD; no match" in md
+    assert "as linear -> sRGB" in md and "as raw sRGB 8-bit" in md and "(resolver)" in md
+
+
+def test_palette_match_shows_which_reading(tmp_path: Path) -> None:
+    """A palette color written raw matches only in the raw reading, and written linear only in the linear one."""
+    red = synth.RED
+    for encoding, other in (("srgb-in-linear", "linear"), ("linear", "srgb-in-linear")):
+        parts = [synth.Part("Part 1", synth.onshape_style(synth.box_faces((10, 10, 10), (0, 0, 0), red), encoding))]
+        (mat,) = _inspect(tmp_path, f"{encoding}.glb", parts)["materials"]
+        assert mat["nameMatchesBaseColor"] is True
+        assert mat["readings"][encoding]["srgb8"] == list(red)
+        assert mat["readings"][encoding]["palette"] == "al_anodized.red"
+        assert mat["readings"][encoding]["handSet"]
+        assert mat["readings"][other]["palette"] is None
+
+
+def test_name_floats() -> None:
+    assert inspect_glb.name_floats("0.941176_0.874510_0.678431_0.000000_0.000000") == [
+        0.941176,
+        0.87451,
+        0.678431,
+        0.0,
+        0.0,
+    ]
+    assert inspect_glb.name_floats("Appearance A82229") is None
+    assert inspect_glb.name_floats("0.5_0.5") is None
+    assert inspect_glb.name_floats(None) is None
+    m = inspect_glb.material_info(
+        0, {"name": "0.5_0.5_0.5_0_0", "pbrMetallicRoughness": {"baseColorFactor": [0.214, 0.214, 0.214, 1.0]}}
+    )
+    assert m["nameMatchesBaseColor"] is False
+    m = inspect_glb.material_info(0, {"name": "Steel", "pbrMetallicRoughness": {}})
+    assert m["nameMatchesBaseColor"] is None
+    assert inspect_glb.name_match_summary([True, None]) == "yes"
+    assert inspect_glb.name_match_summary([True, False]) == "mixed"
+    assert inspect_glb.name_match_summary([None]) == "n/a"
+
+
+def test_colors_mode_both_readings_and_flip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    f = synth.write_glb(tmp_path / "skadis.glb", synth.skadis("srgb-in-linear"))
+    r = inspect_glb.inspect_file(f)
+    (c,) = inspect_glb.distinct_colors([r])
+    assert c["readings"]["srgb-in-linear"]["srgb8"] == [240, 223, 173]
+    assert c["readings"]["linear"]["srgb8"] == [248, 240, 215]
+    assert c["nameMatchesBaseColor"] == "yes" and c["candidateDefault"]
+    md = inspect_glb.colors_markdown([c])
+    assert "| Name = factor |" in md and "| yes | yes |" in md
+    want = [list(c["readings"][inspect_glb.RESOLVER_ENCODING]["srgb8"])]
+    assert [e["rgb"] for e in json.loads("{" + inspect_glb.reserved_snippet([c]) + "}")["reservedColors"]] == want
+    # Flipping paletteRules.colorEncoding flips which reading the snippet uses.
+    for enc, rgb in (("linear", [248, 240, 215]), ("srgb-in-linear", [240, 223, 173])):
+        monkeypatch.setattr(inspect_glb, "RESOLVER_ENCODING", enc)
+        (c,) = inspect_glb.distinct_colors([inspect_glb.inspect_file(f)])
+        assert c["srgb8"] == rgb and c["encoding"] == enc
+        snippet = json.loads("{" + inspect_glb.reserved_snippet([c]) + "}")
+        assert [e["rgb"] for e in snippet["reservedColors"]] == [rgb]
+        assert f"`paletteRules.colorEncoding` = `{enc}`" in inspect_glb.colors_markdown([c])
 
 
 def test_cli_never_touches_materials_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
