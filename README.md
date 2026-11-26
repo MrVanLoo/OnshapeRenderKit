@@ -9,6 +9,8 @@ Three tools that make realistic renders of Onshape CAD for a high school enginee
 They agree only through `shared/` (material library, codegen, resolver spec, presets, assets).
 See `docs/plan.md` for the full plan and `CLAUDE.md` for the working rules.
 Build progress is tracked in `docs/handoff/PROGRESS.md`.
+Tasks that need a person (Onshape UI, Safari, accounts, decisions) are in
+`docs/handoff/HUMAN-TODO.md`.
 
 ## Dependency updates
 

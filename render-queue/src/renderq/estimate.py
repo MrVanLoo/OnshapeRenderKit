@@ -1,4 +1,4 @@
-"""Render-time estimate before a run. The per-view and per-frame seconds are placeholders until S9."""
+"""Render-time estimate before a run, from the [estimate] seconds in config.toml (spike S9)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from renderq.config import EstimateConfig
 from renderq.models import JobSpec
 from renderq.presets import Presets
+from renderq.scene import render_plan
 
 PIXELS_1080P = 1920 * 1080
 
@@ -49,24 +50,19 @@ def _per_view(cfg: EstimateConfig, presets: Presets, samples: int, w: int, h: in
 def estimate_job(
     spec: JobSpec, presets: Presets, cfg: EstimateConfig, job_id: int | None = None, run_preset: str | None = None
 ) -> JobEstimate:
-    if run_preset == "ci":
-        ci = presets.ci
-        assert ci.ci is not None
-        per = _per_view(cfg, presets, ci.ci.samples, ci.width, ci.height)
-        n = len(ci.ci.views)
-        return JobEstimate(job_id, n, per * n, 0, 0.0, cfg.scene_seconds)
-    out = presets.output(spec.output)
-    samples = spec.samples or presets.quality_samples(spec.quality)
-    per = _per_view(cfg, presets, samples, spec.width or out.width, spec.height or out.height)
+    # The same plan the scene stage hands Blender, so --preset ci and tiny are priced as rendered.
+    plan = render_plan(spec, presets, run_preset)
+    per = _per_view(cfg, presets, plan.samples, plan.width, plan.height)
     frames = 0
     tt_secs = 0.0
-    if spec.turntable:
-        tt = presets.turntable
-        assert tt.turntable is not None
-        frames = spec.turntable_frames or tt.turntable.frames
-        scale = (spec.width or tt.width) * (spec.height or tt.height) / (tt.width * tt.height)
-        tt_secs = frames * cfg.turntable_frame_seconds * scale
-    n = len(spec.views)
+    if plan.turntable is not None:
+        ref = presets.turntable
+        assert ref.turntable is not None
+        frames = int(plan.turntable["frames"])
+        pixels = plan.turntable["width"] * plan.turntable["height"] / (ref.width * ref.height)
+        samples = plan.turntable["samples"] / ref.turntable.samples
+        tt_secs = frames * cfg.turntable_frame_seconds * pixels * samples
+    n = len(plan.view_ids)
     return JobEstimate(job_id, n, per * n, frames, tt_secs, cfg.scene_seconds)
 
 

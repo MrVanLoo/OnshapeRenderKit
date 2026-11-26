@@ -75,7 +75,13 @@ jobs:
       - name: Single-file build (size, CSP and no-external-URL check)
         run: pnpm -C booth build:single
       - run: pnpm -C booth exec playwright install --with-deps chromium webkit
-      - name: Playwright smoke tests (both builds, Chromium and WebKit)
+      # The e2e global setup writes the synthetic fixture stand-ins with shared/glb/tools/synth.py.
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          cache-dependency-glob: render-queue/uv.lock
+      - run: uv python install 3.12
+      - run: uv sync --locked --project render-queue
+      - name: Playwright smoke and acceptance tests (both builds, Chromium and WebKit)
         run: pnpm -C booth test:e2e
         env:
           CI: "1"

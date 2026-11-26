@@ -3,6 +3,7 @@ network guard: any attempt to open an internet socket fails the test."""
 
 from __future__ import annotations
 
+import os
 import socket
 import stat
 import sys
@@ -16,6 +17,27 @@ import pytest
 
 TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS))
+
+
+# -- slow tests -------------------------------------------------------------------------------
+#
+# @pytest.mark.slow (registered in pytest.ini and pyproject.toml) marks tests that run the real
+# Blender many times, such as the end-to-end run on the RK stand-ins. The default `pytest` skips
+# them to stay fast. They run when RENDERQ_SLOW=1, and in the CI Blender job, which sets
+# RENDERQ_TEST_BLENDER.
+
+
+def run_slow() -> bool:
+    return os.environ.get("RENDERQ_SLOW") == "1" or bool(os.environ.get("RENDERQ_TEST_BLENDER"))
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    if run_slow():
+        return
+    skip = pytest.mark.skip(reason="slow; set RENDERQ_SLOW=1 to run (the CI Blender job runs it)")
+    for item in items:
+        if "slow" in item.keywords:
+            item.add_marker(skip)
 
 
 # -- network guard ----------------------------------------------------------------------------
