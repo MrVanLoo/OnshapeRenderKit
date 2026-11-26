@@ -11,14 +11,19 @@ exports exist. They make zero Onshape API calls: the GLBs come from the UI expor
 
 | File | What it does |
 | --- | --- |
-| `tools/inspect_glb.py` | S1: node tree, transforms, meshes, primitives, materials (linear and 8-bit sRGB), alpha, metal/rough, textures, UVs, counts, bounding box, unit and up-axis hints, comparison across exports, default-color capture |
+| `tools/inspect_glb.py` | S1: node tree, transforms, meshes, primitives, materials (the floats, and 8-bit sRGB read both as linear and as raw sRGB / 255, each with its palette match; whether an Onshape-style material name equals `baseColorFactor`), alpha, metal/rough, textures, UVs, counts, bounding box, unit and up-axis hints, comparison across exports, default-color capture |
 | `tools/check_palette.py` | S2: compares each primitive's 8-bit color with the RK-02 table in `docs/fixture-drawings.md` and/or the generated palette, runs the Python resolver, checks S4 vs S5 |
 | `tools/spike_docs.py` | Templates for `docs/spikes/S1.md` and `S2.md`; fills their generated blocks |
 | `tools/glbfile.py` | Minimal GLB reader (JSON + BIN chunks, accessors, node matrices) |
 | `tools/synth.py` | Synthetic Onshape-like GLBs for the tests (never committed as binaries) |
 
-Colors are converted with `renderq.resolver.to_srgb8`, imported from the render queue, so the
-tools and the resolver can never disagree. The tools add `render-queue/src` to the path
+Colors are converted with `renderq.resolver.part_color`, imported from the render queue, so the
+tools and the resolver can never disagree. Whether `baseColorFactor` is linear (the glTF spec) or
+Onshape's 8-bit sRGB / 255 is still open (`docs/spikes/S1.md`), so every material and distinct
+color is shown both ways, each with the palette entry and hand-set fixture color it matches.
+`srgb8`/`hex`, the candidate-default check, the `reservedColors` snippet, and `check_palette.py`
+use the resolver's reading, `paletteRules.colorEncoding` (`shared/resolver/RESOLVER.md`, "Color
+encoding"). The tools add `render-queue/src` to the path
 themselves, so they run with any Python 3.12, but the commands below use the repo's uv env.
 
 ## When the exports arrive
@@ -60,8 +65,10 @@ Useful variations:
 `docs/spikes/S1.md` and `S2.md`. Findings written in words and the Decision sections live outside
 the markers and survive reruns. `spike_docs.py --init` recreates a missing doc from its template.
 
-`--colors` prints a ready-to-paste `reservedColors` snippet of colors that are neither hand-set in
-`docs/fixture-drawings.md` nor within tolerance of a palette color. It never edits
+`--colors` prints every distinct color read both ways, then a ready-to-paste `reservedColors`
+snippet of colors that, in the resolver's reading, are neither hand-set in
+`docs/fixture-drawings.md` nor within tolerance of a palette color. If `colorEncoding` flips,
+rerun it: the snippet's values change with it. It never edits
 `shared/materials/materials.json`: check each color in Onshape, paste by hand, then run
 `python shared/codegen/gen.py`. Vendor colors from RK-05 belong in `knownCotsColors` instead.
 
@@ -124,7 +131,10 @@ radius, floor, and with them the DoF focus frame drifted from the booth's.
 write synthetic GLBs to temp folders: one primitive per face or one mesh per face, Onshape-style
 names, RK-03-style face colors and a 0.4-alpha plate, Y-up baked or as a root rotation, meters or
 millimeters, and the RK-02 swatch colors with exact, off-by-one, and collapsed S4/S5 variants.
-`synth.SYNTH_DEFAULT_RGB` is a made-up stand-in for Onshape's default color.
+`synth.SYNTH_DEFAULT_RGB` is a made-up stand-in for Onshape's default color. `synth.onshape_style`
+writes faces the way the Skadis export looked (material named after its color floats, the same
+floats in `baseColorFactor`), as raw sRGB / 255 or as linear, and `synth.skadis()` is a
+Skadis-like board; the real file is never committed.
 
 `synth.py --standins FOLDER` (or `synth.write_standin_set`) writes the **synthetic stand-ins** the
 booth's acceptance tests load until Bill's fixtures exist: an RK-02 palette sampler, RK-04 before
