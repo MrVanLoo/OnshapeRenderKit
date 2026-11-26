@@ -214,3 +214,42 @@ jobs:
             ${{ runner.temp }}/smoke/rk/jobs/*/logs/
           if-no-files-found: warn
           retention-days: 14
+
+  audit:
+    name: Dependency audit (npm + Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: booth/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          cache-dependency-glob: render-queue/uv.lock
+      # pnpm audit reads the lockfile, so no install is needed. The first call prints every
+      # advisory (dev dependencies too) and never fails; the second fails on high or critical
+      # advisories in production dependencies only. See docs/dependencies.md.
+      - name: npm audit, booth and spikes/s8 (fail on high or critical, --prod)
+        run: |
+          status=0
+          for dir in booth spikes/s8; do
+            echo "::group::$dir: all advisories (report only)"
+            pnpm -C "$dir" audit || true
+            echo "::endgroup::"
+            echo "$dir: gate on high or critical, production dependencies"
+            pnpm -C "$dir" audit --prod --audit-level high || status=1
+          done
+          exit "$status"
+      # pip-audit has no severity filter: scripts/audit_severity.py prints every advisory and
+      # fails only on high or critical. It also fails if pip-audit wrote no report.
+      - name: Python audit, render-queue (fail on high or critical)
+        run: |
+          uv export --project render-queue --locked --no-hashes --no-emit-project \
+            --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit@2.10.1 -r "$RUNNER_TEMP/requirements.txt" --disable-pip --no-deps \
+            -f json -o "$RUNNER_TEMP/pip-audit.json" || true
+          python3 scripts/audit_severity.py "$RUNNER_TEMP/pip-audit.json"
