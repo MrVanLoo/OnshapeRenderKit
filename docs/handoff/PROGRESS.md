@@ -126,8 +126,8 @@ The full human-only checklist, with links, is in [HUMAN-TODO.md](HUMAN-TODO.md).
   pinned at 3132 (ADR 0002, 2026-11-25).
 - **API key:** store it on the M5 with `renderq keys set`. S7 is answered: the key is on Bill's account and
   draws from the organization pool, and the cycle starts Aug 21.
-- **S1 Skadis answers (HUMAN-TODO 18):** was "Y axis up" on, and does Onshape show
-  240, 223, 173 or 248, 240, 215? The second answer decides #39's switch.
+- **S1 Skadis color (HUMAN-TODO 18):** does Onshape show 240, 223, 173 or 248, 240, 215? It
+  decides #39's switch. (Answered 2026-11-27: "Y axis up" was off, and the export is Z-up.)
 - **IT on student MacBooks (HUMAN-TODO 17)** for S11, and a person trying the student-blender
   GUI, on battery, with the lid closed, and on a real M4.
 - **Fixtures RK-01 to RK-06** and their GLB exports. They unblock:
