@@ -216,6 +216,7 @@ approval, then reopen the ruleset; it starts enforcing on its own.
 - Your IKEA Skadis board export is recorded as early evidence in
   [S1](../spikes/S1.md#early-evidence-an-ikea-skadis-board-2026-11-26). Two answers would settle
   big questions early:
-  - Was "Export models oriented Y axis up" on for that export?
+  - ~~Was "Export models oriented Y axis up" on for that export?~~ **Answered 2026-11-27: off.**
+    The export is Z-up, as the inspector guessed.
   - In Onshape's appearance dialog, is the part's color 240, 223, 173 or 248, 240, 215? This tells
     us whether Onshape writes sRGB values into glTF's linear color field.
