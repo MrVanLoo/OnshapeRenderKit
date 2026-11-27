@@ -87,7 +87,12 @@ As in Chromium, the tests that need a real GPU (full-size renders, depth of fiel
 **synthetic stand-ins**, not Bill's fixtures. Before every e2e run, `e2e/global-setup.ts` runs
 `uv run --project render-queue python shared/glb/tools/synth.py --standins booth/e2e/.standins`
 (gitignored), which writes the stand-in GLBs and a `standins.json` manifest of their parts. So
-the e2e run needs uv, like the Python tests; CI's booth job installs it. No GLB is committed.
+the e2e run needs uv, like the Python tests; CI's booth e2e jobs install it. No GLB is committed.
+
+In CI the four Playwright projects (`dist`, `single`, `webkit-dist`, `webkit-single`) run as
+separate jobs side by side, each with `pnpm test:e2e --project <name>`. Typecheck, unit tests
+and builds are a fifth job. The required check "Booth (unit tests, builds, Chromium and WebKit
+smoke tests)" passes only when all five do.
 
 | Stand-in | Stands in for |
 | --- | --- |

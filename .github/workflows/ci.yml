@@ -55,8 +55,12 @@ jobs:
           uv run ruff format --check .
           uv run mypy
 
-  booth:
-    name: Booth (unit tests, builds, Chromium and WebKit smoke tests)
+  # The booth check is split so the slow Playwright projects run side by side. "Protect main"
+  # requires the check named "Booth (unit tests, builds, Chromium and WebKit smoke tests)", so
+  # that name now belongs to the small `booth` job at the end, which passes only if every
+  # booth job before it passed.
+  booth-unit:
+    name: Booth unit tests and builds
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -74,23 +78,61 @@ jobs:
       - run: pnpm -C booth build
       - name: Single-file build (size, CSP and no-external-URL check)
         run: pnpm -C booth build:single
-      - run: pnpm -C booth exec playwright install --with-deps chromium webkit
+
+  booth-e2e:
+    name: Booth e2e (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: dist, browser: chromium }
+          - { project: single, browser: chromium }
+          - { project: webkit-dist, browser: webkit }
+          - { project: webkit-single, browser: webkit }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: booth/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: booth/pnpm-lock.yaml
+      - run: pnpm -C booth install --frozen-lockfile
+      - run: pnpm -C booth exec playwright install --with-deps ${{ matrix.browser }}
       # The e2e global setup writes the synthetic fixture stand-ins with shared/glb/tools/synth.py.
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           cache-dependency-glob: render-queue/uv.lock
       - run: uv python install 3.12
       - run: uv sync --locked --project render-queue
-      - name: Playwright smoke and acceptance tests (both builds, Chromium and WebKit)
-        run: pnpm -C booth test:e2e
+      # Playwright's webServer builds dist/ and dist-single/ before the tests start.
+      - name: Playwright smoke and acceptance tests (${{ matrix.project }})
+        run: pnpm -C booth test:e2e --project ${{ matrix.project }}
         env:
           CI: "1"
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: booth-playwright-results
+          name: booth-playwright-results-${{ matrix.project }}
           path: booth/test-results/
           retention-days: 7
+
+  booth:
+    name: Booth (unit tests, builds, Chromium and WebKit smoke tests)
+    needs: [booth-unit, booth-e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every booth job passed
+        env:
+          UNIT: ${{ needs.booth-unit.result }}
+          E2E: ${{ needs.booth-e2e.result }}
+        run: |
+          echo "unit and builds: $UNIT; e2e (all four projects): $E2E"
+          test "$UNIT" = success && test "$E2E" = success
 
   s8:
     name: S8 prototype page (spike)
