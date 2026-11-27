@@ -90,9 +90,10 @@ As in Chromium, the tests that need a real GPU (full-size renders, depth of fiel
 the e2e run needs uv, like the Python tests; CI's booth e2e jobs install it. No GLB is committed.
 
 In CI the four Playwright projects (`dist`, `single`, `webkit-dist`, `webkit-single`) run as
-separate jobs side by side, each with `pnpm test:e2e --project <name>`. Typecheck, unit tests
-and builds are a fifth job. The required check "Booth (unit tests, builds, Chromium and WebKit
-smoke tests)" passes only when all five do.
+separate jobs side by side, each with `pnpm test:e2e --project <name> --shard <n/m>`. The two
+Chromium projects are slow without a GPU, so each is split into two shards; the WebKit ones run
+whole. Typecheck, unit tests and builds are one more job. The required check "Booth (unit
+tests, builds, Chromium and WebKit smoke tests)" passes only when all of them do.
 
 | Stand-in | Stands in for |
 | --- | --- |
