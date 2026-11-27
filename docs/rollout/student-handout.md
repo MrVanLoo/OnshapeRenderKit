@@ -64,7 +64,8 @@ Drag your `.glb` into the window, or click **Open GLB or setup…**.
 ### Model lying flat or on its side?
 
 Under **Model**, change **Up axis** until your model stands the right way up. **Auto** is right
-for an export with "Export models oriented Y axis up" unchecked. If you checked it, pick **Y up**. The camera,
+for an export with "Export models oriented Y axis up" unchecked. If you checked it, pick **Y up**.
+The camera,
 floor and shadow follow the model. Your setup file remembers the choice.
 
 ### Check the parts list
