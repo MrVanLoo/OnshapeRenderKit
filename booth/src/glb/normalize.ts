@@ -2,8 +2,8 @@
 //
 // TODO(S1): implement the rules in shared/glb/GLB.md (not written yet). Spike S1 exports RK-01 to
 // RK-06 from Onshape and records the up axis (the exporter has a Y-axis-up option), the units,
-// node naming, and UVs. Until then this applies the glTF spec defaults: Y up, meters. Both are
-// already three.js's frame, so the only real work is placing the model.
+// node naming, and UVs. Until then this reads the GLB as Z up (Onshape's export with "Y axis up"
+// off, confirmed on the Skadis board) in meters, turns it into three.js's Y-up frame, and places it.
 //
 // What this stub does, which PRESETS.md requires regardless of S1: put the model on the floor
 // (lowest point at three y = 0, which is presets z = 0) and center it on the floor plane.
@@ -15,14 +15,18 @@ import { Box3, Object3D, Vector3 } from 'three';
 import { threeUpMatrix, type UpAxis } from './up-axis';
 
 export interface NormalizeRules {
-  /** Which GLB axis points up. glTF says Y. TODO(S1): confirm what Onshape writes. */
+  /** Which GLB axis points up. glTF says Y; Onshape with "Y axis up" off writes Z (S1). */
   readonly upAxis: 'Y' | 'Z';
   /** Meters per GLB unit. glTF says 1. TODO(S1): confirm. */
   readonly metersPerUnit: number;
 }
 
-/** glTF spec defaults. Replace with the GLB.md rules once S1 lands. */
-export const PROVISIONAL_RULES: NormalizeRules = { upAxis: 'Y', metersPerUnit: 1 };
+/**
+ * Z up: Onshape writes its own Z-up coordinates into the GLB when "Export models oriented Y axis
+ * up" is off (S1, the Skadis board, confirmed 2026-11-27). Meters per glTF. Replace with the
+ * GLB.md rules once S1 lands.
+ */
+export const PROVISIONAL_RULES: NormalizeRules = { upAxis: 'Z', metersPerUnit: 1 };
 
 export interface NormalizeResult {
   /** Bounding box after normalizing, in three's frame (Y up), meters. */

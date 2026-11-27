@@ -5,7 +5,7 @@
 //
 // Saved in .renderbooth.json as model.upAxis (schema version 2). The render queue applies the same
 // turn (render-queue/blender/render_job.py, UP_MATRICES), and shared/glb/vectors/up_axis.json pins
-// both. "auto" is the normalizer's own rule (provisional: glTF's +Y).
+// both. "auto" is the normalizer's own rule (provisional: Z up, Onshape with "Y axis up" off).
 import { Matrix4 } from 'three';
 
 export type UpAxis = 'auto' | '+Y' | '+Z' | '-Y' | '-Z' | '+X' | '-X';
@@ -13,7 +13,7 @@ export type UpAxis = 'auto' | '+Y' | '+Z' | '-Y' | '-Z' | '+X' | '-X';
 export const UP_AXES: readonly UpAxis[] = ['auto', '+Z', '+Y', '+X', '-Z', '-Y', '-X'];
 
 export const UP_AXIS_LABELS: Readonly<Record<UpAxis, string>> = {
-  auto: 'Auto (Y up)',
+  auto: 'Auto (Z up)',
   '+Z': 'Z up (exported with “Y axis up” off)',
   '+Y': 'Y up (exported with “Y axis up” on)',
   '+X': 'X up',
@@ -35,8 +35,8 @@ type Row = readonly [number, number, number];
 export const UP_MATRICES: Readonly<Record<UpAxis, readonly [Row, Row, Row]>> = {
   auto: [
     [1, 0, 0],
-    [0, 1, 0],
     [0, 0, 1],
+    [0, -1, 0],
   ],
   '+Y': [
     [1, 0, 0],

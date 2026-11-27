@@ -77,6 +77,9 @@ bash scripts/where.sh                                                 # environm
 
 ## Decided by Bill
 
+- **Auto up axis is Z up** (ADR 0004, 2026-11-27), from the Skadis export with "Y axis up" off.
+  Students leave that option unchecked.
+
 - Pin every palette color at the first Render Prep release (`gen.py --pin-all`, ADR 0001).
 - One Python test command, run from the repo root (`pytest.ini`).
 - Blender **5.2 LTS** (ADR 0003). 5.2.5 is installed at `/Applications/Blender5.2 LTS.app`.

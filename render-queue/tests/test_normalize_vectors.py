@@ -66,7 +66,8 @@ class ImportedMesh:
 
 def import_case(case: dict[str, Any]) -> list[ImportedMesh]:
     out: list[ImportedMesh] = []
-    # The scene's parent: the up-axis turn (identity for auto), as import_and_normalize applies it.
+    # The scene's parent: the up-axis turn (identity for +Y, which the importer already did), as
+    # import_and_normalize applies it.
     ident: Mat = [[float(c) for c in row] + [0.0] for row in rj.up_matrix(case.get("upAxis", "auto"))]
 
     def walk(i: int, parent: Mat) -> None:
@@ -107,7 +108,7 @@ def test_vectors_exist() -> None:
 def test_normalize_vector(doc: dict[str, Any], case: dict[str, Any]) -> None:
     tol = doc["tolerance"]
     exp = case["expected"]
-    assert doc["rules"] == {"upAxis": "Y", "metersPerUnit": 1}, "render_job implements only the provisional rules"
+    assert doc["rules"] == {"upAxis": "Z", "metersPerUnit": 1}, "render_job implements only the provisional rules"
     meshes = import_case(case)
     frame = normalize(meshes)
     for key in ("translation", "bboxMin", "bboxMax", "center"):
@@ -195,7 +196,7 @@ def test_up_matrices_are_rotations() -> None:
 
 def test_up_matrix_turns_the_chosen_glb_axis_up() -> None:
     axes = {"+X": (1, 0, 0), "-X": (-1, 0, 0), "+Y": (0, 1, 0), "-Y": (0, -1, 0), "+Z": (0, 0, 1), "-Z": (0, 0, -1)}
-    for up, a in {**axes, "auto": axes["+Y"]}.items():
+    for up, a in {**axes, "auto": axes["+Z"]}.items():
         imported = apply(C, [float(c) for c in a])  # Blender's importer: glTF -> Z up
         m = rj.up_matrix(up)
         assert [sum(m[i][k] * imported[k] for k in range(3)) for i in range(3)] == [0, 0, 1], up

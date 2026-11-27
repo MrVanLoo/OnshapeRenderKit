@@ -255,6 +255,7 @@ def test_real_blender_depth_of_field(renderkit_home: Path, tmp_path: Path) -> No
             width=320,
             height=180,
             samples=16,
+            up_axis="+Y",  # glbgen writes glTF's Y up; auto would read it as Z up
         )
         job = queue.add(spec)
         outbox = Pipeline(paths, config, presets, queue, echo=lambda _: None).run_job(job)

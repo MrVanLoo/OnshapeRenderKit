@@ -2,13 +2,14 @@
   "kind": "normalize",
   "description": "Provisional normalizer (glTF Y-up meters to the presets frame: Z up, meters), single nodes. Center the bbox on x and y, put the floor at z = 0.",
   "rules": {
-    "upAxis": "Y",
+    "upAxis": "Z",
     "metersPerUnit": 1
   },
   "tolerance": 1e-06,
   "cases": [
     {
       "name": "cube at the origin is lifted onto the floor",
+      "upAxis": "+Y",
       "meshes": [
         {
           "name": "cube",
@@ -39,6 +40,7 @@
     },
     {
       "name": "off-center box: glTF +Y becomes up, glTF +Z faces the front camera (-Y)",
+      "upAxis": "+Y",
       "note": "Vertex 1 is a glTF z = 0.1 (front) corner and lands on presets y = -0.05; vertex 0 is a back corner at y = +0.05.",
       "meshes": [
         {
@@ -80,6 +82,7 @@
     },
     {
       "name": "node translation is undone",
+      "upAxis": "+Y",
       "meshes": [
         {
           "name": "cube",
@@ -111,6 +114,7 @@
     },
     {
       "name": "non-uniform node scale",
+      "upAxis": "+Y",
       "meshes": [
         {
           "name": "cube",
@@ -143,6 +147,7 @@
     },
     {
       "name": "units are not guessed: 120 units stay 120 m",
+      "upAxis": "+Y",
       "note": "TODO(S1): metersPerUnit stays 1 until GLB.md records Onshape's units.",
       "meshes": [
         {

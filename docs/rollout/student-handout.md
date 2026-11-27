@@ -44,8 +44,8 @@ Exporting from the Onshape website is free and doesn't use up the school's Onsha
 1. Right-click your Part Studio or Assembly tab and choose **Export**.
 2. **Format:** GLB (glTF binary).
 3. **Resolution:** **Medium**.
-4. **Y axis up:** TODO (spike S1). Mr. Van Loo will confirm whether to check "Export models
-   oriented Y axis up" once it's been tested.
+4. **Y axis up:** leave "Export models oriented Y axis up" **unchecked**. The booth expects
+   that, and your model will stand the right way up.
 5. Click **Export** and save the `.glb` file.
 
 Name it `Lastname-Project.glb`, for example `Rivera-Gearbox.glb`.
@@ -63,8 +63,8 @@ Drag your `.glb` into the window, or click **Open GLB or setup…**.
 
 ### Model lying flat or on its side?
 
-Under **Model**, change **Up axis** until your model stands the right way up. If you exported
-with "Export models oriented Y axis up" off, pick **Z up**; with it on, **Y up**. The camera,
+Under **Model**, change **Up axis** until your model stands the right way up. **Auto** is right
+for an export with "Export models oriented Y axis up" unchecked. If you checked it, pick **Y up**. The camera,
 floor and shadow follow the model. Your setup file remembers the choice.
 
 ### Check the parts list
