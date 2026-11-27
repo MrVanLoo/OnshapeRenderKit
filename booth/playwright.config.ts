@@ -29,7 +29,9 @@ export default defineConfig({
   globalSetup: './e2e/global-setup.ts',
   timeout: 180_000,
   expect: { timeout: 90_000 },
-  fullyParallel: false,
+  // One worker: the path tracer needs the whole (software) GPU. fullyParallel only lets CI's
+  // --shard split by test instead of by file; no test shares state with another.
+  fullyParallel: true,
   workers: 1,
   reporter: [['list']],
   projects: [
