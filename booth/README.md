@@ -190,12 +190,12 @@ Single-file sizes measured 2026-11-25 with Ultra HDR environments: 1024 px with 
 S1 hasn't run, so nothing here knows how Onshape writes GLBs yet. `shared/glb/GLB.md` will hold
 the rules. Until then:
 
-- `src/glb/normalize.ts` applies glTF defaults (Y up, meters), then puts the model on the floor and
-  centers it. The UI says the rules are provisional. It passes `shared/glb/vectors/`, as the
+- `src/glb/normalize.ts` reads the GLB as Z up in meters (Onshape's export with "Y axis up" off,
+  ADR 0004), then puts the model on the floor and centers it. The UI says the rules are provisional. It passes `shared/glb/vectors/`, as the
   queue's `render_job.py` does.
 - Because the up axis depends on Onshape's "Export models oriented Y axis up" option (S1's Skadis
   board loaded lying flat), **Model → Up axis** lets the student say which GLB axis points up:
-  Auto (the rule above), Z up, Y up, X up, or one of the three upside-down choices. The turn is
+  Auto (the rule above, so the same as Z up), Z up, Y up, X up, or one of the three upside-down choices. The turn is
   applied in the normalizer, before the box is measured, so framing, the floor, the sweep and the
   ground shadow all follow it. Changing it loads the kept GLB bytes again (`loadGlb(bytes, up)`),
   so part boxes, unnamed-part hash keys and wood coordinates are measured in the turned frame,

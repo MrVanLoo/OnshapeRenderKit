@@ -45,14 +45,16 @@ class GlbVectorTests(unittest.TestCase):
         choices = set(load(SCHEMA)["$defs"]["case"]["properties"]["upAxis"]["enum"])
         doc = load(VECTORS / "up_axis.json")
         self.assertEqual({c.get("upAxis", "auto") for c in doc["cases"]}, choices)
-        # auto is the provisional rule, glTF +Y up: same input, same expected values.
+        # auto is the provisional rule, Z up (Onshape with "Y axis up" off): same input, same
+        # expected values as +Z.
         by_up = {c["upAxis"]: c for c in doc["cases"] if c["name"].startswith("nested wedge")}
         self.assertEqual(set(by_up), choices - {"auto"})
-        boards = [c for c in doc["cases"] if c["name"].startswith("Skadis")]
-        self.assertEqual([c["upAxis"] for c in boards], ["auto", "+Z"])
-        # Z up stands the board up: its tallest side becomes the height.
-        self.assertAlmostEqual(boards[1]["expected"]["bboxMax"][2], 0.561975, places=6)
-        self.assertAlmostEqual(boards[0]["expected"]["bboxMax"][2], 0.005, places=6)
+        boards = {c["upAxis"]: c for c in doc["cases"] if c["name"].startswith("Skadis")}
+        self.assertEqual(set(boards), {"+Y", "auto", "+Z"})
+        self.assertEqual(boards["auto"]["expected"], boards["+Z"]["expected"])
+        # Z up stands the board up: its tallest side becomes the height. +Y lays it flat.
+        self.assertAlmostEqual(boards["+Z"]["expected"]["bboxMax"][2], 0.561975, places=6)
+        self.assertAlmostEqual(boards["+Y"]["expected"]["bboxMax"][2], 0.005, places=6)
 
     def test_schema_rejects_bad_files(self) -> None:
         good = load(VECTORS / "basic.json")
@@ -113,7 +115,7 @@ class GlbVectorTests(unittest.TestCase):
     def test_expected_follow_the_provisional_rules(self) -> None:
         for f in self.files:
             doc = load(f)
-            self.assertEqual(doc["rules"], {"upAxis": "Y", "metersPerUnit": 1}, f.name)
+            self.assertEqual(doc["rules"], {"upAxis": "Z", "metersPerUnit": 1}, f.name)
             tol = doc["tolerance"]
             for case in doc["cases"]:
                 e = case["expected"]

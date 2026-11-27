@@ -1,16 +1,16 @@
 {
   "kind": "normalize",
-  "description": "The student's up-axis override: the booth's 'Up axis' control, .renderbooth.json model.upAxis, job.json upAxis. Each case's upAxis names the GLB axis that points up; the normalizer turns that axis onto the presets frame's +Z before the provisional centering and floor rule. auto is the provisional rule (glTF's +Y up), so it equals +Y. Every turn is a proper rotation (no mirroring), from glTF (x, y, z) to the presets frame: auto and +Y (x, -z, y); +Z (x, y, z); -Y (x, z, -y); -Z (x, -y, -z); +X (-z, y, x); -X (z, y, -x).",
+  "description": "The student's up-axis override: the booth's 'Up axis' control, .renderbooth.json model.upAxis, job.json upAxis. Each case's upAxis names the GLB axis that points up; the normalizer turns that axis onto the presets frame's +Z before the provisional centering and floor rule. auto is the provisional rule, Z up (what Onshape writes with 'Export models oriented Y axis up' off, S1), so it equals +Z. Every turn is a proper rotation (no mirroring), from glTF (x, y, z) to the presets frame: +Y (x, -z, y); auto and +Z (x, y, z); -Y (x, z, -y); -Z (x, -y, -z); +X (-z, y, x); -X (z, y, -x).",
   "rules": {
-    "upAxis": "Y",
+    "upAxis": "Z",
     "metersPerUnit": 1
   },
   "tolerance": 1e-06,
   "cases": [
     {
-      "name": "Skadis-like board, up axis auto: lies flat (the provisional Y-up rule)",
-      "note": "S1's early evidence: a board modeled on the Front plane, exported with 'Y axis up' off. auto reads glTF +Y as up, so the 562 mm height lies along the floor.",
-      "upAxis": "auto",
+      "name": "Skadis-like board, up axis +Y: lies flat (it was exported Z-up)",
+      "note": "S1's early evidence: a board modeled on the Front plane, exported with 'Y axis up' off. Reading glTF +Y as up (the old provisional rule) lays the 562 mm height along the floor.",
+      "upAxis": "+Y",
       "meshes": [
         {
           "name": "board",
@@ -97,6 +97,101 @@
               0.180975,
               -0.2809875,
               0.005
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Skadis-like board, up axis auto: stands up (auto is Z up)",
+      "note": "Auto is Z up, which is what Onshape writes with 'Export models oriented Y axis up' off, so the 562 mm side stands up with no override. Same expected values as the +Z case.",
+      "upAxis": "auto",
+      "meshes": [
+        {
+          "name": "board",
+          "positions": [
+            [
+              0,
+              -0.005,
+              0
+            ],
+            [
+              0,
+              -0.005,
+              0.561975
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0.561975
+            ],
+            [
+              0.36195,
+              -0.005,
+              0
+            ],
+            [
+              0.36195,
+              -0.005,
+              0.561975
+            ],
+            [
+              0.36195,
+              0,
+              0
+            ],
+            [
+              0.36195,
+              0,
+              0.561975
+            ]
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Ikea Skadis Board",
+          "mesh": 0
+        }
+      ],
+      "scene": [
+        0
+      ],
+      "expected": {
+        "translation": [
+          -0.180975,
+          0.0025,
+          0.0
+        ],
+        "bboxMin": [
+          -0.180975,
+          -0.0025,
+          0.0
+        ],
+        "bboxMax": [
+          0.180975,
+          0.0025,
+          0.561975
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.2809875
+        ],
+        "radius": 0.334233714,
+        "vertices": [
+          {
+            "node": "Ikea Skadis Board",
+            "index": 7,
+            "at": [
+              0.180975,
+              0.0025,
+              0.561975
             ]
           }
         ]

@@ -140,7 +140,7 @@ describe('focus frame after normalizing', () => {
   for (const c of doc.cases) {
     it(`${c.name}: a clicked vertex is in focus around the shared framing target`, () => {
       const { root } = build(c);
-      const box = presetBox(normalize(root).box);
+      const box = presetBox(normalize(root, PROVISIONAL_RULES, c.upAxis ?? 'auto').box);
       const cam = { azimuthDeg: 35, elevationDeg: 20, focalLengthMm: 50, margin: 0.08 };
       const p = placeCamera(box, cam, 1920, 1080);
       close(p.target, c.expected.center, doc.tolerance, 'target');
@@ -163,7 +163,7 @@ describe('up-axis override', () => {
   // The same table as render_job.UP_MATRICES (render-queue/tests/test_normalize_vectors.py checks
   // that side); shared/glb/vectors/up_axis.json pins what both do to a model.
   it('turns the chosen GLB axis to three +Y (presets +Z), without mirroring', () => {
-    const axes: Record<UpAxis, V3> = { '+X': [1, 0, 0], '-X': [-1, 0, 0], '+Y': [0, 1, 0], '-Y': [0, -1, 0], '+Z': [0, 0, 1], '-Z': [0, 0, -1], auto: [0, 1, 0] };
+    const axes: Record<UpAxis, V3> = { '+X': [1, 0, 0], '-X': [-1, 0, 0], '+Y': [0, 1, 0], '-Y': [0, -1, 0], '+Z': [0, 0, 1], '-Z': [0, 0, -1], auto: [0, 0, 1] };
     for (const up of UP_AXES) {
       const m = threeUpMatrix(up);
       expect(m.determinant(), up).toBeCloseTo(1, 12);

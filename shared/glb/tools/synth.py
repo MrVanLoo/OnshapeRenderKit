@@ -672,10 +672,11 @@ def part_records(parts: list[Part]) -> list[dict[str, Any]]:
     return out
 
 
-def write_standin_set(folder: Path, *, up: str = "yup") -> dict[str, Path]:
+def write_standin_set(folder: Path, *, up: str = "zup") -> dict[str, Path]:
     """Write every stand-in GLB and ``standins.json``, the manifest the acceptance tests read.
 
-    Y up by default, the booth's provisional rule until S1 writes shared/glb/GLB.md. The manifest
+    Z up by default, as Onshape writes a GLB with "Export models oriented Y axis up" off (S1) and
+    the normalizer's provisional auto rule reads it. The manifest
     lists each file's parts (name, colors, alpha, triangles) and, for RK-02, each swatch's palette
     entry. Returns stand-in name -> path, plus "manifest"."""
     folder.mkdir(parents=True, exist_ok=True)

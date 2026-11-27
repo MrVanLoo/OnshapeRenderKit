@@ -2,13 +2,14 @@
   "kind": "normalize",
   "description": "Provisional normalizer, rotated meshes. The bbox is the box of the world-space vertices (three's Box3.setFromObject(root, true)), not the box of each mesh's local bbox corners moved to world space, which is larger for a rotated mesh. naiveBboxMin/Max record that larger box, in the normalized frame, so each side proves the vector tells the two apart.",
   "rules": {
-    "upAxis": "Y",
+    "upAxis": "Z",
     "metersPerUnit": 1
   },
   "tolerance": 1e-06,
   "cases": [
     {
       "name": "octahedron turned 45 degrees about the up axis",
+      "upAxis": "+Y",
       "meshes": [
         {
           "name": "octahedron",
@@ -47,6 +48,7 @@
     },
     {
       "name": "triangle turned 30 degrees about glTF Z, off center",
+      "upAxis": "+Y",
       "meshes": [
         {
           "name": "triangle",
@@ -86,6 +88,7 @@
     },
     {
       "name": "nested rotations compose (parent about X, children about Y)",
+      "upAxis": "+Y",
       "meshes": [
         {
           "name": "octahedron",

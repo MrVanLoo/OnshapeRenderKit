@@ -255,7 +255,7 @@ RENDERQ_SLOW=1 uv run --project render-queue pytest render-queue/tests/test_real
 ### Acceptance criteria on the synthetic stand-ins
 
 `test_real_blender_queue_e2e_standins` (slow) writes the RK-01, RK-02, RK-03, RK-04, and RK-06
-look-alikes from `shared/glb/tools/synth.py` (Y up), queues them with `renderq add-glb` (RK-04
+look-alikes from `shared/glb/tools/synth.py` (Z up, like an Onshape export), queues them with `renderq add-glb` (RK-04
 with `--turntable`), and runs `renderq run --preset tiny` through the CLI with the real Blender
 and ffmpeg. About 30 s on the M5. Fast tests with the fake Blender are in
 `tests/test_sheet_and_estimate.py`. Coverage of docs/plan.md, Component C:

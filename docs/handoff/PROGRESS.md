@@ -5,7 +5,7 @@ Everything below was built without the fixture models. Nothing has been tested i
 real Safari yet. Zero Onshape API or MCP calls so far. The one real Onshape GLB seen so far is
 Bill's IKEA Skadis board (S1 early evidence, not committed). Bill's to-dos are in [HUMAN-TODO.md](HUMAN-TODO.md).
 
-## On `main` (PRs #2, #4, #6–#26, #28–#33, #35–#38)
+## On `main` (PRs #2, #4, #6–#26, #28–#46)
 
 - **Shared core (Phase 1):** material library and schema; codegen for FeatureScript, TypeScript
   and Python; resolver spec, vectors and both implementations; presets and framing math; asset
@@ -77,6 +77,9 @@ bash scripts/where.sh                                                 # environm
 
 ## Decided by Bill
 
+- **Auto up axis is Z up** (ADR 0004, 2026-11-27), from the Skadis export with "Y axis up" off.
+  Students leave that option unchecked.
+
 - Pin every palette color at the first Render Prep release (`gen.py --pin-all`, ADR 0001).
 - One Python test command, run from the repo root (`pytest.ini`).
 - Blender **5.2 LTS** (ADR 0003). 5.2.5 is installed at `/Applications/Blender5.2 LTS.app`.
@@ -94,7 +97,7 @@ bash scripts/where.sh                                                 # environm
   ground shadow ships. The default aperture is f/2.8.
 - The queue honors the booth's background and depth-of-field settings.
 
-## Open PRs (2026-11-26, all green, waiting for Bill to merge)
+## Merged 2026-11-26 and 27
 
 - **#34, Dependabot:** Preact 11, TypeScript 7 and @types/node 26. Two type fixes. E2e passed in
   Chromium and WebKit, and the single file grew by 77 bytes. Check in real Safari that switching
@@ -112,8 +115,12 @@ bash scripts/where.sh                                                 # environm
   `add-glb --up-axis`) and by student-blender. Shared vectors keep both in parity. A booth from
   before this change refuses schema 2 setup files.
 
-#39 and #41 both edit `docs/plan.md` and `shared/glb/README.md`; the second one merged may need a
-small conflict fix.
+- **#42:** this log, caught up.
+- **#43, #44, CI speed:** the booth check runs as a unit/build job plus six parallel e2e jobs
+  (each Chromium project in two shards). A run takes about 13 minutes instead of 25–58. The
+  required check name is unchanged.
+- **#45, #46, up axis:** the Skadis export had "Y axis up" off and came out Z up, so Auto now
+  reads a GLB as Z up in the booth and the queue (ADR 0004). Students leave the option unchecked.
 
 ## Waiting on Bill
 

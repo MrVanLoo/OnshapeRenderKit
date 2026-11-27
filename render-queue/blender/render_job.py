@@ -246,11 +246,13 @@ def mesh_world_box(m: Any, local_box: Box, coords: Callable[[], Any]) -> Box:
 
 
 # The student's up-axis override (shared/glb/vectors/up_axis.json): which GLB axis points up.
-# Blender's glTF importer already turns glTF +Y into +Z, (x, y, z) -> (x, -z, y), which is the
-# provisional rule ("auto"). Each matrix turns that imported, Z-up scene so the chosen GLB axis
-# points up instead. All are proper rotations. The booth's src/glb/up-axis.ts has the same table.
+# Blender's glTF importer turns glTF +Y into +Z, (x, y, z) -> (x, -z, y). Each matrix turns that
+# imported scene so the chosen GLB axis points up. "auto" is the provisional rule, Z up: Onshape
+# writes its own Z-up coordinates into the GLB when "Export models oriented Y axis up" is off
+# (S1, the Skadis board; ADR 0004), so auto equals +Z. All are proper rotations. The booth's
+# src/glb/up-axis.ts has the same table.
 UP_MATRICES: dict[str, tuple[Vec3, Vec3, Vec3]] = {
-    "auto": ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
+    "auto": ((1, 0, 0), (0, 0, 1), (0, -1, 0)),
     "+Y": ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
     "+Z": ((1, 0, 0), (0, 0, 1), (0, -1, 0)),
     "-Y": ((1, 0, 0), (0, -1, 0), (0, 0, -1)),
@@ -797,7 +799,7 @@ def import_and_normalize(glb: str, up: str = "auto") -> tuple[Any, list[Any], di
     if not meshes:
         raise RuntimeError("the GLB has no meshes")
     bpy.context.view_layer.update()
-    if turn != UP_MATRICES["auto"]:
+    if turn != UP_MATRICES["+Y"]:  # +Y is what the importer already did
         # The up-axis override turns the whole scene about the origin before anything is
         # measured, so the box, floor, framing, and ground all follow it, as in the booth.
         from mathutils import Matrix
@@ -810,8 +812,8 @@ def import_and_normalize(glb: str, up: str = "auto") -> tuple[Any, list[Any], di
     frame = normalize_frame(*world_bbox(meshes))
     t = frame["translation"]
 
-    # Provisional normalize (normalize_frame): center on x and y, rest on z = 0. The glTF
-    # importer already turns glTF's Y-up meters into Blender's Z-up meters, the presets frame.
+    # Provisional normalize (normalize_frame): center on x and y, rest on z = 0, after the turn
+    # above (auto: the GLB's Z up, as Onshape writes it with "Y axis up" off).
     # TODO(S1): apply shared/glb/GLB.md (Onshape up axis, units, and joining per-face meshes
     # into one object per part) once spike S1 writes it. Start with new shared/glb/vectors/.
     root = bpy.data.objects.new("RK_Root", None)

@@ -2,13 +2,14 @@
   "kind": "normalize",
   "description": "Provisional normalizer, node hierarchies. World transforms compose parent first; each node is T * R * S (glTF).",
   "rules": {
-    "upAxis": "Y",
+    "upAxis": "Z",
     "metersPerUnit": 1
   },
   "tolerance": 1e-06,
   "cases": [
     {
       "name": "parent translation, child rotation, grandchild scale",
+      "upAxis": "+Y",
       "meshes": [
         {
           "name": "plate",
@@ -56,6 +57,7 @@
     },
     {
       "name": "two roots and a mesh used by two nodes",
+      "upAxis": "+Y",
       "meshes": [
         {
           "name": "peg",
@@ -116,6 +118,7 @@
     },
     {
       "name": "mirrored node (negative scale)",
+      "upAxis": "+Y",
       "meshes": [
         {
           "name": "wedge",
