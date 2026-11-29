@@ -1,8 +1,19 @@
 name: CI
+# Kept inside GitHub's free 3,000 Actions minutes a month (Bill, 2026-11-29):
+# - Pull requests run only the jobs their files need (the `changes` job). Python and the
+#   dependency audit always run; they're quick, and the Python tests read docs/.
+# - A new push to a pull request cancels that pull request's earlier run.
+# - main isn't retested after a merge (its PR already ran this). A weekly run on main, and a
+#   manual "Run workflow", run everything as a safety net.
 on:
   pull_request:
-  push:
-    branches: [main]
+  schedule:
+    - cron: "0 11 * * 1" # Mondays, 11:00 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -61,6 +72,8 @@ jobs:
   # booth job before it passed.
   booth-unit:
     name: Booth unit tests and builds
+    needs: changes
+    if: needs.changes.outputs.booth == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -81,6 +94,8 @@ jobs:
 
   booth-e2e:
     name: Booth e2e (${{ matrix.project }}, shard ${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.booth == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -126,20 +141,29 @@ jobs:
 
   booth:
     name: Booth (unit tests, builds, Chromium and WebKit smoke tests)
-    needs: [booth-unit, booth-e2e]
+    needs: [changes, booth-unit, booth-e2e]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Every booth job passed
+      - name: Every booth job passed, or the change didn't touch the booth
         env:
+          CHANGES: ${{ needs.changes.result }}
+          NEEDED: ${{ needs.changes.outputs.booth }}
           UNIT: ${{ needs.booth-unit.result }}
           E2E: ${{ needs.booth-e2e.result }}
         run: |
-          echo "unit and builds: $UNIT; e2e (every project and shard): $E2E"
+          echo "change detection: $CHANGES; booth needed: $NEEDED; unit and builds: $UNIT; e2e: $E2E"
+          test "$CHANGES" = success
+          if [ "$NEEDED" = false ]; then
+            echo "No booth/, shared/ or CI change: booth jobs skipped."
+            exit 0
+          fi
           test "$UNIT" = success && test "$E2E" = success
 
   s8:
     name: S8 prototype page (spike)
+    needs: changes
+    if: needs.changes.outputs.s8 == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -160,32 +184,37 @@ jobs:
           echo "s8.html is $size bytes"
           test "$size" -lt 15000000
 
+  # Required check: keep this name. It decides which of the slower jobs a change needs; a job
+  # that isn't needed is skipped, and a skipped job counts as passing for a required check.
   changes:
     name: Detect Blender-relevant changes
     runs-on: ubuntu-latest
     outputs:
       blender: ${{ steps.diff.outputs.blender }}
+      booth: ${{ steps.diff.outputs.booth }}
+      s8: ${{ steps.diff.outputs.s8 }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - id: diff
-        name: Did this change touch render-queue/ or shared/?
+        name: Which parts did this change touch?
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
         run: |
           if [ -z "$BASE" ]; then
-            echo "push to $GITHUB_REF_NAME: always run"
-            echo "blender=true" >> "$GITHUB_OUTPUT"
+            echo "$GITHUB_EVENT_NAME on $GITHUB_REF_NAME: run everything"
+            for k in blender booth s8; do echo "$k=true" >> "$GITHUB_OUTPUT"; done
             exit 0
           fi
           files=$(git diff --name-only "$BASE...HEAD")
           echo "$files"
-          if echo "$files" | grep -qE '^(render-queue/|shared/|\.github/workflows/ci\.yml$)'; then
-            echo "blender=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "blender=false" >> "$GITHUB_OUTPUT"
-          fi
+          need() { if echo "$files" | grep -qE "$2"; then echo "$1=true"; else echo "$1=false"; fi >> "$GITHUB_OUTPUT"; }
+          ci='|\.github/workflows/ci\.yml$'
+          need blender "^(render-queue/|shared/$ci)"
+          need booth "^(booth/|shared/$ci)"
+          need s8 "^(spikes/s8/|shared/$ci)"
+          cat "$GITHUB_OUTPUT"
 
   blender:
     name: Blender 5.2 LTS render smoke test (Linux, CPU)

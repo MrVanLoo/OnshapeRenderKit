@@ -38,6 +38,9 @@ before changing anything architectural. Fixture build drawings are in docs/fixtu
 - Palette colors are pinned at each Render Prep release with `gen.py --pin-all` (ADR 0001).
   Never move or remove a pinned color; add a new tint instead. CI enforces this.
 - Work in small pull requests, one phase step at a time. Keep main protected and CI green.
+- CI runs on GitHub's free 3,000 Actions minutes a month, and a full run costs about 65. Run the
+  tests locally first, then push a pull request once, not in pieces. See docs/dependencies.md,
+  "CI and Actions minutes".
 
 ## Where you're running
 Check at the start of every session. scripts/where.sh runs as a SessionStart hook. If its
