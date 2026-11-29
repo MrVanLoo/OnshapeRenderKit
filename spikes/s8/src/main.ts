@@ -727,7 +727,18 @@ async function ultraHdrCheck(cfg0: Config, tracer: Tracer): Promise<CheckRecord>
   state.uhdrEnv = env;
   offerDownload(new Blob([bytes.slice().buffer as ArrayBuffer], { type: 'image/jpeg' }), 's8-generated-ultrahdr.jpg', 'Save the generated Ultra HDR JPEG');
   // Render the materials scene lit only by it.
-  const cfg: Config = { ...cfg0, scene: 'materials', envSource: 'ultrahdr', width: 960, height: 540, transparent: false };
+  // Pin studio_soft (0 EV), as the A/B checks do. Otherwise a run after the Light test inherits
+  // studio_night's -4 EV and the render comes out nearly black, a false "fail" (S8 Chrome run,
+  // 2026-11-28).
+  const cfg: Config = {
+    ...cfg0,
+    scene: 'materials',
+    envSource: 'ultrahdr',
+    envPreset: ENVS.find((e) => e.id === 'studio_soft') ?? cfg0.envPreset,
+    width: 960,
+    height: 540,
+    transparent: false,
+  };
   tracer.setSize(cfg.width, cfg.height);
   const built = await buildScene(cfg);
   state.built = built;

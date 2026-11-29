@@ -7,7 +7,7 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 ## Checklist
 
 **Can do now (no fixtures needed)**
-- [ ] 1. [Run spike S8 on your M5](#1-run-spike-s8-on-your-m5) (scaled to a student M4)
+- [ ] 1. [Run spike S8 on your M5](#1-run-spike-s8-on-your-m5) (Chrome done 2026-11-28; Safari left)
 - [ ] 2. [Paste-test Render Prep](#2-paste-test-render-prep) (std version pinned: 3132; paste the current files)
 - [ ] 3. [Store the API key in the Keychain](#3-store-the-api-key-in-the-keychain) (S7 answered)
 - [x] 4. [Protect `main` on GitHub](#4-protect-main-on-github) (done 2026-11-25; optional: also require the dependency audit)
@@ -39,11 +39,19 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 
 ## 1. Run spike S8 on your M5
 
-- No student M4 is available, so run it on your M5 MacBook Air. Build the page with
-  `pnpm -C spikes/s8 build` and open `spikes/s8/dist-single/s8.html`. Plug in the charger, turn
-  Low Power Mode off, and quit other heavy apps.
-- Follow the run sheet in [spikes/s8/README.md](../../spikes/s8/README.md), first in Safari and
-  then in Chrome, and fill in the tables in [docs/spikes/S8.md](../spikes/S8.md).
+- **Chrome is done (2026-11-28):** Claude ran it in your Chrome. The results and M4 estimates
+  are in [S8.md](../spikes/S8.md), "Chrome results and M4 estimates". In short, WebGPU keeps the
+  page smooth while WebGL makes it lag, and WebGPU is faster on big models.
+- **Left: Safari.** Build the page with `pnpm -C spikes/s8 build` (it has a fix from the Chrome
+  run) and open `spikes/s8/dist-single/s8.html` in Safari. Plug in the charger, turn Low Power
+  Mode off, quit other heavy apps, and keep the tab in front.
+- Follow the run sheet in [spikes/s8/README.md](../../spikes/s8/README.md). Two extras the Chrome
+  run asked for:
+  - On the 1M run with WebGL, also try **Advanced → tiles 2** and **3**: does the page stay
+    responsive, and how much slower is it?
+  - Save the Light (Medium and High) and Materials PNGs, and say whether High sparkles.
+- Drop `fixtures/glb/RK-02_medium_zup.glb` onto the page and run it to 256 with WebGL and
+  WebGPU. That's the "Good quality under 3 minutes" target.
 - Record the raw M5 numbers, and give Claude the downloaded `s8-results-*.json` files. Claude
   converts them to M4 estimates with the factors in S8.md (GPU × 1.4, CPU × 1.15, 20% margin).
   The results decide whether the booth's BVH build moves to a worker.
