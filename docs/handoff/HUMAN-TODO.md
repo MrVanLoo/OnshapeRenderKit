@@ -44,9 +44,10 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
   page smooth while WebGL makes it lag, and WebGPU is faster on big models.
 - **Safari is dropped for now** ([ADR 0006](../adr/0006-chrome-only-for-now.md)): students
   use Chrome, so the Chrome run is the whole spike.
-- **Left: your decisions**, in S8.md's "Decisions": WebGL or WebGPU for the booth, the revised
-  targets, the material features, glow-only Light parts, and whether the BVH build moves to a
-  worker. The Chrome evidence leans to WebGPU (smooth page, anisotropy, faster on big models).
+- **Decided: WebGPU** for the booth, with WebGL as the fallback
+  ([ADR 0007](../adr/0007-booth-renderer-webgpu.md), 2026-11-28).
+- **Left: the other decisions** in S8.md's "Decisions": the revised targets, the material
+  features, glow-only Light parts, and whether the BVH build moves to a worker.
 - **Optional extras that would sharpen them**, in Chrome with `spikes/s8/dist-single/s8.html`
   (already built with the fix from the Chrome run; don't rebuild on `main` until the S8 PR
   merges):

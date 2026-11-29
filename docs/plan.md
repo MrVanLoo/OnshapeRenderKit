@@ -220,7 +220,7 @@ The output records which step matched, so both renderers can show students why a
 
 ### Scene presets and look
 
-Both renderers read the same preset files, so a booth draft and a queue final are framed and lit the same way. They won't match pixel for pixel, because one is a WebGL path tracer and the other is Cycles.
+Both renderers read the same preset files, so a booth draft and a queue final are framed and lit the same way. They won't match pixel for pixel, because one is a browser path tracer (WebGPU, or WebGL as the fallback) and the other is Cycles.
 
 | File | Holds | v1 contents |
 | --- | --- | --- |
@@ -354,7 +354,7 @@ The booth is a static single-page app that path traces on the student's own GPU.
 ### Stack
 
 - Vite and strict TypeScript, with Preact for the UI to keep the bundle small.
-- three.js, pinned to the version the current three-gpu-pathtracer release supports. The [three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer) package ships both a WebGL path tracer and a WebGPU one. Ship the WebGL `WebGLPathTracer` in v1, unless spike S8 shows WebGPU is stable in both Safari and Chrome on an M4.
+- three.js, pinned to the version the current three-gpu-pathtracer release supports. The [three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer) package ships both a WebGL path tracer and a WebGPU one. Ship the WebGPU `WebGPUPathTracer`, falling back to the WebGL `WebGLPathTracer` when WebGPU isn't available (S8; ADR 0007, 2026-11-28).
 - `@gltf-transform/core` to merge Onshape's per-face primitives into one mesh per part and material. Fewer objects means faster BVH builds and a part list that reads as parts.
 - Vitest for the resolver, normalizer, and framing math. Playwright smoke tests in Chromium and WebKit (not a stand-in for checking Chrome by hand) load fixture GLBs and check the part list and that the sample counter rises. Full path traces are too slow for CI.
 

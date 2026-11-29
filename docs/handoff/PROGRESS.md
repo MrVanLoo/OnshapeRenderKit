@@ -77,6 +77,9 @@ bash scripts/where.sh                                                 # environm
 
 ## Decided by Bill
 
+- **The booth renders with WebGPU**, WebGL as the fallback (ADR 0007, 2026-11-28), from S8's
+  Chrome run: a responsive page while rendering, faster on big models, anisotropy.
+
 - **Chrome only, for now** (ADR 0006, 2026-11-28): students use Chrome by default; Safari is dropped.
 
 - **Colors are read raw** (`colorEncoding: srgb-in-linear`, ADR 0005, 2026-11-28): Onshape writes
@@ -131,8 +134,8 @@ bash scripts/where.sh                                                 # environm
 
 The full human-only checklist, with links, is in [HUMAN-TODO.md](HUMAN-TODO.md).
 
-- **Spike S8 decisions:** the Chrome run is done (2026-11-28) and Safari is dropped (ADR 0006).
-  Bill decides the renderer, targets and features from S8.md.
+- **Spike S8 decisions:** the renderer is decided (WebGPU, ADR 0007). Still Bill's: the
+  targets, material features, glow-only Light parts and the BVH worker, from S8.md.
 - **FeatureScript:** paste and test on any part per `featurescript/README.md`. The std version is
   pinned at 3132 (ADR 0002, 2026-11-25).
 - **API key:** store it on the M5 with `renderq keys set`. S7 is answered: the key is on Bill's account and
