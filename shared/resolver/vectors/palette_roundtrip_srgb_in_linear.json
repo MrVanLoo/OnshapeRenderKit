@@ -2,7 +2,7 @@
   "description": "Every palette color round trips through a baseColorFactor holding 8-bit sRGB / 255 (Onshape, if it skips the conversion) to a palette match. Written by shared/resolver/tools/palette_vectors.py; do not edit by hand.",
   "kind": "resolve",
   "colorEncoding": "srgb-in-linear",
-  "materialsSha256": "6bc641716cf049069169ed914325f8f7a117cabc9cfdab594d9f552f541b9735",
+  "materialsSha256": "9dc8f932478c4250be4771e02ac890fcdd51fc6e3605b941548f75b4d2cc77b7",
   "cases": [
     {
       "name": "al_machined.natural",

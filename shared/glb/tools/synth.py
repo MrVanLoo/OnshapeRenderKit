@@ -51,7 +51,7 @@ SYNTH_DEFAULT_RGB: Rgb = (161, 165, 172)
 """Stand-in for Onshape's default part color. Made up: the real value comes from RK-06 and S8."""
 
 RK02_COLORS: dict[str, tuple[Rgb, float]] = {
-    "S1": ((250, 250, 248), 1.0),
+    "S1": ((255, 250, 248), 1.0),
     "S2": ((6, 6, 8), 1.0),
     "S3": ((128, 128, 128), 1.0),
     "S4": ((200, 60, 60), 1.0),

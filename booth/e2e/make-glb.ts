@@ -1,6 +1,7 @@
 // Builds small synthetic GLBs at test time, so no binaries go into git.
 import { Document, NodeIO } from '@gltf-transform/core';
 import { PALETTE } from '../src/generated/materials';
+import { srgb8ToFactor } from '../src/resolver/resolve';
 
 export interface BoxSpec {
   /** Node name; "" leaves the node unnamed. */
@@ -13,10 +14,8 @@ export interface BoxSpec {
   readonly size: readonly [number, number, number];
 }
 
-const toLinear = (c: number): number => {
-  const s = c / 255;
-  return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-};
+// Colors go into baseColorFactor the way Onshape writes them (paletteRules.colorEncoding).
+const toLinear = (c: number): number => srgb8ToFactor(c);
 
 export function paletteRgb(key: string): readonly [number, number, number] {
   const p = PALETTE.find((e) => e.key === key);

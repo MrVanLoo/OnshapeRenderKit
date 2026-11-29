@@ -1,6 +1,6 @@
 # What waits on a human
 
-Updated 2026-11-26. These are the Render Kit tasks Claude can't do: they need Onshape's UI, a
+Updated 2026-11-28. These are the Render Kit tasks Claude can't do: they need Onshape's UI,
 a Mac browser, real Safari, GitHub settings, Bill's accounts, or Bill's decision. Everything else is
 built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 
@@ -8,20 +8,20 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 
 **Can do now (no fixtures needed)**
 - [ ] 1. [Run spike S8 on your M5](#1-run-spike-s8-on-your-m5) (scaled to a student M4)
-- [ ] 2. [Paste-test Render Prep](#2-paste-test-render-prep) (std version pinned: 3132)
+- [ ] 2. [Paste-test Render Prep](#2-paste-test-render-prep) (std version pinned: 3132; paste the current files)
 - [ ] 3. [Store the API key in the Keychain](#3-store-the-api-key-in-the-keychain) (S7 answered)
-- [x] 4. [Protect `main` on GitHub](#4-protect-main-on-github) (done 2026-11-25)
+- [x] 4. [Protect `main` on GitHub](#4-protect-main-on-github) (done 2026-11-25; optional: also require the dependency audit)
 - [ ] 5. [Run spike S3: which appearance wins](#5-run-spike-s3-which-appearance-wins)
 
 **Fixtures and the spikes they unblock**
-- [ ] 6. [Build fixtures RK-01 to RK-06 and export their GLBs](#6-build-fixtures-rk-01-to-rk-06-and-export-their-glbs)
-- [ ] 7. [Approve the live S4 and S5 runs](#7-approve-the-live-s4-and-s5-runs)
+- [ ] 6. [Build fixtures RK-03 to RK-06 and export their GLBs](#6-build-fixtures-rk-01-to-rk-06-and-export-their-glbs) (RK-01 and RK-02 done 2026-11-28)
+- [ ] 7. [Approve the live S4 and S5 runs](#7-approve-the-live-s4-and-s5-runs) (after items 3 and 6; S2 now confirms the palette approach)
 - [ ] 8. [Rerun spike S9 on RK-05](#8-rerun-spike-s9-on-rk-05)
 - [ ] 9. [Run spike S10 with a test student](#9-run-spike-s10-with-a-test-student)
 - [ ] 10. [Decide on Onshape delivery (spike S6)](#10-decide-on-onshape-delivery-spike-s6)
 
 **Before students use it**
-- [ ] 11. [Check the booth in real Safari](#11-check-the-booth-in-real-safari)
+- [ ] 11. [Check the booth in real Safari](#11-check-the-booth-in-real-safari) (now with your RK-01 and RK-02 exports)
 - [ ] 12. [Build the booth release and upload it to billvanloo.com](#12-build-the-booth-release-and-upload-it-to-billvanloocom)
 - [ ] 13. [Confirm how Schoology's bulk download lays out files](#13-confirm-how-schoologys-bulk-download-lays-out-files)
 
@@ -32,7 +32,8 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 
 **Proposed: students render in Blender (spike S11)**
 - [ ] 17. [Ask IT about Blender on student MacBooks](#17-ask-it-about-blender-on-student-macbooks)
-- [ ] 18. [Answer the Skadis export questions for S1](#18-answer-the-skadis-export-questions-for-s1)
+- [x] 18. [Answer the Skadis export questions for S1](#18-answer-the-skadis-export-questions-for-s1) (done 2026-11-28: Z up, raw sRGB colors)
+- [ ] 19. [Try the student-blender prototype](#19-try-the-student-blender-prototype) (the parts only a person can check)
 
 ---
 
@@ -54,7 +55,12 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 - Done 2026-11-25: the std version is pinned at **3132**
   ([ADR 0002](../adr/0002-featurescript-std-version.md)), and every `.fs` file carries it.
 - Paste the Render Prep features onto any part using the steps in
-  [featurescript/README.md](../../featurescript/README.md).
+  [featurescript/README.md](../../featurescript/README.md). Paste the files as they are on `main`
+  now: the generated `RenderKitMaterials.fs` changed on 2026-11-28 (only its embedded
+  `materials.json` hash, after the color-encoding flip).
+- Since S2 has shown exact colors survive export, a Render Material part exported as a GLB should
+  now resolve in the booth by "palette match". That's a good end-to-end check to add: apply
+  Render Material to RK-01, export Medium, load it in the booth.
 - 24 `// VERIFY:` comments mark std-library calls that only Onshape can confirm. Note any errors
   for Claude.
 
@@ -98,6 +104,10 @@ CI, including a mistaken direct push by Claude. Steps (about 5 minutes, using ru
 
 To check it worked, open any PR: the merge box should list the four required checks.
 
+**Optional, 2026-11-28:** add `Dependency audit (npm + Python)` as a fifth required check. It
+runs on every PR and has passed on all of them. The booth check kept its name when CI split it
+into parallel jobs (#43, #44), so nothing else in the ruleset needs changing.
+
 **If GitHub says rules won't be enforced:** protected branches on a *private* repo need GitHub
 Pro or higher. Teachers can get Pro free through
 [GitHub Education's teacher benefits](https://github.com/education/teachers). Apply, wait for
@@ -113,15 +123,23 @@ approval, then reopen the ruleset; it starts enforcing on its own.
 
 ## 6. Build fixtures RK-01 to RK-06 and export their GLBs
 
-- Build RK-01 to RK-04 from [docs/fixture-drawings.md](../fixture-drawings.md). The blue for S6
-  and RK-03 A's top face is **32, 82, 192**. RK-05 is a copy of a robot with at least 300 parts,
-  and RK-06 is an untagged, student-style model in default colors.
-- Export GLBs from the UI at the settings listed in [docs/spikes/S1.md](../spikes/S1.md): Y-up
-  and Z-up, at Coarse, Medium and Fine. These feed spikes S1 and S2
-  ([docs/spikes/S2.md](../spikes/S2.md)), whose inspection tools are ready.
-- S1 settles the normalizer rules, any normalizer change starting with new vectors in
-  `shared/glb/vectors/`. It also settles the per-part mesh merge and the Y-up answer in the
-  student handout.
+- **Done 2026-11-28: RK-01 and RK-02.** All 12 exports are inspected (S1, S2). They settled
+  the color encoding (raw sRGB, [ADR 0005](../adr/0005-color-encoding-raw-srgb.md)), confirmed
+  the up axis both ways ([ADR 0004](../adr/0004-auto-up-axis-z.md)), and found Onshape's default
+  part color (157, 207, 237).
+- **Left: RK-03 to RK-06.** Build RK-03 and RK-04 from
+  [docs/fixture-drawings.md](../fixture-drawings.md); RK-03 A's top face is **32, 82, 192**.
+  RK-05 is a copy of a robot with at least 300 parts, and RK-06 is an untagged, student-style
+  model in default colors. For RK-04, export both the Part Studio and the assembly.
+- Export each at Coarse, Medium and Fine, with "Export models oriented Y axis up" unchecked
+  (`_zup`) and checked (`_yup`), named like `RK-03_medium_zup.glb` (RK-04:
+  `RK-04_asm_medium_zup.glb` and `RK-04_ps_medium_zup.glb`). Leave them in Downloads; Claude
+  files them. Onshape adds a second `.glb` to the name, which is fine. Double-check the
+  resolution before each export: one RK-01 file came out at Coarse by mistake.
+- What they answer: face appearances and transparency (RK-03, plus the meaning of the material
+  name's fourth float), assembly nesting, linked parts and Standard Content (RK-04), size and
+  vendor colors (RK-05), and the default-color list (RK-06). Then Claude writes
+  `shared/glb/GLB.md` and the final normalizer rules, including the per-part mesh merge.
 
 ## 7. Approve the live S4 and S5 runs
 
@@ -130,8 +148,9 @@ approval, then reopen the ruleset; it starts enforcing on its own.
 - Run them dry first (no `--live`) to see the exact plan. Then give Claude the go-ahead in the
   session, or run them with `--live` yourself. The commands are in
   [docs/spikes/S4.md](../spikes/S4.md) and [docs/spikes/S5.md](../spikes/S5.md).
-- Run these only after S1 and S2 confirm the palette approach. Live runs record cassettes, so
-  later tests never spend calls again.
+- S2 has now confirmed the palette approach (2026-11-28). S4 still needs the RK-01 and RK-04
+  documents' links, S5 the RK-01 to RK-04 links, and both need the key (item 3). Live runs record
+  cassettes, so later tests never spend calls again.
 
 ## 8. Rerun spike S9 on RK-05
 
@@ -158,9 +177,17 @@ approval, then reopen the ruleset; it starts enforcing on its own.
 
 ## 11. Check the booth in real Safari
 
-- CI now runs the booth tests in Playwright's WebKit, but that isn't Safari. Open the booth in
+- CI runs the booth tests in Playwright's WebKit, but that isn't Safari. Open the booth in
   Safari on a Mac: load a GLB, change materials, render, save the PNG and setup file, then reload
-  the setup.
+  the setup. Use your real exports: `fixtures/glb/RK-01_medium_zup.glb` and
+  `RK-02_medium_zup.glb`, and the Skadis board.
+- Things that changed since you last looked, worth a check in Safari and Chrome:
+  - RK-01 should resolve to anodized red by "palette match", and the Skadis board should stand
+    upright on **Up axis → Auto** (ADR 0004, 0005). The GitHub Pages copy updates when #47 merges.
+  - The **Model → Up axis** menu: its popup, the keyboard, and how VoiceOver reads the labels.
+  - Loading one model after another, or reloading the setup, a few times in a row: Preact 11
+    (#34) changed when cleanup runs, so watch for the renderer slowing down or the page getting
+    heavier.
 - Students use Safari and Chrome on M4 MacBook Airs, so no booth change is done until both pass
   (CLAUDE.md).
 
@@ -209,7 +236,9 @@ approval, then reopen the ruleset; it starts enforcing on its own.
 - Ask IT the questions in S11's "Method": install timing, holding one version through a unit,
   whether students' Blender settings folder is writable and kept, free disk space, and whether an
   add-on could be pushed later.
-- Claude can then measure Blender 5.3 on your M5 and prototype both options.
+- Already done without waiting for IT: Blender 5.3 is measured on your M5 (about 4 minutes for a
+  six-view Good set on an M4), and both options are prototyped and tested (#37, #38, #40). IT's
+  answers decide between them, or against the idea.
 
 ## 18. Answer the Skadis export questions for S1
 
@@ -218,5 +247,22 @@ approval, then reopen the ruleset; it starts enforcing on its own.
   big questions early:
   - ~~Was "Export models oriented Y axis up" on for that export?~~ **Answered 2026-11-27: off.**
     The export is Z-up, as the inspector guessed.
-  - In Onshape's appearance dialog, is the part's color 240, 223, 173 or 248, 240, 215? This tells
-    us whether Onshape writes sRGB values into glTF's linear color field.
+  - ~~Is the part's color 240, 223, 173 or 248, 240, 215?~~ **Answered by RK-02, 2026-11-28:**
+    Onshape writes raw 8-bit sRGB, so it's 240, 223, 173
+    ([ADR 0005](../adr/0005-color-encoding-raw-srgb.md)).
+
+## 19. Try the student-blender prototype
+
+- Scripted tests now cover the background render's failure paths (#40), but nobody has used the
+  panel in a real window. First rebuild it from `main` (the copies in the old prototype worktree
+  predate the fixes):
+  `python shared/assets/fetch_assets.py --consumer booth`, then
+  `uv run --project render-queue python student-blender/build.py`. See
+  [student-blender/README.md](../../student-blender/README.md).
+- In Blender, install `student-blender/dist/render_kit-*.zip` (Option A) or open
+  `RenderKit.blend` (Option B), render RK-01 or the Skadis board, and check:
+  - the progress bar moves, and **Stop** stops at once;
+  - double-clicking Render doesn't start two;
+  - disabling the add-on, or opening another `.blend`, mid-render;
+  - on battery, and with the lid closed mid-render (`caffeinate` only stops idle sleep).
+- Tell Claude what happened. Once you're done, Claude can delete the old prototype worktree.

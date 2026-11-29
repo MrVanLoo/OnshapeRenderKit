@@ -77,6 +77,9 @@ bash scripts/where.sh                                                 # environm
 
 ## Decided by Bill
 
+- **Colors are read raw** (`colorEncoding: srgb-in-linear`, ADR 0005, 2026-11-28): Onshape writes
+  8-bit sRGB into `baseColorFactor`. Onshape's default part color 157, 207, 237 is reserved.
+
 - **Auto up axis is Z up** (ADR 0004, 2026-11-27), from the Skadis export with "Y axis up" off.
   Students leave that option unchecked.
 
@@ -133,8 +136,7 @@ The full human-only checklist, with links, is in [HUMAN-TODO.md](HUMAN-TODO.md).
   pinned at 3132 (ADR 0002, 2026-11-25).
 - **API key:** store it on the M5 with `renderq keys set`. S7 is answered: the key is on Bill's account and
   draws from the organization pool, and the cycle starts Aug 21.
-- **S1 Skadis color (HUMAN-TODO 18):** does Onshape show 240, 223, 173 or 248, 240, 215? It
-  decides #39's switch. (Answered 2026-11-27: "Y axis up" was off, and the export is Z-up.)
+- **RK-01 to RK-06:** RK-01 and RK-02 exported and inspected (2026-11-28); RK-03 to RK-06 to go.
 - **IT on student MacBooks (HUMAN-TODO 17)** for S11, and a person trying the student-blender
   GUI, on battery, with the lid closed, and on a real M4.
 - **Fixtures RK-01 to RK-06** and their GLB exports. They unblock:

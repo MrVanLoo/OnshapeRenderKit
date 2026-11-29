@@ -6,7 +6,7 @@ Specs and drawings are in docs/fixture-drawings.md and docs/plan.md ("Fixture bu
 | Id | Document | Version link | Notes |
 | --- | --- | --- | --- |
 | RK-01 | Single part | | |
-| RK-02 | Material sampler | | S8 default color (R, G, B): |
+| RK-02 | Material sampler | | S8 default color (R, G, B): 157, 207, 237 (#9DCFED), from the GLB read raw (2026-11-28) |
 | RK-03 | Face appearances | | |
 | RK-04 | Pivot arm | | |
 | RK-04 | Linked parts (standoff) | | |

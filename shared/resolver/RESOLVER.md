@@ -44,19 +44,17 @@ Alpha is read the same way under both settings: it stays a float, and a primitiv
 
 `partColor` below means the color read with the library's `colorEncoding`.
 
-### The open question, and the one line that answers it
+### The question, and how it was answered (ADR 0005)
 
-S1's first real export (`docs/spikes/S1.md`, "Early evidence: an IKEA Skadis board") had
-`baseColorFactor` = 240/255, 223/255, 173/255 exactly, and a material named after those same
-floats. Read as linear that is sRGB **248, 240, 215**; read as raw sRGB it is **240, 223, 173**.
-Bill checks which one Onshape's appearance dialog shows for that part:
+S1's first real export (the IKEA Skadis board) had `baseColorFactor` = 240/255, 223/255, 173/255
+exactly, which reads as sRGB 248, 240, 215 if linear, or 240, 223, 173 if raw. RK-02's swatches
+settled it on 2026-11-28: read raw, all seven known colors come back exactly (S4 and S5 one unit
+apart included); read as linear, every one is 30 to 70 steps off. So Onshape writes 8-bit sRGB
+straight into the linear field, and `paletteRules.colorEncoding` is **`srgb-in-linear`**.
 
-- **248, 240, 215**: Onshape follows the spec. Nothing changes.
-- **240, 223, 173**: change this one line in `shared/materials/materials.json`,
-  `"colorEncoding": "linear"` to `"colorEncoding": "srgb-in-linear"` (under `paletteRules`), then
-  run `python shared/codegen/gen.py` and `python shared/resolver/tools/palette_vectors.py` (the
-  round-trip vectors record the `materials.json` hash, and CI checks both), and commit what they
-  write, with an ADR recording the finding and the two booth lines below.
+The flip was one line in `shared/materials/materials.json`, then `python shared/codegen/gen.py`
+and `python shared/resolver/tools/palette_vectors.py` (the round-trip vectors record the
+`materials.json` hash, and CI checks both). Flipping back works the same way.
 
 Every vector file declares its own encoding, so no vector changes when the line flips; both
 encodings are already tested in both implementations. What else changes with the flip:
@@ -87,12 +85,11 @@ encodings are already tested in both implementations. What else changes with the
   has `srgb8ToFactor`, the inverse of `partColor` in the library's encoding, so synthetic exports
   and stand-ins carry colors the way the resolver expects. With the line flipped, the whole Python
   suite passes unchanged (checked when this switch was added).
-- **Two booth lines outside the resolver to change in the flip PR.**
-  `booth/src/materials/physical.test.ts` builds its input with a local `srgbToLinear`; use
-  `srgb8ToFactor` from `resolver/resolve` instead (it is the one booth test that fails on the flip).
-  `booth/src/model/load.ts` stores `partColor: toSrgb8(bcf)` for display next to each primitive;
-  use `partColor(bcf, LIBRARY.paletteRules.colorEncoding)`. Renderers take their color from the
-  resolver's `rgb`, not from `baseColorFactor`.
+- **Booth code outside the resolver follows the setting too:** `booth/src/model/load.ts` stores
+  `partColor(bcf, LIBRARY.paletteRules.colorEncoding)` for display, and
+  `booth/src/materials/physical.test.ts` and the e2e writer `booth/e2e/make-glb.ts` build colors
+  with `srgb8ToFactor`. Renderers take their color from the resolver's `rgb`, not from
+  `baseColorFactor`.
 
 ## Distance
 

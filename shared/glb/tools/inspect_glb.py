@@ -91,7 +91,7 @@ generic heuristic."""
 
 HAND_SET_COLORS: list[tuple[tuple[int, int, int], str]] = [
     ((168, 34, 41), "red stand-in (RK-01, RK-03 A/B, RK-04 arm)"),
-    ((250, 250, 248), "RK-02 S1 near white"),
+    ((255, 250, 248), "RK-02 S1 near white"),
     ((6, 6, 8), "RK-02 S2 near black"),
     ((128, 128, 128), "RK-02 S3 mid gray"),
     ((200, 60, 60), "RK-02 S4"),
