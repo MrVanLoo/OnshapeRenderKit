@@ -36,6 +36,11 @@ export interface TracerBackend {
   setRenderScale(scale: number): void;
   /** Builds the BVH and uploads the scene. Blocks the main thread (render/bvh.ts). */
   setScene(scene: Scene, camera: Camera): void;
+  /**
+   * Builds the mesh BVHs in background workers, then uploads the scene, so the page stays
+   * responsive. Only the WebGPU backend has it (render/bvh-worker.ts); `onProgress` gets 0..1.
+   */
+  setSceneAsync?(scene: Scene, camera: Camera, onProgress: (fraction: number) => void): Promise<void>;
   updateMaterials(): void;
   updateEnvironment(): void;
   updateCamera(): void;

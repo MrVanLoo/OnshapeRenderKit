@@ -7,6 +7,7 @@ import { RenderTarget, WebGPURenderer } from 'three/webgpu';
 import { WebGPUPathTracer } from 'three-gpu-pathtracer/webgpu';
 import { LOOK } from '../presets/presets';
 import { flipRows, type LinearImage, type TracerBackend } from './backend';
+import { InlineBVHWorker } from './bvh-worker';
 
 interface ReadableTarget {
   readonly textures: readonly Texture[];
@@ -35,6 +36,13 @@ export async function createWebGPUBackend(canvas: HTMLCanvasElement): Promise<Tr
   pt.minSamples = 1;
   pt.dynamicLowRes = false;
   pt.renderScale = 1;
+  // ?bvhworker=0 builds the BVH on the main thread instead (for comparing the freeze).
+  const useWorker = new URLSearchParams(location.search).get('bvhworker') !== '0';
+  if (useWorker) pt.setBVHWorker(InlineBVHWorker);
+  let onBuildProgress: ((fraction: number) => void) | null = null;
+  pt.addEventListener('progress', (e) => {
+    if (e.stage === 'building' && typeof e.progress === 'number') onBuildProgress?.(e.progress);
+  });
 
   let samples = 0;
   let generation = 0;
@@ -76,6 +84,20 @@ export async function createWebGPUBackend(canvas: HTMLCanvasElement): Promise<Tr
       generation++;
       samples = 0;
     },
+    ...(useWorker
+      ? {
+          async setSceneAsync(scene: Scene, camera: Camera, onProgress: (fraction: number) => void) {
+            onBuildProgress = onProgress;
+            try {
+              await pt.setSceneAsync(scene, camera);
+            } finally {
+              onBuildProgress = null;
+            }
+            generation++;
+            samples = 0;
+          },
+        }
+      : {}),
     updateMaterials() {
       pt.updateMaterials();
     },

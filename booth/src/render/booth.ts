@@ -67,6 +67,8 @@ export interface BoothCallbacks {
    * "Preparing model…" message is visible) and with false when it finishes.
    */
   readonly onPreparing?: (preparing: boolean) => void;
+  /** BVH build progress, 0..1, while a worker build runs (WebGPU only). */
+  readonly onBuildProgress?: (fraction: number) => void;
   /** Called when the environment in use changes (Ultra HDR maps decode asynchronously). */
   readonly onEnvironment?: (env: LoadedEnvironment) => void;
 }
@@ -137,6 +139,7 @@ export class Booth {
   private materialCache = new Map<string, Material>();
   private readonly irradianceCache = new WeakMap<Texture, [number, number, number]>();
   private readonly onPreparing: (preparing: boolean) => void;
+  private readonly onBuildProgress: (fraction: number) => void;
   private readonly onEnvironment: (env: LoadedEnvironment) => void;
 
   private constructor(
@@ -145,6 +148,7 @@ export class Booth {
     callbacks: BoothCallbacks = {},
   ) {
     this.onPreparing = callbacks.onPreparing ?? (() => undefined);
+    this.onBuildProgress = callbacks.onBuildProgress ?? (() => undefined);
     this.onEnvironment = callbacks.onEnvironment ?? (() => undefined);
     this.tracer = backend;
     // The framing's 36 mm sensor across the long side, so the tracer's focal length (and with it
@@ -390,7 +394,20 @@ export class Booth {
           this.buildRequested = false;
           await afterNextPaint();
           if (this.disposed) return;
-          await buildPathTracerScene(this.tracer, this.scene, this.camera);
+          // Report whole percents at most every 200 ms: each report re-renders the app, which
+          // with thousands of parts costs tens of milliseconds and starved the workers (126 s for
+          // a 2,000-part model when every job reported).
+          let lastPct = -1;
+          let lastAt = 0;
+          const report = (f: number): void => {
+            const pct = Math.floor(f * 100);
+            const now = performance.now();
+            if (pct === lastPct || now - lastAt < 200) return;
+            lastPct = pct;
+            lastAt = now;
+            this.onBuildProgress(pct / 100);
+          };
+          await buildPathTracerScene(this.tracer, this.scene, this.camera, report);
         }
       } finally {
         this.buildPending = false;

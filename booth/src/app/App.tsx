@@ -97,6 +97,8 @@ export function App(): JSX.Element {
   const [webglError, setWebglError] = useState<string | null>(null);
   const orbiting = useRef(false);
   const [preparing, setPreparing] = useState(false);
+  // BVH build progress (0..1) during a WebGPU worker build, else null.
+  const [buildProgress, setBuildProgress] = useState<number | null>(null);
   // Which GLB axis points up (glb/up-axis.ts). Changing it loads the kept GLB bytes again.
   const [upAxis, setUpAxis] = useState<UpAxis>('auto');
   const glbBytes = useRef<Uint8Array | null>(null);
@@ -111,7 +113,11 @@ export function App(): JSX.Element {
     void Booth.create(
       canvas,
       {
-        onPreparing: setPreparing,
+        onPreparing: (p) => {
+          setPreparing(p);
+          setBuildProgress(null);
+        },
+        onBuildProgress: setBuildProgress,
         onEnvironment: (info) => {
           setEnvNote(info.note);
           setEnvEncoding(info.encoding);
@@ -410,7 +416,7 @@ export function App(): JSX.Element {
           {loading && <p class="note">Loading…</p>}
           {preparing && (
             <p class="note" data-testid="preparing">
-              Preparing model…
+              Preparing model…{buildProgress !== null && buildProgress < 1 ? ` ${Math.round(buildProgress * 100)}%` : ''}
             </p>
           )}
           {notes.map((n) => (

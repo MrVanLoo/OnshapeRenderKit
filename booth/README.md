@@ -292,10 +292,30 @@ black, though acrylic on RK-01 and on warm pages is fine. WebGPU renders it corr
 
 ## BVH builds
 
-The path tracer's BVH is built on the main thread for now (Bill's call, pending spike S8). Every
-build goes through `buildPathTracerScene()` in `src/render/bvh.ts`, so a worker can replace it
-there alone. Before a build the booth shows "Preparing model…" and waits for one paint. Builds
-happen when a model loads and when the backdrop or shadow catcher changes or turns with the camera.
+Every build goes through `buildPathTracerScene()` in `src/render/bvh.ts`. Before a build the booth
+shows "Preparing model…" and waits for one paint. Builds happen when a model loads and when the
+backdrop or shadow catcher changes or turns with the camera.
+
+- **WebGPU** builds each mesh's BVH in background workers (`src/render/bvh-worker.ts`, through
+  the tracer's `setBVHWorker` / `setSceneAsync`), and the note shows a percentage. The worker is
+  three-mesh-bvh's own worker script, bundled with Vite's `?worker&inline` and started from a
+  `blob:` URL, so the single-file build stays self-contained and the multi-file build makes no
+  request after load. The CSP allows `worker-src blob:` for it. `?bvhworker=0` builds on the main
+  thread instead, for comparison.
+- **WebGL** (the fallback) still builds on the main thread.
+- Progress is reported in whole percents at most every 200 ms. Reporting every finished mesh
+  re-rendered the app (and its parts list) thousands of times: a 2,000-part model took 126 s to
+  prepare instead of 1.3 s.
+
+Measured in Chrome on the M5 with WebGPU (synthetic models, one mesh per part as Onshape exports):
+
+| Model | Main thread: load to ready / longest freeze | Workers: load to ready / longest freeze |
+| --- | --- | --- |
+| 1M triangles, 2,000 meshes | 1.4 s / 0.77 s | 1.3 s / 0.44 s |
+| 2M triangles, 4,000 meshes | 2.8 s / 1.62 s | 2.7 s / 0.86 s |
+
+The freezes left are the glTF parse (about 160 ms per million triangles) and the tracer's scene
+upload after the BVHs (about 260 ms), which run on the main thread either way.
 
 ## Transparent background
 
