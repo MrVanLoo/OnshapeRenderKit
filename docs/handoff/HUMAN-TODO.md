@@ -206,6 +206,13 @@ approval, then reopen the ruleset; it starts enforcing on its own.
 - On the M5, run `scripts/release-booth.sh`. It builds the zip with the HDRIs and wood embedded
   (about 14 MB) into `out/` and checks the size and the no-network rule. See
   [scripts/release-booth.sh](../../scripts/release-booth.sh).
+- **A release candidate is built (2026-11-29)** from branch `booth-webgpu`:
+  `out/render-booth-0.1.0.zip` (14.71 MB; `booth.html` 11.10 MB). Claude checked both builds in
+  Chrome on the M5, served from a `/booth/` subfolder and opened from disk: WebGPU starts, the Ultra
+  HDR environment loads, RK-01 resolves by palette match and renders, a 1920×1080 PNG saves, and
+  no request is made after the page loads (not even `/favicon.ico`). Upload it after the
+  `booth-webgpu` PR merges, or rebuild then if anything changed. Upload the **contents of `dist/`**
+  to the booth folder; `booth.html` is the single-file copy for offline use.
 - Upload it to billvanloo.com by hand (DreamHost for now). Then put the booth URL into the
   [student handout](../rollout/student-handout.md), replacing its TODO.
 
