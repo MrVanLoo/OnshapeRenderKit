@@ -44,7 +44,7 @@ from renderq.resolver import Resolver, ResolverInput, dist  # noqa: E402
 TOLERANCE: int = LIBRARY["paletteRules"]["matchTolerance"]
 
 RK02_EXPECTED: dict[str, tuple[tuple[int, int, int] | None, float, str]] = {
-    "S1": ((250, 250, 248), 1.0, "Near white"),
+    "S1": ((255, 250, 248), 1.0, "Near white"),
     "S2": ((6, 6, 8), 1.0, "Near black"),
     "S3": ((128, 128, 128), 1.0, "Mid gray"),
     "S4": ((200, 60, 60), 1.0, "One unit from S5"),

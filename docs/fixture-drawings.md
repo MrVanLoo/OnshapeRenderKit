@@ -20,7 +20,7 @@ Build one sphere, then use a linear pattern with "New" parts so each sphere is i
 
 | Part | Purpose | R, G, B | Opacity |
 | --- | --- | --- | --- |
-| S1 | Near white | 250, 250, 248 | 1 |
+| S1 | Near white | 255, 250, 248 | 1 |
 | S2 | Near black | 6, 6, 8 | 1 |
 | S3 | Mid gray | 128, 128, 128 | 1 |
 | S4 | One unit from S5 | 200, 60, 60 | 1 |

@@ -8,7 +8,8 @@ import { mergePrimitivesPerPart } from '../glb/merge';
 import { normalize, PROVISIONAL_RULES, type NormalizeResult } from '../glb/normalize';
 import type { UpAxis } from '../glb/up-axis';
 import { preloadWoodTextures } from '../materials/wood';
-import { resolve, toSrgb8 } from '../resolver/resolve';
+import { LIBRARY } from '../generated/materials';
+import { partColor, resolve } from '../resolver/resolve';
 import { applyWoodCoords } from '../uv/wood-geometry';
 import { partKey, type PartInfo, type PrimitiveInfo } from './parts';
 
@@ -99,7 +100,7 @@ export async function loadGlb(input: Uint8Array, up: UpAxis = 'auto'): Promise<L
       g = { node, name, prims: [], box: new Box3() };
       groups.set(groupKey, g);
     }
-    g.prims.push({ index, baseColorFactor: bcf, partColor: toSrgb8(bcf), resolution, triangles });
+    g.prims.push({ index, baseColorFactor: bcf, partColor: partColor(bcf, LIBRARY.paletteRules.colorEncoding), resolution, triangles });
     g.box.union(new Box3().setFromObject(mesh, true));
   });
 

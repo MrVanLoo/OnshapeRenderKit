@@ -7,7 +7,7 @@
     "channelMin": 3,
     "channelMax": 252,
     "maxNudge": 16,
-    "colorEncoding": "linear"
+    "colorEncoding": "srgb-in-linear"
   },
   "tintSets": {
     "print_colors": {
@@ -510,7 +510,9 @@
   ],
   "onshapeMaterialAliases": {},
   "knownCotsColors": [],
-  "reservedColors": [],
+  "reservedColors": [
+    { "label": "Onshape default part color (S1/S2: RK-02 S8, 2026-11-28)", "rgb": [157, 207, 237] }
+  ],
   "fallback": {
     "family": "plastic_satin",
     "transparentFamily": "acrylic"

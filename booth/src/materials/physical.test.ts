@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LIBRARY, PALETTE } from '../generated/materials';
-import { resolve } from '../resolver/resolve';
+import { resolve, srgb8ToFactor } from '../resolver/resolve';
 import { choiceLabel, family, hexRgb, normalizeChoice, renderColor, rgbHex } from './library';
 import { ATTENUATION_DISTANCE_M, buildMaterial, materialSpec } from './physical';
-
-const srgbToLinear = (c: number): number => {
-  const s = c / 255;
-  return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-};
 
 describe('materialSpec', () => {
   it('builds a spec for every family, tint, and level', () => {
@@ -29,7 +24,7 @@ describe('materialSpec', () => {
     const nudged = PALETTE.find((p) => p.rgb.some((c, i) => c !== p.nominal[i]) && !LIBRARY.families.find((f) => f.id === p.family)?.pbr.transmission);
     expect(nudged).toBeDefined();
     if (!nudged) return;
-    const r = resolve({ baseColorFactor: [...nudged.rgb.map(srgbToLinear), 1] });
+    const r = resolve({ baseColorFactor: [...nudged.rgb.map((c) => srgb8ToFactor(c)), 1] });
     expect(r.step).toBe('palette');
     const spec = materialSpec(r, nudged.rgb);
     expect(spec.color).toEqual(nudged.nominal);
