@@ -8,7 +8,8 @@ import { DEFAULT_FLAGS, materialSpec, type MaterialFlags, type MaterialSpec } fr
 import { loadGlb, type LoadedModel } from '../model/load';
 import { TRIANGLE_WARNING, effectiveChoice, type Overrides, type PartInfo } from '../model/parts';
 import { ENVIRONMENTS, OUTPUTS, QUALITIES, VIEWS, output as outputPreset, quality as qualityPreset } from '../presets/presets';
-import { Booth, type BoothStatus } from '../render/booth';
+import type { RendererKind } from '../render/backend';
+import { Booth, NeedsFreshCanvas, type BoothStatus } from '../render/booth';
 import { formatSeconds, progress } from '../render/progress';
 import { hdriAvailable, type EnvEncoding } from '../scene/environment';
 import { defaultCamera, defaultEnvironment, defaultSceneState, parse, reapplyReport, serialize, setupFileName, type CameraState, type EnvironmentState, type OutputState } from '../setup/renderbooth';
@@ -18,10 +19,21 @@ import { provenance, stampPng } from './provenance';
 
 const BOOTH_VERSION = __BOOTH_VERSION__;
 
-function flagsFromUrl(): MaterialFlags {
-  const q = new URLSearchParams(location.search);
-  return { ...DEFAULT_FLAGS, anisotropy: q.get('anisotropy') === '1' };
+/**
+ * Material flags for the renderer in use. Anisotropy (brushed aluminum) is on with WebGPU, which
+ * honors it, and off with WebGL, which ignores it (S8, ADR 0007). ?anisotropy=0 or 1 overrides.
+ */
+function flagsFor(renderer: RendererKind | null): MaterialFlags {
+  const q = new URLSearchParams(location.search).get('anisotropy');
+  return { ...DEFAULT_FLAGS, anisotropy: q === '1' || (q !== '0' && renderer === 'webgpu') };
 }
+
+/** ?renderer=webgl forces the WebGL fallback (for testing it on a WebGPU machine). */
+function rendererPrefFromUrl(): 'auto' | 'webgl' {
+  return new URLSearchParams(location.search).get('renderer') === 'webgl' ? 'webgl' : 'auto';
+}
+
+const RENDERER_LABEL: Record<RendererKind, string> = { webgpu: 'WebGPU', webgl: 'WebGL' };
 
 function download(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
@@ -54,7 +66,15 @@ export function App(): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const boothRef = useRef<Booth | null>(null);
-  const flags = useMemo(flagsFromUrl, []);
+  // The path tracer (ADR 0007): WebGPU when available, else WebGL. A WebGPU start that fails after
+  // claiming the canvas retries with WebGL on a new canvas (canvasKey remounts it).
+  const [rendererPref, setRendererPref] = useState(rendererPrefFromUrl);
+  const [canvasKey, setCanvasKey] = useState(0);
+  const [rendererKind, setRendererKind] = useState<RendererKind | null>(null);
+  const [rendererNote, setRendererNote] = useState<string | null>(null);
+  // Bumped when a Booth is ready, so the effects below push the current state into it.
+  const [boothReady, setBoothReady] = useState(0);
+  const flags = useMemo(() => flagsFor(rendererKind), [rendererKind]);
 
   const [model, setModel] = useState<LoadedModel | null>(null);
   // The loaded GLB's file name, so a saved setup file is named after it (setupFileName).
@@ -83,37 +103,60 @@ export function App(): JSX.Element {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    try {
-      boothRef.current = new Booth(canvas, {
+    let cancelled = false;
+    let t: ReturnType<typeof setInterval> | undefined;
+    void Booth.create(
+      canvas,
+      {
         onPreparing: setPreparing,
         onEnvironment: (info) => {
           setEnvNote(info.note);
           setEnvEncoding(info.encoding);
         },
-      });
-    } catch (e) {
-      setWebglError(`This browser couldn't start WebGL 2 (${String(e)}).`);
-      return;
-    }
-    const t = setInterval(() => {
-      const b = boothRef.current;
-      if (b) setStatus(b.status());
-    }, 250);
+      },
+      { prefer: rendererPref },
+    ).then(
+      ({ booth, fallbackReason }) => {
+        if (cancelled) {
+          booth.dispose();
+          return;
+        }
+        boothRef.current = booth;
+        setRendererKind(booth.status().renderer);
+        setRendererNote((prev) => (fallbackReason ? (prev ? `${prev}; ` : '') + `using WebGL: ${fallbackReason}` : prev));
+        setBoothReady((n) => n + 1);
+        t = setInterval(() => {
+          const b = boothRef.current;
+          if (b) setStatus(b.status());
+        }, 250);
+      },
+      (e: unknown) => {
+        if (cancelled) return;
+        if (e instanceof NeedsFreshCanvas) {
+          setRendererNote(e.message);
+          setRendererPref('webgl');
+          setCanvasKey((k) => k + 1);
+          return;
+        }
+        setWebglError(`This browser couldn't start WebGL 2 (${String(e)}).`);
+      },
+    );
     return () => {
-      clearInterval(t);
+      cancelled = true;
+      if (t) clearInterval(t);
       boothRef.current?.dispose();
       boothRef.current = null;
     };
-  }, []);
+  }, [canvasKey, rendererPref]);
 
   const outPreset = outputPreset(out.id);
-  useEffect(() => boothRef.current?.setOutputSize(outPreset.width, outPreset.height), [outPreset.width, outPreset.height]);
-  useEffect(() => boothRef.current?.setEnvironment(env), [env]);
-  useEffect(() => boothRef.current?.setModel(model), [model]);
+  useEffect(() => boothRef.current?.setOutputSize(outPreset.width, outPreset.height), [outPreset.width, outPreset.height, boothReady]);
+  useEffect(() => boothRef.current?.setEnvironment(env), [env, boothReady]);
+  useEffect(() => boothRef.current?.setModel(model), [model, boothReady]);
   useEffect(() => {
     if (model) boothRef.current?.setMaterials(specsFor(model, overrides, flags));
-  }, [model, overrides, flags]);
-  useEffect(() => boothRef.current?.setCamera(camera, !orbiting.current), [camera]);
+  }, [model, overrides, flags, boothReady]);
+  useEffect(() => boothRef.current?.setCamera(camera, !orbiting.current), [camera, boothReady]);
 
   // Loading.
   const loadFiles = useCallback(async (files: FileList | File[] | null) => {
@@ -385,6 +428,7 @@ export function App(): JSX.Element {
               </div>
             )}
             <canvas
+              key={canvasKey}
               ref={canvasRef}
               data-testid="canvas"
               tabIndex={0}
@@ -409,6 +453,11 @@ export function App(): JSX.Element {
               <span role="status" class="visually-hidden" data-testid="render-announcement">
                 {renderAnnouncement}
               </span>
+              {rendererKind && (
+                <span class="muted" data-testid="renderer" data-renderer={rendererKind} title={rendererNote ?? undefined}>
+                  {RENDERER_LABEL[rendererKind]}
+                </span>
+              )}
             </div>
           </section>
 

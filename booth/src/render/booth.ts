@@ -1,8 +1,8 @@
-// The booth's renderer: one WebGLPathTracer drawing into a canvas sized to the chosen output (not
-// the window; CSS scales the canvas to fit). Saving calls canvas.toBlob() right after
-// renderSample() in the same task, so the drawing buffer still holds the image.
+// The booth's renderer: one path tracer (render/backend.ts: WebGPU, or WebGL as the fallback,
+// ADR 0007) drawing into a canvas sized to the chosen output (not the window; CSS scales the
+// canvas to fit). Saving calls canvas.toBlob() right after renderSample() in the same task, so the
+// drawing buffer still holds the image.
 import {
-  AgXToneMapping,
   BufferGeometry,
   Color,
   DataTexture,
@@ -11,27 +11,25 @@ import {
   Group,
   HalfFloatType,
   Mesh,
-  MeshBasicMaterial,
   MeshPhysicalMaterial,
   PlaneGeometry,
   Raycaster,
   SRGBColorSpace,
   Scene,
   Vector2,
-  WebGLRenderTarget,
-  WebGLRenderer,
   type Material,
-  type Object3D,
   type Texture,
 } from 'three';
-import { PhysicalCamera, WebGLPathTracer } from 'three-gpu-pathtracer';
+import { PhysicalCamera } from 'three-gpu-pathtracer';
+import { WebGLBackend, maskMaterials, probeWebGPU, swapMaterials, type RendererKind, type TracerBackend } from './backend';
+import { createWebGPUBackend } from './backend-webgpu';
 import { afterNextPaint, buildPathTracerScene } from './bvh';
 import { SENSOR_MM, boundingSphere, placeCamera, presetToThree, threeToPreset, type Box3Like, type CameraParams, type Vec3 } from '../framing/framing';
 import { DEFAULT_DOF, focusCosine, resolveFocusDistance, tracerFocusDistance, type DofState } from '../framing/focus';
 import type { Rgb } from '../generated/materials';
 import { buildMaterial, type MaterialSpec } from '../materials/physical';
 import type { LoadedModel } from '../model/load';
-import { LOOK, environment as envPreset } from '../presets/presets';
+import { environment as envPreset } from '../presets/presets';
 import { cachedEnvironment, loadEnvironment, neutralEnvironment, type LoadedEnvironment } from '../scene/environment';
 import { sweepDims, sweepProfile } from '../scene/sweep';
 import type { EnvironmentState } from '../setup/renderbooth';
@@ -47,6 +45,8 @@ export interface BoothStatus {
   readonly preparing: boolean;
   /** Focus distance in meters with depth of field on, else null. */
   readonly focusDistanceM: number | null;
+  /** The path tracer in use (ADR 0007). */
+  readonly renderer: RendererKind;
 }
 
 /** How the saved PNG's background was made, for provenance. */
@@ -78,9 +78,38 @@ export const PREVIEW_SAMPLES = 32;
 /** Supersampling of the model/ground mask for the transparent-background composite. */
 const MASK_SUPERSAMPLE = 2;
 
+/** Thrown by Booth.create when WebGPU failed after it took the canvas: retry on a new canvas with WebGL. */
+export class NeedsFreshCanvas extends Error {}
+
+export interface CreateOptions {
+  /** 'auto': WebGPU when the browser has an adapter, else WebGL. 'webgl': WebGL only. */
+  readonly prefer: 'auto' | 'webgl';
+}
+
 export class Booth {
-  readonly renderer: WebGLRenderer;
-  private readonly tracer: WebGLPathTracer;
+  /**
+   * Starts the booth on `canvas`: WebGPU if the browser has a usable adapter, else WebGL
+   * (ADR 0007). `fallbackReason` says why WebGL was chosen, for the UI. If WebGPU fails after it
+   * has claimed the canvas, throws NeedsFreshCanvas: the caller retries on a new canvas with
+   * prefer 'webgl'. A WebGL failure throws as before.
+   */
+  static async create(canvas: HTMLCanvasElement, callbacks: BoothCallbacks = {}, opts: CreateOptions = { prefer: 'auto' }): Promise<{ booth: Booth; fallbackReason: string | null }> {
+    let reason: string | null = opts.prefer === 'webgl' ? 'WebGL was requested' : null;
+    if (opts.prefer === 'auto') {
+      const probe = await probeWebGPU();
+      if (probe.available) {
+        try {
+          return { booth: new Booth(canvas, await createWebGPUBackend(canvas), callbacks), fallbackReason: null };
+        } catch (e) {
+          throw new NeedsFreshCanvas(`WebGPU failed to start (${String(e)})`);
+        }
+      }
+      reason = probe.reason;
+    }
+    return { booth: new Booth(canvas, new WebGLBackend(canvas), callbacks), fallbackReason: reason };
+  }
+
+  private readonly tracer: TracerBackend;
   private readonly scene = new Scene();
   private readonly camera = new PhysicalCamera(40, 16 / 9, 0.01, 1000);
   private readonly stage = new Group();
@@ -110,31 +139,18 @@ export class Booth {
   private readonly onPreparing: (preparing: boolean) => void;
   private readonly onEnvironment: (env: LoadedEnvironment) => void;
 
-  constructor(
+  private constructor(
     readonly canvas: HTMLCanvasElement,
+    backend: TracerBackend,
     callbacks: BoothCallbacks = {},
   ) {
     this.onPreparing = callbacks.onPreparing ?? (() => undefined);
     this.onEnvironment = callbacks.onEnvironment ?? (() => undefined);
-    // alpha: true so a transparent background reaches the PNG (S8: alpha works in Chromium). With
-    // a sweep or an environment background every pixel is opaque anyway.
-    this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
-    this.renderer.setClearColor(0x000000, 0);
-    this.renderer.setPixelRatio(1);
-    this.renderer.toneMapping = AgXToneMapping; // look.json: AgX in both renderers
-    this.renderer.toneMappingExposure = 2 ** LOOK.exposureEv;
-    this.renderer.outputColorSpace = SRGBColorSpace;
+    this.tracer = backend;
     // The framing's 36 mm sensor across the long side, so the tracer's focal length (and with it
     // the depth-of-field aperture, focal length / f-stop) is the one the student picked.
     this.camera.filmGauge = SENSOR_MM;
     this.camera.apertureBlades = 0; // round bokeh
-    this.tracer = new WebGLPathTracer(this.renderer);
-    this.tracer.tiles.set(2, 2);
-    this.tracer.minSamples = 1;
-    this.tracer.fadeDuration = 0;
-    this.tracer.renderDelay = 0;
-    this.tracer.dynamicLowRes = false;
-    this.tracer.rasterizeScene = true;
     this.scene.add(this.stage);
     this.setOutputSize(this.width, this.height);
     this.loop();
@@ -144,7 +160,7 @@ export class Booth {
   setOutputSize(width: number, height: number): void {
     this.width = width;
     this.height = height;
-    this.renderer.setSize(width, height, false);
+    this.tracer.setSize(width, height);
     this.canvas.style.aspectRatio = `${width} / ${height}`;
     this.updateCamera();
   }
@@ -237,14 +253,14 @@ export class Booth {
   startRender(samples: number): void {
     this.rendering = true;
     this.target = samples;
-    this.tracer.renderScale = 1;
+    this.tracer.setRenderScale(1);
     this.restart();
   }
 
   stopRender(): void {
     this.rendering = false;
     this.target = PREVIEW_SAMPLES;
-    this.tracer.renderScale = PREVIEW_SCALE;
+    this.tracer.setRenderScale(PREVIEW_SCALE);
     this.restart();
   }
 
@@ -254,7 +270,7 @@ export class Booth {
   }
 
   status(): BoothStatus {
-    return { samples: this.tracer.samples, target: this.target, elapsedMs: performance.now() - this.startedAt, rendering: this.rendering, preparing: this.buildPending, focusDistanceM: this.focusDistance() };
+    return { samples: this.tracer.samples, target: this.target, elapsedMs: performance.now() - this.startedAt, rendering: this.rendering, preparing: this.buildPending, focusDistanceM: this.focusDistance(), renderer: this.tracer.kind };
   }
 
   environmentInfo(): LoadedEnvironment | null {
@@ -284,7 +300,6 @@ export class Booth {
     this.disposed = true;
     cancelAnimationFrame(this.frame);
     this.tracer.dispose();
-    this.renderer.dispose();
   }
 
   private applyEnvironmentTexture(): void {
@@ -301,7 +316,7 @@ export class Booth {
   }
 
   private restart(): void {
-    if (!this.rendering) this.tracer.renderScale = PREVIEW_SCALE;
+    if (!this.rendering) this.tracer.setRenderScale(PREVIEW_SCALE);
     this.tracer.reset();
     this.startedAt = performance.now();
   }
@@ -400,10 +415,7 @@ export class Booth {
     this.frame = requestAnimationFrame(this.loop);
     if (this.buildPending) return; // the tracer's scene is out of date until the build lands
     const save = this.pendingSave;
-    if (this.tracer.samples < this.target || save) {
-      this.tracer.pausePathTracing = this.tracer.samples >= this.target;
-      this.tracer.renderSample();
-    }
+    if (this.tracer.samples < this.target || save) this.tracer.renderSample(this.tracer.samples >= this.target);
     if (save) {
       this.pendingSave = null;
       this.save(save);
@@ -422,14 +434,18 @@ export class Booth {
     // Same task as renderSample(): the drawing buffer hasn't been cleared yet. toBlob snapshots
     // it now; the composite inputs read below render to their own targets, never to the canvas.
     const shot = new Promise<Blob | null>((ok) => this.canvas.toBlob(ok, 'image/png'));
-    const inputs = transparent && this.catcher ? this.shadowInputs() : null;
-    void shot.then(async (blob) => {
-      if (!blob || !inputs) {
+    const inputs = transparent && this.catcher ? this.shadowInputs() : Promise.resolve(null);
+    void Promise.all([shot, inputs.catch(() => undefined)]).then(async ([blob, p]) => {
+      if (!blob || p === null) {
         cb(blob, samples, info);
         return;
       }
+      if (!p) {
+        cb(null, samples, info);
+        return;
+      }
       try {
-        const done = await compositeBlob(blob, inputs);
+        const done = await compositeBlob(blob, p);
         cb(done.blob, samples, { ...info, composite: done.stats });
       } catch {
         cb(null, samples, info);
@@ -438,15 +454,15 @@ export class Booth {
   }
 
   /** Read back what the transparent composite needs: traced float pixels, mask, floor level. */
-  private shadowInputs(): ShadowInputs | null {
+  private async shadowInputs(): Promise<ShadowInputs | null> {
     const env = this.env;
     const tex = this.envInfo?.texture;
     if (!env || !(tex instanceof DataTexture)) return null;
-    const t = this.tracer.target;
-    const tw = t.width;
-    const th = t.height;
-    const traced = new Float32Array(tw * th * 4);
-    this.renderer.readRenderTargetPixels(t, 0, 0, tw, th, traced);
+    // Start both readbacks in this task: on WebGL they finish synchronously; on WebGPU they
+    // resolve a frame or two later, while the tracer keeps refining a converged image.
+    const tracedP = this.tracer.readLinear();
+    const maskP = this.renderMask(MASK_SUPERSAMPLE);
+    const { data: traced, width: tw, height: th } = await tracedP;
     const linear = tw === this.width && th === this.height ? traced : resampleNearest(traced, tw, th, this.width, this.height);
 
     let e = this.irradianceCache.get(tex);
@@ -457,44 +473,31 @@ export class Booth {
     }
     const albedo = srgbColor(env.backdrop.rgb);
     const unshadowed = unshadowedFloorLuminance(e, [albedo.r, albedo.g, albedo.b], this.scene.environmentIntensity);
-    const mask = this.renderMask(MASK_SUPERSAMPLE);
+    const mask = await maskP;
     return { linear, mask, factor: MASK_SUPERSAMPLE, width: this.width, height: this.height, unshadowed };
   }
 
   /** Rasterize model (red) and ground (green) at f× the output size; RGBA bytes, bottom row first. */
-  private renderMask(f: number): Uint8Array {
-    const w = this.width * f;
-    const h = this.height * f;
-    const rt = new WebGLRenderTarget(w, h);
-    const red = new MeshBasicMaterial({ color: 0xff0000 });
-    const green = new MeshBasicMaterial({ color: 0x00ff00, side: DoubleSide });
-    const swapped: Array<[Mesh, Material | Material[]]> = [];
-    const swap = (root: Object3D, m: Material): void =>
-      root.traverse((o) => {
-        if (!(o instanceof Mesh)) return;
-        swapped.push([o, o.material as Material | Material[]]);
-        o.material = m;
-      });
-    if (this.model) swap(this.model.root, red);
-    if (this.catcher) swap(this.catcher, green);
-    const background = this.scene.background;
-    this.scene.background = null;
-    const out = new Uint8Array(w * h * 4);
-    try {
-      this.renderer.setRenderTarget(rt);
-      this.renderer.setClearColor(0x000000, 0);
-      this.renderer.clear();
-      this.renderer.render(this.scene, this.camera);
-      this.renderer.readRenderTargetPixels(rt, 0, 0, w, h, out);
-    } finally {
-      this.renderer.setRenderTarget(null);
-      this.scene.background = background;
-      for (const [mesh, m] of swapped) mesh.material = m;
-      rt.dispose();
+  private renderMask(f: number): Promise<Uint8Array> {
+    const { red, green } = maskMaterials();
+    const paint = (): (() => void) => {
+      const restoreMaterials = swapMaterials([
+        [this.model?.root ?? null, red],
+        [this.catcher, green],
+      ]);
+      const { background, environment } = this.scene;
+      this.scene.background = null;
+      this.scene.environment = null;
+      return () => {
+        restoreMaterials();
+        this.scene.background = background;
+        this.scene.environment = environment;
+      };
+    };
+    return this.tracer.rasterize(this.scene, this.camera, this.width * f, this.height * f, paint).finally(() => {
       red.dispose();
       green.dispose();
-    }
-    return out;
+    });
   }
 }
 

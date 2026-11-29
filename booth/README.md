@@ -5,7 +5,8 @@ It makes no network requests after the page loads, and the browser enforces that
 `connect-src 'none'`.
 
 Stack: Vite 8, strict TypeScript, Preact, three.js 0.187.0 (the version three-gpu-pathtracer
-0.0.28 declares as its floor), `WebGLPathTracer` from three-gpu-pathtracer. Every dependency is
+0.0.28 declares as its floor), three-gpu-pathtracer's `WebGPUPathTracer`, with its
+`WebGLPathTracer` as the fallback (ADR 0007; "Renderer" below). Every dependency is
 pinned to an exact version. `jpeg-js` 0.4.4 (pure JavaScript, no dependencies, BSD-3) is a
 build-time dev dependency for the Ultra HDR encoder; it never reaches the page.
 
@@ -67,6 +68,11 @@ Playwright runs the smoke, feature, acceptance and accessibility tests (`e2e/smo
 `single` in Chromium, `webkit-dist` and `webkit-single` in WebKit. Run one
 engine with `--project webkit-dist --project webkit-single` (or `--project dist --project single`).
 `e2e/env-compare.spec.ts` stays Chromium-only.
+
+Playwright's bundled headless Chromium has no WebGPU adapter, so those four projects (and CI)
+test the **WebGL fallback**. A fifth project, `chrome-webgpu`, runs the same tests in Google Chrome
+itself, which has WebGPU on the M5: `pnpm test:e2e --project chrome-webgpu`. It's local only (left
+out when `CI` is set). The renderer test in `e2e/smoke.spec.ts` checks that it really got WebGPU.
 
 **WebKit is not Safari.** Playwright's WebKit is an open-source WebKit build with Playwright's own
 patches, its own release cadence, and a test harness instead of Safari's shell. It catches engine
@@ -219,11 +225,34 @@ the rules. Until then:
 | `src/model/` | GLB loading, parts, part keys, override layering |
 | `src/setup/` | `.renderbooth.json` read, write, and reapply |
 | `src/png/` | PNG `tEXt` chunk writer, a small PNG decoder for checks |
-| `src/render/` | The `WebGLPathTracer` wrapper, progress math, transparent-background composite |
+| `src/render/` | Booth (the renderer), the WebGPU and WebGL tracer backends, progress math, transparent-background composite |
 | `src/scene/` | Environments (Ultra HDR or `.hdr`), backdrop sweep |
 | `scripts/` | Build plugins: wood maps, Ultra HDR encoder |
 | `src/app/` | Preact UI and PNG provenance |
 | `e2e/` | Playwright smoke tests (Chromium and WebKit); GLBs are generated at test time with `@gltf-transform/core` |
+
+## Renderer
+
+ADR 0007: the booth renders with three-gpu-pathtracer's `WebGPUPathTracer` in Chrome and falls
+back to the `WebGLPathTracer` when the browser has no WebGPU adapter. `src/render/backend.ts`
+defines the interface Booth uses and the WebGL backend; `src/render/backend-webgpu.ts` is the
+WebGPU one. Both are bundled up front (no dynamic import), so the multi-file build makes no
+request after load.
+
+- `Booth.create()` probes `navigator.gpu.requestAdapter()` before touching the canvas. With an
+  adapter it starts WebGPU; without one it starts WebGL. If WebGPU fails after claiming the canvas,
+  the app remounts the canvas and starts WebGL (`NeedsFreshCanvas`).
+- The progress bar shows which renderer is running (`data-testid="renderer"`; its tooltip says
+  why WebGL was used). `?renderer=webgl` forces the fallback.
+- WebGPU measures samples asynchronously (`getSampleCountsAsync`, every 200 ms), so the sample
+  count can lag a few frames, and a render may run a few samples past its target.
+- The transparent-background composite reads the tracer's linear image and a rasterized
+  model/ground mask through the backend: synchronously on WebGL, asynchronously on WebGPU.
+- Anisotropy (brushed `al_machined`) is on under WebGPU and off under WebGL, which ignores it.
+  `?anisotropy=0` or `1` overrides.
+- Known WebGL-fallback issue (on `main` before this change too): Bill's real RK-01 export renders
+  solid black under WebGL, though its normals, winding and material are ordinary and RK-02 and the
+  Skadis board render fine. WebGPU renders it correctly. Not yet diagnosed.
 
 ## Materials
 
@@ -234,8 +263,8 @@ the rules. Until then:
 - Anodized and painted metal get a clearcoat from the library's PBR values.
 - Acrylic and polycarbonate transmit; the tint becomes the attenuation color.
 - Light parts are emissive, with the per-level strength from the library.
-- Anisotropy is off. `?anisotropy=1` turns it on for spike S8; three-gpu-pathtracer 0.0.28's
-  WebGL tracer ignores it either way.
+- Anisotropy gives `al_machined` its brushed look under WebGPU; the WebGL fallback ignores it
+  ("Renderer" above).
 
 ## BVH builds
 
