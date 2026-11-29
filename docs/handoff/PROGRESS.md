@@ -133,8 +133,10 @@ The full human-only checklist, with links, is in [HUMAN-TODO.md](HUMAN-TODO.md).
   pinned at 3132 (ADR 0002, 2026-11-25).
 - **API key:** store it on the M5 with `renderq keys set`. S7 is answered: the key is on Bill's account and
   draws from the organization pool, and the cycle starts Aug 21.
-- **S1 Skadis color (HUMAN-TODO 18):** does Onshape show 240, 223, 173 or 248, 240, 215? It
-  decides #39's switch. (Answered 2026-11-27: "Y axis up" was off, and the export is Z-up.)
+- **Color encoding (#39's switch):** RK-02 shows Onshape writes raw 8-bit sRGB (every hand-set
+  swatch exact, read raw). Flipping `colorEncoding` to `srgb-in-linear` needs Bill's go-ahead.
+- **RK-01 to RK-06:** RK-01 and RK-02 exported and inspected (2026-11-28), except
+  `RK-01_medium_zup`, which came out at Coarse and needs re-exporting.
 - **IT on student MacBooks (HUMAN-TODO 17)** for S11, and a person trying the student-blender
   GUI, on battery, with the lid closed, and on a real M4.
 - **Fixtures RK-01 to RK-06** and their GLB exports. They unblock:
