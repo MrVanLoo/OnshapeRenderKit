@@ -14,7 +14,7 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 - [ ] 5. [Run spike S3: which appearance wins](#5-run-spike-s3-which-appearance-wins)
 
 **Fixtures and the spikes they unblock**
-- [ ] 6. [Build fixtures RK-01 to RK-06 and export their GLBs](#6-build-fixtures-rk-01-to-rk-06-and-export-their-glbs) (RK-01 and RK-02 done 2026-11-28; re-export `RK-01_medium_zup`, which came out at Coarse)
+- [ ] 6. [Build fixtures RK-01 to RK-06 and export their GLBs](#6-build-fixtures-rk-01-to-rk-06-and-export-their-glbs) (RK-01 and RK-02 done 2026-11-28)
 - [ ] 7. [Approve the live S4 and S5 runs](#7-approve-the-live-s4-and-s5-runs)
 - [ ] 8. [Rerun spike S9 on RK-05](#8-rerun-spike-s9-on-rk-05)
 - [ ] 9. [Run spike S10 with a test student](#9-run-spike-s10-with-a-test-student)

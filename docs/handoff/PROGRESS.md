@@ -135,8 +135,7 @@ The full human-only checklist, with links, is in [HUMAN-TODO.md](HUMAN-TODO.md).
   draws from the organization pool, and the cycle starts Aug 21.
 - **Color encoding (#39's switch):** RK-02 shows Onshape writes raw 8-bit sRGB (every hand-set
   swatch exact, read raw). Flipping `colorEncoding` to `srgb-in-linear` needs Bill's go-ahead.
-- **RK-01 to RK-06:** RK-01 and RK-02 exported and inspected (2026-11-28), except
-  `RK-01_medium_zup`, which came out at Coarse and needs re-exporting.
+- **RK-01 to RK-06:** RK-01 and RK-02 exported and inspected (2026-11-28); RK-03 to RK-06 to go.
 - **IT on student MacBooks (HUMAN-TODO 17)** for S11, and a person trying the student-blender
   GUI, on battery, with the lid closed, and on a real M4.
 - **Fixtures RK-01 to RK-06** and their GLB exports. They unblock:
