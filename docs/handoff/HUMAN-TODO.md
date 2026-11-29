@@ -47,7 +47,8 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 - **Decided: WebGPU** for the booth, with WebGL as the fallback
   ([ADR 0007](../adr/0007-booth-renderer-webgpu.md), 2026-11-28).
 - **Left: the other decisions** in S8.md's "Decisions": the revised targets, the material
-  features, glow-only Light parts, and whether the BVH build moves to a worker.
+  features, and glow-only Light parts. (The BVH build moves to workers under WebGPU: decided
+  2026-11-29.)
 - **Optional extras that would sharpen them**, in Chrome with `spikes/s8/dist-single/s8.html`
   (already built with the fix from the Chrome run; don't rebuild on `main` until the S8 PR
   merges):
