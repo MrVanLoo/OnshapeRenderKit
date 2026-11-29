@@ -15,7 +15,7 @@ Each ecosystem has at most 5 open pull requests. Commit messages start with `dep
 
 A Dependabot pull request is an ordinary pull request. It runs the same CI jobs as any other,
 and Bill reviews and merges it. Nothing merges automatically. A booth update isn't done until
-the booth works in Safari and Chrome, so for npm updates that touch rendering (anything near
+the booth works in Chrome (ADR 0006), so for npm updates that touch rendering (anything near
 three.js), check the booth by hand before merging, not just CI.
 
 ## Pins that Dependabot never moves
@@ -28,7 +28,7 @@ These are updated by hand, in their own pull request:
   three-gpu-pathtracer 0.0.28 to 0.0.29 a patch, and such a release can need a newer three.
   To update: read the three-gpu-pathtracer release notes for the three version it targets, bump
   all three packages in `booth/` and `spikes/s8/` together, then run the booth's unit, build
-  and Playwright checks and look at a render in Safari and Chrome.
+  and Playwright checks and look at a render in Chrome.
 - **three-mesh-bvh** stays below 0.10.0, because 0.10.0 breaks the build. Dependabot still
   offers 0.9.x patches. Moving to 0.10 or later is a hand change together with the path tracer.
 - **Blender 5.2 LTS** (ADR 0003) is not a package, so Dependabot never sees it. It changes

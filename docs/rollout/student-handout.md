@@ -7,7 +7,7 @@ You'll turn your Onshape model into a photo-quality image, right in your browser
 3. **Render** it in the Render Booth.
 4. **Submit** your files on Schoology.
 
-You need a school MacBook with Safari or Chrome. Plug it in: rendering works the computer hard.
+You need a school MacBook with **Chrome**. Plug it in: rendering works the computer hard.
 
 ---
 
@@ -142,7 +142,7 @@ Same name, two endings. Add your PNG too if the assignment asks for it.
 
 **Stuck?**
 
-- Booth is blank or says WebGL failed: try the other browser (Safari or Chrome).
+- Booth is blank or says WebGL failed: make sure you're in Chrome, then quit and reopen Chrome.
 - Rendering is very slow: use Draft, a smaller Output, or export your model at Coarse.
 - Model lying flat, on its side, or upside down: change **Model → Up axis** (step 3). If no
   choice fixes it, tell Mr. Van Loo, and include your GLB.

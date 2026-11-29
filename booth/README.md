@@ -72,9 +72,9 @@ engine with `--project webkit-dist --project webkit-single` (or `--project dist 
 patches, its own release cadence, and a test harness instead of Safari's shell. It catches engine
 bugs (JavaScript, DOM, CSS, WebGL 2 API use, CSP, downloads), but it does not share Safari's GPU
 process, Metal-backed WebGL, memory limits, power and thermal behavior, or Safari's file and
-download handling. On CI it runs on Linux with software WebGL. A green WebKit run is not Safari
-acceptance: Bill still checks every booth change by hand in Safari on a Mac (CLAUDE.md, "Students
-use Safari and Chrome").
+download handling. On CI it runs on Linux with software WebGL. Safari is dropped for now
+(ADR 0006): students use Chrome, and booth acceptance is a by-hand check in Chrome on a Mac. The
+WebKit jobs stay as a cheap engine check.
 
 As in Chromium, the tests that need a real GPU (full-size renders, depth of field) skip on CI
 (`test.skip(!!process.env.CI, ...)`) and run locally on the M5.
@@ -131,7 +131,7 @@ the tests at `fixtures/glb/` (or the fixture cache) instead of the stand-ins and
 - RK-05: vendor colors (`knownCotsColors` stays empty until then), and every performance number.
 - Not covered here at all: saved PNG size and provenance (`smoke.spec.ts`, GPU only), S8's
   performance targets on an M4 Air, the billvanloo.com release on the school network, the
-  `studio_night` Light disc, and the by-hand Safari check.
+  `studio_night` Light disc, and the by-hand Chrome check.
 
 ## HDRIs
 
@@ -384,11 +384,9 @@ What is covered and checked automatically:
 - **Reduced motion.** The booth has no CSS animation; `prefers-reduced-motion: reduce` turns off
   any animation or transition as a guard, and the test checks nothing animates.
 
-Still a human step for Bill (VoiceOver in Safari on a Mac, Command-F5 to turn it on):
+Still a human step for Bill (VoiceOver in Chrome on a Mac, Command-F5 to turn it on):
 
-- Turn on Safari > Settings > Advanced > "Press Tab to highlight each item on a webpage", or use
-  Option-Tab: by default Safari's Tab skips buttons. Then tab through the whole page and check
-  the order and the focus ring.
+- Tab through the whole page in Chrome and check the order and the focus ring.
 - Open a GLB with the keyboard only (Open GLB or setup…, then the file dialog), and check that
   VoiceOver reads "Preparing model…", any notes, and an error for a bad file.
 - Start a Draft render and check that VoiceOver says "Rendering" once and the done message once,

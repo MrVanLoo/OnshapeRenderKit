@@ -23,7 +23,8 @@ before changing anything architectural. Fixture build drawings are in docs/fixtu
 - The booth makes zero network requests after the page loads. No analytics, no runtime CDNs.
 - GitHub Pages is for development only, because the school blocks it for students. The
   student-facing booth is served from billvanloo.com.
-- Students use Safari and Chrome on M4 MacBook Airs. Booth work isn't done until both pass.
+- Students use Chrome on M4 MacBook Airs. Booth work isn't done until it passes in Chrome. Safari is
+  dropped for now (ADR 0006).
 
 ## Conventions
 - TypeScript strict. Python 3.12 with ruff and mypy --strict on src/.

@@ -356,7 +356,7 @@ The booth is a static single-page app that path traces on the student's own GPU.
 - Vite and strict TypeScript, with Preact for the UI to keep the bundle small.
 - three.js, pinned to the version the current three-gpu-pathtracer release supports. The [three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer) package ships both a WebGL path tracer and a WebGPU one. Ship the WebGL `WebGLPathTracer` in v1, unless spike S8 shows WebGPU is stable in both Safari and Chrome on an M4.
 - `@gltf-transform/core` to merge Onshape's per-face primitives into one mesh per part and material. Fewer objects means faster BVH builds and a part list that reads as parts.
-- Vitest for the resolver, normalizer, and framing math. Playwright smoke tests in Chromium and WebKit (not a stand-in for checking Safari by hand) load fixture GLBs and check the part list and that the sample counter rises. Full path traces are too slow for CI.
+- Vitest for the resolver, normalizer, and framing math. Playwright smoke tests in Chromium and WebKit (not a stand-in for checking Chrome by hand) load fixture GLBs and check the part list and that the sample counter rises. Full path traces are too slow for CI.
 
 ### Student flow
 
@@ -389,7 +389,7 @@ Performance targets on an M4 Air, to be confirmed or revised in S8 (measured on 
 - **Static build.** `dist/` deploys to two places. CI publishes every merge to GitHub Pages for development and testing. Students need a billvanloo.com subpath, because the school network blocks GitHub Pages for them. For now Bill builds the release zip on the M5 with `scripts/release-booth.sh`, which embeds the HDRIs and wood, and uploads it to the site by hand. A `booth-v*` tag also builds an asset-less fallback zip in GitHub Actions (`release.yml`). The site is on DreamHost today and will move to its own Cloudflare account. Automated deploys wait until that move, and until a student release is actually needed. The booth page must not load the portfolio site's shared scripts, such as analytics, or it breaks the no-network rule.
 - **Single-file build.** `dist-single/booth.html` inlines everything for offline use. It must stay under 15 MB, which also lets it be published as a Claude artifact if Bill wants that.
 - **Network lockdown.** A CSP meta tag with `connect-src 'none'` makes "no network" something the browser enforces, not just a promise.
-- **Browsers.** Test in Safari and Chrome on macOS. Safari is the default on student Macs.
+- **Browsers.** Test in Chrome on macOS, the students' default browser. Safari is dropped for now (ADR 0006).
 
 ### Acceptance criteria
 
@@ -399,7 +399,7 @@ Performance targets on an M4 Air, to be confirmed or revised in S8 (measured on 
 - [ ] A saved `.renderbooth.json` reapplies overrides to a re-exported RK-04 after a dimension change.
 - [ ] Saved PNGs match the chosen output size and carry the provenance chunk.
 - [ ] DevTools shows zero network requests after load, in both builds.
-- [ ] S8's revised performance targets are met on an M4 Air in Safari and Chrome.
+- [ ] S8's revised performance targets are met on an M4 Air in Chrome.
 - [ ] The release build loads and renders from billvanloo.com on a student Mac on the school network.
 - [ ] On the RK-02 calibration scene in `studio_night`, the Light disc reaches Good quality without visible sparkle, or glow-only mode ships instead.
 
@@ -567,10 +567,10 @@ Bill's M5 is home base. Cloud sessions handle well-specified tasks that only nee
 
 | Phase | Cloud session | M5 only |
 | --- | --- | --- |
-| 0: spikes | The S1 inspection script, run against committed GLBs | S1 to S3 exports in the Onshape UI by Bill. S4 to S6 live API calls. S8 in Safari and Chrome (on Bill's M5 Air). S9 on the Metal GPU |
+| 0: spikes | The S1 inspection script, run against committed GLBs | S1 to S3 exports in the Onshape UI by Bill. S4 to S6 live API calls. S8 in Chrome (on Bill's M5 Air; Safari dropped, ADR 0006). S9 on the Metal GPU |
 | 1: shared core | All of it: schema, codegen, both resolvers, vectors, CI | Nothing |
 | 2: Render Prep 1.0 and fixture features | Drafting FeatureScript source | Testing through the FeatureScript MCP server, and Bill's checks in Onshape |
-| 3 and 3b: booth | Logic, UI, unit tests, Playwright smoke tests, the single-file build | Performance targets, look tuning, and acceptance in Safari and Chrome |
+| 3 and 3b: booth | Logic, UI, unit tests, Playwright smoke tests, the single-file build | Performance targets, look tuning, and acceptance in Chrome |
 | 4: queue, GLB road | Pipeline code, the scene builder, the Linux CPU smoke render | `renderq doctor`, Metal timing, turntable timing, and acceptance |
 | 5a: Render Prep 1.1 | Drafting FeatureScript source | MCP testing and Bill's checks |
 | 5b: queue, link road | `OnshapeClient`, the ledger, and fetch code against cassettes | Every live API call, including recording new cassettes |
