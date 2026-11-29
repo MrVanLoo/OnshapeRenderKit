@@ -249,10 +249,34 @@ request after load.
 - The transparent-background composite reads the tracer's linear image and a rasterized
   model/ground mask through the backend: synchronously on WebGL, asynchronously on WebGPU.
 - Anisotropy (brushed `al_machined`) is on under WebGPU and off under WebGL, which ignores it.
-  `?anisotropy=0` or `1` overrides.
-- Known WebGL-fallback issue (on `main` before this change too): Bill's real RK-01 export renders
-  solid black under WebGL, though its normals, winding and material are ordinary and RK-02 and the
-  Skadis board render fine. WebGPU renders it correctly. Not yet diagnosed.
+  Clearcoat (anodized and painted metal) is on under WebGPU and **off under WebGL** (below).
+  `?anisotropy=` and `?clearcoat=0` or `1` override.
+
+### WebGL fallback: black parts on a cold start (2026-11-28)
+
+Under the WebGL fallback, any part with **clearcoat** rendered solid black on the **first booth
+page after Chrome started** (Bill's RK-01, anodized red, was the first case found). Later pages in
+the same browser rendered it correctly, and WebGPU always does. What was ruled out, testing in real
+Chrome on the M5 with fresh browsers:
+
+- not the GLB: normals agree with the winding on every triangle, the layout matches RK-02 and the
+  Skadis board, and edited copies (no UVs, no normals, 10× scale, half the faces) behave the same;
+- not the environment (Ultra HDR, `.hdr`, or the neutral map), the up-axis turn, tiles, the
+  rasterized preview, parallel shader compile, a throwaway WebGL context or tracer first, or
+  waiting before loading;
+- not a JavaScript race: the booth's calls happen in the same order on cold and warm pages, and
+  the shader sources and GPU limits (16 texture units) are byte-identical;
+- the S8 page renders RK-01 correctly with its own materials.
+
+Bisecting the booth's `MeshPhysicalMaterial` found the trigger: **clearcoat > 0** goes black on a
+cold page; every other property (anisotropy, transmission, attenuation, sheen, emission, wood) is
+fine. The defect is inside three-gpu-pathtracer 0.0.28's `WebGLPathTracer` (which the library
+itself now marks deprecated) and depends on GPU state, consistent with a read of uninitialized GPU
+memory. The fix here: the WebGL fallback renders without clearcoat (`MaterialFlags.clearcoat`).
+Anodized and painted metal lose their thin clear layer only in the fallback.
+
+Still open, smaller: on a cold WebGL page, RK-02's small translucent green sphere (acrylic) renders
+black, though acrylic on RK-01 and on warm pages is fine. WebGPU renders it correctly.
 
 ## Materials
 

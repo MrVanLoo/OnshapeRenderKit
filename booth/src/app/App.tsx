@@ -21,11 +21,14 @@ const BOOTH_VERSION = __BOOTH_VERSION__;
 
 /**
  * Material flags for the renderer in use. Anisotropy (brushed aluminum) is on with WebGPU, which
- * honors it, and off with WebGL, which ignores it (S8, ADR 0007). ?anisotropy=0 or 1 overrides.
+ * honors it, and off with WebGL, which ignores it (S8, ADR 0007). Clearcoat is off with WebGL,
+ * whose tracer renders clearcoat parts black on a cold start. ?anisotropy= and ?clearcoat=0 or 1
+ * override.
  */
 function flagsFor(renderer: RendererKind | null): MaterialFlags {
-  const q = new URLSearchParams(location.search).get('anisotropy');
-  return { ...DEFAULT_FLAGS, anisotropy: q === '1' || (q !== '0' && renderer === 'webgpu') };
+  const q = new URLSearchParams(location.search);
+  const flag = (name: string, dflt: boolean): boolean => (q.get(name) === '1' ? true : q.get(name) === '0' ? false : dflt);
+  return { ...DEFAULT_FLAGS, anisotropy: flag('anisotropy', renderer === 'webgpu'), clearcoat: flag('clearcoat', renderer !== 'webgl') };
 }
 
 /** ?renderer=webgl forces the WebGL fallback (for testing it on a WebGPU machine). */

@@ -74,7 +74,15 @@ describe('materialSpec', () => {
   it('anisotropy stays off unless flagged', () => {
     const c = { family: 'al_machined', tint: 'natural', level: null };
     expect(materialSpec(c, [0, 0, 0]).anisotropy).toBe(0);
-    expect(materialSpec(c, [0, 0, 0], { anisotropy: true }).anisotropy).toBe(family('al_machined')?.pbr.anisotropy);
+    expect(materialSpec(c, [0, 0, 0], { anisotropy: true, clearcoat: true }).anisotropy).toBe(family('al_machined')?.pbr.anisotropy);
+  });
+
+  it('clearcoat is on by default and off when flagged off (the WebGL fallback)', () => {
+    const c = { family: 'al_anodized', tint: 'red', level: null };
+    expect(materialSpec(c, [0, 0, 0]).clearcoat).toBe(family('al_anodized')?.pbr.clearcoat);
+    expect(materialSpec(c, [0, 0, 0]).clearcoat).toBeGreaterThan(0);
+    const off = materialSpec(c, [0, 0, 0], { anisotropy: false, clearcoat: false });
+    expect([off.clearcoat, off.clearcoatRoughness]).toEqual([0, 0]);
   });
 
   it('partColor families and fallbacks use the part color', () => {
