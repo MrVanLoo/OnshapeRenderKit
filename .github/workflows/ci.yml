@@ -207,7 +207,9 @@ jobs:
             for k in blender booth s8; do echo "$k=true" >> "$GITHUB_OUTPUT"; done
             exit 0
           fi
-          files=$(git diff --name-only "$BASE...HEAD")
+          # Markdown never changes what the booth, S8 page or Blender jobs test, so it doesn't
+          # trigger them. (The Python job always runs, and its tests read docs/.)
+          files=$(git diff --name-only "$BASE...HEAD" | grep -v '\.md$' || true)
           echo "$files"
           need() { if echo "$files" | grep -qE "$2"; then echo "$1=true"; else echo "$1=false"; fi >> "$GITHUB_OUTPUT"; }
           ci='|\.github/workflows/ci\.yml$'

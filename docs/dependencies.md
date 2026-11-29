@@ -67,12 +67,13 @@ runs only what a change needs (Bill, 2026-11-29):
 
 | Job | Runs on a pull request when it changes | About |
 | --- | --- | --- |
-| Python, dependency audit, change detection | always | 4 min |
+| Python, dependency audit, change detection | always (the Python tests read `docs/`) | 4 min |
 | Booth unit, builds and six e2e jobs | `booth/`, `shared/`, `ci.yml` | 55 min |
 | S8 page | `spikes/s8/`, `shared/`, `ci.yml` | 1 min |
 | Blender smoke test | `render-queue/`, `shared/`, `ci.yml` | 2 min |
 
-A skipped job counts as passing for the required checks, and the booth check's gate job passes
+Markdown files (`*.md`) never trigger the booth, S8 or Blender jobs, so a docs-only change costs
+about 4 minutes even when it touches `booth/README.md`. A skipped job counts as passing for the required checks, and the booth check's gate job passes
 when the booth wasn't needed. A new push to a pull request cancels that pull request's earlier
 run. main isn't retested after a merge; a weekly Monday run, and **Actions → CI → Run workflow**,
 run everything. Pages deploys only when `booth/`, `shared/` or `pages.yml` change, and Dependabot
