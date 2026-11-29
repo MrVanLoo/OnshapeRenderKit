@@ -10,7 +10,7 @@ import { TRIANGLE_WARNING, effectiveChoice, type Overrides, type PartInfo } from
 import { ENVIRONMENTS, OUTPUTS, QUALITIES, VIEWS, output as outputPreset, quality as qualityPreset } from '../presets/presets';
 import type { RendererKind } from '../render/backend';
 import { Booth, NeedsFreshCanvas, type BoothStatus } from '../render/booth';
-import { formatSeconds, progress } from '../render/progress';
+import { RateWindow, estimateRenderSeconds, formatEstimate, formatSeconds, predictedRate, progress } from '../render/progress';
 import { hdriAvailable, type EnvEncoding } from '../scene/environment';
 import { defaultCamera, defaultEnvironment, defaultSceneState, parse, reapplyReport, serialize, setupFileName, type CameraState, type EnvironmentState, type OutputState } from '../setup/renderbooth';
 import { UP_AXES, UP_AXIS_LABELS, isUpAxis, type UpAxis } from '../glb/up-axis';
@@ -93,6 +93,9 @@ export function App(): JSX.Element {
   const [envEncoding, setEnvEncoding] = useState<EnvEncoding>('fallback');
   const [focusNote, setFocusNote] = useState<string | null>(null);
   const [status, setStatus] = useState<BoothStatus | null>(null);
+  const rateWindow = useRef(new RateWindow());
+  const barFloor = useRef(0);
+  const lastElapsed = useRef(0);
   const [dragging, setDragging] = useState(false);
   const [webglError, setWebglError] = useState<string | null>(null);
   const orbiting = useRef(false);
@@ -136,7 +139,22 @@ export function App(): JSX.Element {
         setBoothReady((n) => n + 1);
         t = setInterval(() => {
           const b = boothRef.current;
-          if (b) setStatus(b.status());
+          if (!b) return;
+          const st = b.status();
+          // Feed the recent-speed window during a render; a new render (elapsed going back)
+          // starts it over.
+          if (st.rendering) {
+            if (st.elapsedMs < lastElapsed.current) {
+              rateWindow.current.reset();
+              barFloor.current = 0;
+            }
+            rateWindow.current.add(st.elapsedMs, st.samples);
+          } else {
+            rateWindow.current.reset();
+            barFloor.current = 0;
+          }
+          lastElapsed.current = st.elapsedMs;
+          setStatus(st);
         }, 250);
       },
       (e: unknown) => {
@@ -326,7 +344,23 @@ export function App(): JSX.Element {
   // Rendering.
   const q = qualityPreset(out.quality);
   const rendering = status?.rendering ?? false;
-  const prog = status ? progress(status.samples, status.target, status.elapsedMs) : null;
+  // Time estimates (render/progress.ts): before a render, from the preview's measured speed; during
+  // one, from the recent speed, blended with that estimate at first. The bar never moves backward.
+  const rendererForEstimate = status?.renderer ?? rendererKind ?? 'webgpu';
+  const estimateFor = (samples: number): number | null =>
+    status ? estimateRenderSeconds(samples, status.previewPixelRate, status.outputPixels, rendererForEstimate) : null;
+  const prog = status
+    ? progress({
+        samples: status.samples,
+        target: status.target,
+        elapsedMs: status.elapsedMs,
+        firstSampleMs: status.firstSampleMs,
+        recentRate: rendering ? rateWindow.current.rate() : null,
+        priorRate: rendering ? predictedRate(status.previewPixelRate, status.outputPixels, rendererForEstimate) : null,
+      })
+    : null;
+  const barFraction = rendering && prog ? Math.max(prog.fraction, barFloor.current) : (prog?.fraction ?? 0);
+  if (rendering) barFloor.current = prog?.done ? 0 : barFraction;
   // For the live region: changes only when a render starts, finishes or stops, never per sample.
   const renderAnnouncement = rendering ? (prog?.done ? `Render done at ${prog.target} samples. Save PNG is ready.` : 'Rendering.') : '';
   const startRender = (): void => boothRef.current?.startRender(q.samples);
@@ -454,8 +488,8 @@ export function App(): JSX.Element {
               }}
             />
             <div class="progress" data-testid="progress">
-              <progress max={1} value={prog?.fraction ?? 0} aria-label="Render progress" />
-              <span data-testid="samples" data-samples={Math.floor(status?.samples ?? 0)}>
+              <progress max={1} value={barFraction} aria-label="Render progress" data-testid="render-progress" />
+              <span data-testid="samples" data-samples={Math.floor(status?.samples ?? 0)} data-preview-rate={status?.previewRate?.toFixed(2)} data-first-sample-ms={status?.firstSampleMs?.toFixed(0)}>
                 {Math.floor(prog?.samples ?? 0)} / {prog?.target ?? 0} samples
               </span>
               <span class="muted">{rendering ? (prog?.done ? 'done' : formatSeconds(prog?.secondsLeft ?? null)) : 'preview'}</span>
@@ -519,6 +553,12 @@ export function App(): JSX.Element {
                 {QUALITIES.map((x) => (
                   <button key={x.id} type="button" aria-pressed={x.id === out.quality} onClick={() => setOut({ ...out, quality: x.id })}>
                     {x.label} {x.samples}
+                    {estimateFor(x.samples) !== null && (
+                      <span class="estimate" data-testid={`estimate-${x.id}`}>
+                        {' '}
+                        · {formatEstimate(estimateFor(x.samples))}
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>

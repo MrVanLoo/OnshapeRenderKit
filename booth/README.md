@@ -353,6 +353,27 @@ the straight-line distance from the camera to the clicked point. The tracer's ow
 is measured from where its rays start, on the near clip plane, so the booth subtracts that stretch
 (`tracerFocusDistance` in `src/framing/focus.ts`).
 
+## Render-time estimates
+
+`src/render/progress.ts`. Each quality button shows how long that render should take ("Good 256 ·
+about 1.5 min"), and while rendering the bar and the "time left" follow an estimate, not just the
+sample count.
+
+- **Before a render**, from the preview: it's path traced too, so Booth times it once it reaches
+  its 32 samples (`previewPixelRate`, pixel-samples per second, so it stays valid when the output
+  size changes). WebGPU's speed follows pixel count (the tracer does a fixed amount of work per
+  frame): full-size speed = preview pixel speed ÷ output pixels, within about 6% on RK-01, RK-02,
+  the Skadis board and a 1M-triangle model. The WebGL preview is held to the display's frame rate
+  (15 samples/s), so WebGL estimates use a measured factor of 2.7 and are rougher (about ±30%).
+  Time past 3 minutes is stretched by 1.2 for the fanless Airs slowing down when hot (S8).
+- **During a render**: the speed over the last 10 seconds (`RateWindow`), blended with the
+  pre-render estimate over the first 10 seconds of sampling; start-up before the first sample
+  isn't counted. The bar shows estimated time done ÷ total and never moves backward.
+- Checked in Chrome on the M5 (Good, 1080p): RK-02 on WebGPU estimated "about 1.5 min", took 90 s,
+  and the countdown read 85 s left 3 s in; a 1M-triangle model estimated "about 1.5 min", took
+  102 s, and read 98 s left 4 s in; RK-02 on WebGL estimated "about 50 s" and took 62 s, and the
+  countdown was right within about 10 s.
+
 ## Rendering and saving
 
 The canvas drawing buffer is the chosen output's size (1920×1080 for a slide); CSS scales it to

@@ -47,6 +47,17 @@ export interface BoothStatus {
   readonly focusDistanceM: number | null;
   /** The path tracer in use (ADR 0007). */
   readonly renderer: RendererKind;
+  /** Milliseconds from the restart to the first counted sample (start-up: compile, upload), or null. */
+  readonly firstSampleMs: number | null;
+  /** Samples per second the last finished preview ran at (at PREVIEW_SCALE), or null. */
+  readonly previewRate: number | null;
+  /**
+   * The same preview speed as pixel-samples per second (rate × preview pixels), which stays valid
+   * when the output size changes. render/progress.ts turns it into render-time estimates.
+   */
+  readonly previewPixelRate: number | null;
+  /** Output pixels (width × height) of the final render. */
+  readonly outputPixels: number;
 }
 
 /** How the saved PNG's background was made, for provenance. */
@@ -131,6 +142,11 @@ export class Booth {
   private target = PREVIEW_SAMPLES;
   private rendering = false;
   private startedAt = performance.now();
+  /** When (and at what count) the first sample after a restart was seen, for rate math. */
+  private firstSampleAt: number | null = null;
+  private firstSampleCount = 0;
+  private previewRate: number | null = null;
+  private previewPixelRate: number | null = null;
   private buildPending = false;
   private buildRequested = false;
   private pendingSave: SaveCallback | null = null;
@@ -274,7 +290,7 @@ export class Booth {
   }
 
   status(): BoothStatus {
-    return { samples: this.tracer.samples, target: this.target, elapsedMs: performance.now() - this.startedAt, rendering: this.rendering, preparing: this.buildPending, focusDistanceM: this.focusDistance(), renderer: this.tracer.kind };
+    return { samples: this.tracer.samples, target: this.target, elapsedMs: performance.now() - this.startedAt, rendering: this.rendering, preparing: this.buildPending, focusDistanceM: this.focusDistance(), renderer: this.tracer.kind, firstSampleMs: this.firstSampleAt === null ? null : this.firstSampleAt - this.startedAt, previewRate: this.previewRate, previewPixelRate: this.previewPixelRate, outputPixels: this.width * this.height };
   }
 
   environmentInfo(): LoadedEnvironment | null {
@@ -323,6 +339,8 @@ export class Booth {
     if (!this.rendering) this.tracer.setRenderScale(PREVIEW_SCALE);
     this.tracer.reset();
     this.startedAt = performance.now();
+    this.firstSampleAt = null;
+    this.firstSampleCount = 0;
   }
 
   private updateCamera(): void {
@@ -433,11 +451,36 @@ export class Booth {
     if (this.buildPending) return; // the tracer's scene is out of date until the build lands
     const save = this.pendingSave;
     if (this.tracer.samples < this.target || save) this.tracer.renderSample(this.tracer.samples >= this.target);
+    this.measure();
     if (save) {
       this.pendingSave = null;
       this.save(save);
     }
   };
+
+  /** Notes the first sample after a restart, and the preview's speed once it reaches its target. */
+  private measure(): void {
+    const s = this.tracer.samples;
+    const now = performance.now();
+    if (this.firstSampleAt === null) {
+      if (s > 0) {
+        this.firstSampleAt = now;
+        this.firstSampleCount = s;
+      }
+      return;
+    }
+    if (!this.rendering && s >= this.target && this.previewRateFor !== this.startedAt) {
+      const seconds = (now - this.firstSampleAt) / 1000;
+      const done = s - this.firstSampleCount;
+      // A preview that finished within a frame or two can't be timed; keep the last good value.
+      if (seconds > 0.15 && done >= 4) {
+        this.previewRate = done / seconds;
+        this.previewPixelRate = this.previewRate * Math.round(this.width * PREVIEW_SCALE) * Math.round(this.height * PREVIEW_SCALE);
+      }
+      this.previewRateFor = this.startedAt;
+    }
+  }
+  private previewRateFor = -1;
 
   private save(cb: SaveCallback): void {
     const samples = this.tracer.samples;
