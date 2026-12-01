@@ -35,7 +35,21 @@ S6's blue is 32, 82, 192, not the 40, 90, 200 in earlier drafts. That earlier va
 
 ## RK-03 Face appearances
 
-![RK-03 layout, top view](drawings/rk03-layout.svg)
+![RK-03 in front, top, right and isometric views](drawings/rk03-layout.svg)
+
+Four separate parts in one Part Studio, in a row along X, each resting on the Top plane with its
+front face on the Front plane:
+
+| Part | X (left to right) | Y (front to back) | Z (height) |
+| --- | --- | --- | --- |
+| A | 0 to 50 | 0 to 50 | 0 to 50 |
+| B | 80 to 130 | 0 to 50 | 0 to 50 |
+| C | 160 to 220 | 0 to 60 | 0 to 4 |
+| D | 250 to 300 | 0 to 50 | 0 to 50 |
+
+One way to build it: sketch the four rectangles on the Top plane with their front edges on the
+X axis (the Front plane), then extrude A, B and D 50 mm and C 4 mm as **New** parts, so each is
+its own part. D can wait until after Phase 2.
 
 | Part | Size | Part appearance | Face appearance | Opacity |
 | --- | --- | --- | --- | --- |
@@ -51,6 +65,23 @@ Set face appearances by selecting the face and using Edit appearance. Part D tes
 ![RK-04 parts: base plate, arm, hub, pin, standoff](drawings/rk04-parts.svg)
 
 ![RK-04 assembly layout, top view](drawings/rk04-assembly.svg)
+
+![RK-04 assembly in front, top, right and isometric views](drawings/rk04-views.svg)
+
+Where everything sits in the finished assembly, in mm from the base plate's front-left-bottom
+corner (Z from the bottom of the base):
+
+| Item | X | Y | Z |
+| --- | --- | --- | --- |
+| Base plate (160 × 100 × 8) | 0 to 160 | 0 to 100 | 0 to 8 |
+| Standoffs (Ø10 × 20), on the Ø5.5 holes | centers 20, 50, 80, 110 | center 20 | 8 to 28 |
+| Pin (Ø8 × 30), in the Ø8 hole | center 130 | center 70 | 0 to 30 |
+| Arm (120 × 20 × 6), turned 30° from +X about the pin | pivot end at 130 | pivot end at 70 | 8 to 14 |
+| Hub (Ø24 × 12), on the arm, around the pin | center 130 | center 70 | 14 to 26 |
+| M5 × 25 screw, from below into the first standoff | center 20 | center 20 | head below the base |
+
+The arm overhangs the base: its far end reaches about X 227, Y 130. The pin stands 4 mm above
+the hub.
 
 Build it in two documents:
 
