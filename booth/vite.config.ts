@@ -73,7 +73,8 @@ const STRICT = {
   'img-src': ["'self'", 'blob:', 'data:'],
   'font-src': ["'self'"],
   'connect-src': ["'none'"],
-  'worker-src': ["'none'"],
+  // The WebGPU tracer builds BVHs in workers started from blob: URLs (src/render/bvh-worker.ts).
+  'worker-src': ['blob:'],
   'object-src': ["'none'"],
   'base-uri': ["'none'"],
   'form-action': ["'none'"],

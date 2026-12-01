@@ -14,6 +14,9 @@ const chromium = {
   // Headless Chromium on CI has no GPU; SwiftShader gives it WebGL 2.
   launchOptions: { args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
 };
+// Google Chrome itself, which has WebGPU on the M5 (Playwright's bundled headless Chromium has no
+// WebGPU adapter, so it always takes the WebGL fallback). Local only: CI has no WebGPU (ADR 0007).
+const chromeWebGPU = { ...devices['Desktop Chrome'], channel: 'chrome' };
 // Playwright's WebKit build: the engine under Safari, not Safari itself (README, "Browsers").
 const webkit = { ...devices['Desktop Safari'] };
 // The smoke, feature, acceptance and accessibility tests run on both engines. env-compare is a
@@ -39,6 +42,8 @@ export default defineConfig({
     { name: 'single', use: { ...chromium, baseURL: singleURL } },
     { name: 'webkit-dist', testMatch: bothEngines, use: { ...webkit, baseURL: distURL } },
     { name: 'webkit-single', testMatch: bothEngines, use: { ...webkit, baseURL: singleURL } },
+    // `pnpm test:e2e --project chrome-webgpu` on the M5. Not in CI's matrix.
+    ...(process.env.CI ? [] : [{ name: 'chrome-webgpu', testMatch: bothEngines, use: { ...chromeWebGPU, baseURL: singleURL } }]),
   ],
   webServer: {
     command: `pnpm build && pnpm build:single && pnpm preview --host 127.0.0.1 --port ${PORT} --strictPort`,

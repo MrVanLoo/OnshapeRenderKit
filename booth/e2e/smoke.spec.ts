@@ -65,6 +65,37 @@ test('loads a GLB, lists parts with resolver steps, and the sample counter rises
   expect(w.afterLoad).toEqual([]);
 });
 
+test('renderer: WebGPU when the browser has an adapter, else WebGL; ?renderer=webgl forces WebGL (ADR 0007)', async ({ page }) => {
+  test.setTimeout(300_000);
+  const w = await open(page);
+  const hasAdapter = await page.evaluate(async () => {
+    const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+    return !!(gpu && (await gpu.requestAdapter().catch(() => null)));
+  });
+  const renderer = page.getByTestId('renderer');
+  // An adapter that still fails to start falls back to WebGL, so only "no adapter" is certain.
+  // The chrome-webgpu project (real Chrome on the M5) must get WebGPU; elsewhere an adapter that
+  // still fails to start falls back to WebGL, so only "no adapter" is certain.
+  const want = test.info().project.name === 'chrome-webgpu' ? 'webgpu' : hasAdapter ? /^(webgpu|webgl)$/ : 'webgl';
+  await expect(renderer).toHaveAttribute('data-renderer', want);
+  const kind = await renderer.getAttribute('data-renderer');
+  test.info().annotations.push({ type: 'renderer', description: `${kind} (adapter: ${hasAdapter})` });
+  await loadModel(page);
+  await expect.poll(() => samples(page), { timeout: 120_000 }).toBeGreaterThan(0);
+  expect(w.pageErrors).toEqual([]);
+  expect(w.cspErrors).toEqual([]);
+  expect(w.afterLoad).toEqual([]);
+
+  // The fallback, forced: it starts, renders, and says so.
+  const base = test.info().project.use.baseURL!;
+  await page.goto(`${base}${base.includes('?') ? '&' : '?'}renderer=webgl`);
+  await page.waitForLoadState('load');
+  await expect(page.getByTestId('renderer')).toHaveAttribute('data-renderer', 'webgl');
+  await loadModel(page);
+  await expect.poll(() => samples(page), { timeout: 120_000 }).toBeGreaterThan(0);
+  expect(w.pageErrors).toEqual([]);
+});
+
 test('saves a PNG at the output size with the provenance chunk', async ({ page }) => {
   // A full-size render needs a real GPU. GitHub's Linux runners draw WebGL in software
   // (SwiftShader), where one 1920x1080 frame blocks the page for minutes. Runs locally on the M5.

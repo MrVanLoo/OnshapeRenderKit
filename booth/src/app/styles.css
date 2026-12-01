@@ -37,6 +37,9 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-
 h1 { font-size: 18px; margin: 0 8px 0 0; }
 h2 { font-size: 15px; margin: 16px 0 8px; }
 .muted { color: var(--muted); }
+/* Render-time estimate on a quality button; the pressed button's accent color wins. */
+.estimate { font-size: 0.85em; color: var(--muted); }
+button[aria-pressed='true'] .estimate { color: inherit; }
 .small { font-size: 12px; }
 .note, .error { padding: 6px 10px; border-radius: 6px; margin: 4px 0; }
 .note { background: var(--warn-bg); }

@@ -1,11 +1,16 @@
-// The one place the path tracer's BVH gets built. Bill's call (pending spike S8): build on the main
-// thread, no worker, for now. A worker version replaces only this function, for example by calling
-// tracer.setBVHWorker(new ParallelMeshBVHWorker()) once and using tracer.setSceneAsync(). The CSP
-// would then need worker-src for the worker script.
+// The one place the path tracer's BVH gets built, for both backends (render/backend.ts). WebGPU
+// builds in background workers (render/bvh-worker.ts; the CSP allows `worker-src blob:` for them);
+// the WebGL fallback builds on the main thread.
 import type { Camera, Scene } from 'three';
-import type { WebGLPathTracer } from 'three-gpu-pathtracer';
+import type { TracerBackend } from './backend';
 
-export function buildPathTracerScene(tracer: WebGLPathTracer, scene: Scene, camera: Camera): Promise<void> {
+/**
+ * Builds the path tracer's scene. The WebGPU backend builds the mesh BVHs in workers
+ * (render/bvh-worker.ts) and the page stays responsive; the WebGL fallback builds them on the
+ * main thread, so the page freezes for the build (about 1.4 s per million triangles on the M5).
+ */
+export function buildPathTracerScene(tracer: TracerBackend, scene: Scene, camera: Camera, onProgress: (fraction: number) => void = () => undefined): Promise<void> {
+  if (tracer.setSceneAsync) return tracer.setSceneAsync(scene, camera, onProgress);
   tracer.setScene(scene, camera);
   return Promise.resolve();
 }

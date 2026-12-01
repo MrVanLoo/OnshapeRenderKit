@@ -8,13 +8,19 @@ import { roughnessFactor, tintFactor, woodSet } from './wood';
 
 export interface MaterialFlags {
   /**
-   * Brushed aluminum through anisotropy. Off until spike S8 shows the WebGL path tracer honors it
-   * (as of three-gpu-pathtracer 0.0.28 only the WebGPU tracer reads anisotropy).
+   * Brushed aluminum through anisotropy. three-gpu-pathtracer 0.0.28's WebGPU tracer honors it;
+   * the WebGL fallback ignores it (S8), so the app turns it on for WebGPU only.
    */
   readonly anisotropy: boolean;
+  /**
+   * Clearcoat on anodized and painted metal. The WebGL fallback renders clearcoat parts solid
+   * black on the first booth page after Chrome starts (three-gpu-pathtracer 0.0.28's deprecated
+   * WebGLPathTracer; booth/README.md, "Renderer"), so the app turns it off under WebGL.
+   */
+  readonly clearcoat: boolean;
 }
 
-export const DEFAULT_FLAGS: MaterialFlags = { anisotropy: false };
+export const DEFAULT_FLAGS: MaterialFlags = { anisotropy: false, clearcoat: true };
 
 /**
  * Light absorption distance for transmission families, in model units (meters after the
@@ -72,8 +78,8 @@ export function materialSpec(choice: MaterialChoice, partColor: Rgb, flags: Mate
     color: transmissive ? WHITE : tintColor,
     metalness: pbr.metalness,
     roughness: pbr.roughness,
-    clearcoat: pbr.clearcoat,
-    clearcoatRoughness: pbr.clearcoatRoughness,
+    clearcoat: flags.clearcoat ? pbr.clearcoat : 0,
+    clearcoatRoughness: flags.clearcoat ? pbr.clearcoatRoughness : 0,
     anisotropy: flags.anisotropy ? pbr.anisotropy : 0,
     transmission: pbr.transmission,
     ior: pbr.ior,

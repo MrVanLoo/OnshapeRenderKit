@@ -5,7 +5,8 @@ It makes no network requests after the page loads, and the browser enforces that
 `connect-src 'none'`.
 
 Stack: Vite 8, strict TypeScript, Preact, three.js 0.187.0 (the version three-gpu-pathtracer
-0.0.28 declares as its floor), `WebGLPathTracer` from three-gpu-pathtracer. Every dependency is
+0.0.28 declares as its floor), three-gpu-pathtracer's `WebGPUPathTracer`, with its
+`WebGLPathTracer` as the fallback (ADR 0007; "Renderer" below). Every dependency is
 pinned to an exact version. `jpeg-js` 0.4.4 (pure JavaScript, no dependencies, BSD-3) is a
 build-time dev dependency for the Ultra HDR encoder; it never reaches the page.
 
@@ -68,6 +69,11 @@ Playwright runs the smoke, feature, acceptance and accessibility tests (`e2e/smo
 `single` in Chromium, `webkit-dist` and `webkit-single` in WebKit. Run one
 engine with `--project webkit-dist --project webkit-single` (or `--project dist --project single`).
 `e2e/env-compare.spec.ts` stays Chromium-only.
+
+Playwright's bundled headless Chromium has no WebGPU adapter, so those four projects (and CI)
+test the **WebGL fallback**. A fifth project, `chrome-webgpu`, runs the same tests in Google Chrome
+itself, which has WebGPU on the M5: `pnpm test:e2e --project chrome-webgpu`. It's local only (left
+out when `CI` is set). The renderer test in `e2e/smoke.spec.ts` checks that it really got WebGPU.
 
 **WebKit is not Safari.** Playwright's WebKit is an open-source WebKit build with Playwright's own
 patches, its own release cadence, and a test harness instead of Safari's shell. It catches engine
@@ -220,11 +226,58 @@ the rules. Until then:
 | `src/model/` | GLB loading, parts, part keys, override layering |
 | `src/setup/` | `.renderbooth.json` read, write, and reapply |
 | `src/png/` | PNG `tEXt` chunk writer, a small PNG decoder for checks |
-| `src/render/` | The `WebGLPathTracer` wrapper, progress math, transparent-background composite |
+| `src/render/` | Booth (the renderer), the WebGPU and WebGL tracer backends, progress math, transparent-background composite |
 | `src/scene/` | Environments (Ultra HDR or `.hdr`), backdrop sweep |
 | `scripts/` | Build plugins: wood maps, Ultra HDR encoder |
 | `src/app/` | Preact UI and PNG provenance |
 | `e2e/` | Playwright smoke tests (Chromium and WebKit); GLBs are generated at test time with `@gltf-transform/core` |
+
+## Renderer
+
+ADR 0007: the booth renders with three-gpu-pathtracer's `WebGPUPathTracer` in Chrome and falls
+back to the `WebGLPathTracer` when the browser has no WebGPU adapter. `src/render/backend.ts`
+defines the interface Booth uses and the WebGL backend; `src/render/backend-webgpu.ts` is the
+WebGPU one. Both are bundled up front (no dynamic import), so the multi-file build makes no
+request after load.
+
+- `Booth.create()` probes `navigator.gpu.requestAdapter()` before touching the canvas. With an
+  adapter it starts WebGPU; without one it starts WebGL. If WebGPU fails after claiming the canvas,
+  the app remounts the canvas and starts WebGL (`NeedsFreshCanvas`).
+- The progress bar shows which renderer is running (`data-testid="renderer"`; its tooltip says
+  why WebGL was used). `?renderer=webgl` forces the fallback.
+- WebGPU measures samples asynchronously (`getSampleCountsAsync`, every 200 ms), so the sample
+  count can lag a few frames, and a render may run a few samples past its target.
+- The transparent-background composite reads the tracer's linear image and a rasterized
+  model/ground mask through the backend: synchronously on WebGL, asynchronously on WebGPU.
+- Anisotropy (brushed `al_machined`) is on under WebGPU and off under WebGL, which ignores it.
+  Clearcoat (anodized and painted metal) is on under WebGPU and **off under WebGL** (below).
+  `?anisotropy=` and `?clearcoat=0` or `1` override.
+
+### WebGL fallback: black parts on a cold start (2026-11-28)
+
+Under the WebGL fallback, any part with **clearcoat** rendered solid black on the **first booth
+page after Chrome started** (Bill's RK-01, anodized red, was the first case found). Later pages in
+the same browser rendered it correctly, and WebGPU always does. What was ruled out, testing in real
+Chrome on the M5 with fresh browsers:
+
+- not the GLB: normals agree with the winding on every triangle, the layout matches RK-02 and the
+  Skadis board, and edited copies (no UVs, no normals, 10× scale, half the faces) behave the same;
+- not the environment (Ultra HDR, `.hdr`, or the neutral map), the up-axis turn, tiles, the
+  rasterized preview, parallel shader compile, a throwaway WebGL context or tracer first, or
+  waiting before loading;
+- not a JavaScript race: the booth's calls happen in the same order on cold and warm pages, and
+  the shader sources and GPU limits (16 texture units) are byte-identical;
+- the S8 page renders RK-01 correctly with its own materials.
+
+Bisecting the booth's `MeshPhysicalMaterial` found the trigger: **clearcoat > 0** goes black on a
+cold page; every other property (anisotropy, transmission, attenuation, sheen, emission, wood) is
+fine. The defect is inside three-gpu-pathtracer 0.0.28's `WebGLPathTracer` (which the library
+itself now marks deprecated) and depends on GPU state, consistent with a read of uninitialized GPU
+memory. The fix here: the WebGL fallback renders without clearcoat (`MaterialFlags.clearcoat`).
+Anodized and painted metal lose their thin clear layer only in the fallback.
+
+Still open, smaller: on a cold WebGL page, RK-02's small translucent green sphere (acrylic) renders
+black, though acrylic on RK-01 and on warm pages is fine. WebGPU renders it correctly.
 
 ## Materials
 
@@ -235,15 +288,35 @@ the rules. Until then:
 - Anodized and painted metal get a clearcoat from the library's PBR values.
 - Acrylic and polycarbonate transmit; the tint becomes the attenuation color.
 - Light parts are emissive, with the per-level strength from the library.
-- Anisotropy is off. `?anisotropy=1` turns it on for spike S8; three-gpu-pathtracer 0.0.28's
-  WebGL tracer ignores it either way.
+- Anisotropy gives `al_machined` its brushed look under WebGPU; the WebGL fallback ignores it
+  ("Renderer" above).
 
 ## BVH builds
 
-The path tracer's BVH is built on the main thread for now (Bill's call, pending spike S8). Every
-build goes through `buildPathTracerScene()` in `src/render/bvh.ts`, so a worker can replace it
-there alone. Before a build the booth shows "Preparing model…" and waits for one paint. Builds
-happen when a model loads and when the backdrop or shadow catcher changes or turns with the camera.
+Every build goes through `buildPathTracerScene()` in `src/render/bvh.ts`. Before a build the booth
+shows "Preparing model…" and waits for one paint. Builds happen when a model loads and when the
+backdrop or shadow catcher changes or turns with the camera.
+
+- **WebGPU** builds each mesh's BVH in background workers (`src/render/bvh-worker.ts`, through
+  the tracer's `setBVHWorker` / `setSceneAsync`), and the note shows a percentage. The worker is
+  three-mesh-bvh's own worker script, bundled with Vite's `?worker&inline` and started from a
+  `blob:` URL, so the single-file build stays self-contained and the multi-file build makes no
+  request after load. The CSP allows `worker-src blob:` for it. `?bvhworker=0` builds on the main
+  thread instead, for comparison.
+- **WebGL** (the fallback) still builds on the main thread.
+- Progress is reported in whole percents at most every 200 ms. Reporting every finished mesh
+  re-rendered the app (and its parts list) thousands of times: a 2,000-part model took 126 s to
+  prepare instead of 1.3 s.
+
+Measured in Chrome on the M5 with WebGPU (synthetic models, one mesh per part as Onshape exports):
+
+| Model | Main thread: load to ready / longest freeze | Workers: load to ready / longest freeze |
+| --- | --- | --- |
+| 1M triangles, 2,000 meshes | 1.4 s / 0.77 s | 1.3 s / 0.44 s |
+| 2M triangles, 4,000 meshes | 2.8 s / 1.62 s | 2.7 s / 0.86 s |
+
+The freezes left are the glTF parse (about 160 ms per million triangles) and the tracer's scene
+upload after the BVHs (about 260 ms), which run on the main thread either way.
 
 ## Transparent background
 
@@ -280,6 +353,27 @@ focal length ÷ f-stop, and round bokeh (`apertureBlades` 0). The focus distance
 the straight-line distance from the camera to the clicked point. The tracer's own `focusDistance`
 is measured from where its rays start, on the near clip plane, so the booth subtracts that stretch
 (`tracerFocusDistance` in `src/framing/focus.ts`).
+
+## Render-time estimates
+
+`src/render/progress.ts`. Each quality button shows how long that render should take ("Good 256 ·
+about 1.5 min"), and while rendering the bar and the "time left" follow an estimate, not just the
+sample count.
+
+- **Before a render**, from the preview: it's path traced too, so Booth times it once it reaches
+  its 32 samples (`previewPixelRate`, pixel-samples per second, so it stays valid when the output
+  size changes). WebGPU's speed follows pixel count (the tracer does a fixed amount of work per
+  frame): full-size speed = preview pixel speed ÷ output pixels, within about 6% on RK-01, RK-02,
+  the Skadis board and a 1M-triangle model. The WebGL preview is held to the display's frame rate
+  (15 samples/s), so WebGL estimates use a measured factor of 2.7 and are rougher (about ±30%).
+  Time past 3 minutes is stretched by 1.2 for the fanless Airs slowing down when hot (S8).
+- **During a render**: the speed over the last 10 seconds (`RateWindow`), blended with the
+  pre-render estimate over the first 10 seconds of sampling; start-up before the first sample
+  isn't counted. The bar shows estimated time done ÷ total and never moves backward.
+- Checked in Chrome on the M5 (Good, 1080p): RK-02 on WebGPU estimated "about 1.5 min", took 90 s,
+  and the countdown read 85 s left 3 s in; a 1M-triangle model estimated "about 1.5 min", took
+  102 s, and read 98 s left 4 s in; RK-02 on WebGL estimated "about 50 s" and took 62 s, and the
+  countdown was right within about 10 s.
 
 ## Rendering and saving
 

@@ -111,8 +111,9 @@ model doesn't float. The checkerboard shows where the PNG will be see-through.
 ### Render and save the picture
 
 1. Pick an **Output** size (Slide 16:9 is a good start).
-2. Pick a quality: **Draft** to test, **Good** for most work, **Final** for your best shot.
-3. Click **Render** and wait for the bar to fill.
+2. Pick a quality: **Draft** to test, **Good** for most work, **Final** for your best shot. Each
+   button shows about how long it will take on your computer.
+3. Click **Render** and wait for the bar to fill. The time left is shown next to it.
 4. Click **Save PNG**.
 
 ### Save your setup file

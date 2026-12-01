@@ -77,6 +77,9 @@ bash scripts/where.sh                                                 # environm
 
 ## Decided by Bill
 
+- **BVH builds in background workers under WebGPU** (2026-11-29; S8.md): about half the page freeze
+  on big models, same load time. The WebGL fallback builds on the main thread.
+
 - **The booth renders with WebGPU**, WebGL as the fallback (ADR 0007, 2026-11-28), from S8's
   Chrome run: a responsive page while rendering, faster on big models, anisotropy.
 
@@ -135,7 +138,8 @@ bash scripts/where.sh                                                 # environm
 The full human-only checklist, with links, is in [HUMAN-TODO.md](HUMAN-TODO.md).
 
 - **Spike S8 decisions:** the renderer is decided (WebGPU, ADR 0007). Still Bill's: the
-  targets, material features, glow-only Light parts and the BVH worker, from S8.md.
+  targets, material features and glow-only Light parts, from S8.md. (BVH in workers under
+  WebGPU: decided 2026-11-29.)
 - **FeatureScript:** paste and test on any part per `featurescript/README.md`. The std version is
   pinned at 3132 (ADR 0002, 2026-11-25).
 - **API key:** store it on the M5 with `renderq keys set`. S7 is answered: the key is on Bill's account and
