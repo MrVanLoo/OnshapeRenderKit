@@ -39,7 +39,8 @@ two checkouts can run e2e at the same time.
 ## Development site (GitHub Pages)
 
 `.github/workflows/pages.yml` publishes the booth to <https://mrvanloo.github.io/OnshapeRenderKit/>
-on every push to main, and on demand from the Actions tab (Run workflow). The site has a landing
+on every push to main that changes `booth/`, `shared/` or `pages.yml`, and on demand from the
+Actions tab (Run workflow). The site has a landing
 page that links to the multi-file build (`dist/`) and the single-file build (`booth.html`).
 `scripts/pages-site.mjs` assembles it. Both builds use Vite's relative base (`./`), so they work
 under the `/OnshapeRenderKit/` subpath with the same strict CSP (`connect-src 'none'`) as the

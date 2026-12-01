@@ -2,7 +2,7 @@
 
 ## Dependabot
 
-`.github/dependabot.yml` opens grouped pull requests every Monday for:
+`.github/dependabot.yml` opens grouped pull requests once a month for:
 
 | Ecosystem | Directory | Groups |
 | --- | --- | --- |
@@ -41,7 +41,8 @@ follow the hand-update steps above.
 
 ## Dependency audit in CI
 
-The CI job "Dependency audit (npm + Python)" runs on every pull request and push to main:
+The CI job "Dependency audit (npm + Python)" runs on every pull request and in the weekly Monday
+run on main (see "CI and Actions minutes" below):
 
 - `pnpm audit` for `booth/` and `spikes/s8/`. It prints every advisory, then fails only on
   high or critical advisories in production dependencies (`--prod --audit-level high`).
@@ -57,3 +58,27 @@ and why it doesn't apply to Render Kit before ignoring it (`pip-audit --ignore-v
 
 A new advisory can fail this job on a pull request that changed no dependencies. That's
 intended: it's the earliest warning there is.
+
+## CI and Actions minutes
+
+The repo is private, so CI runs on GitHub's free 3,000 Actions minutes a month. A full CI run
+costs about 65 minutes, mostly the six parallel booth e2e jobs, so `.github/workflows/ci.yml`
+runs only what a change needs (Bill, 2026-11-29):
+
+| Job | Runs on a pull request when it changes | About |
+| --- | --- | --- |
+| Python, dependency audit, change detection | always (the Python tests read `docs/`) | 4 min |
+| Booth unit, builds and six e2e jobs | `booth/`, `shared/`, `ci.yml` | 55 min |
+| S8 page | `spikes/s8/`, `shared/`, `ci.yml` | 1 min |
+| Blender smoke test | `render-queue/`, `shared/`, `ci.yml` | 2 min |
+
+Markdown files (`*.md`) never trigger the booth, S8 or Blender jobs, so a docs-only change costs
+about 4 minutes even when it touches `booth/README.md`. A skipped job counts as passing for the required checks, and the booth check's gate job passes
+when the booth wasn't needed. A new push to a pull request cancels that pull request's earlier
+run. main isn't retested after a merge; a weekly Monday run, and **Actions → CI → Run workflow**,
+run everything. Pages deploys only when `booth/`, `shared/` or `pages.yml` change, and Dependabot
+opens its update PRs monthly.
+
+To keep usage free, Bill has an Actions budget of $0, which stops runs instead of billing when
+the minutes run out. Test locally first and push a pull request once, not in pieces.
+

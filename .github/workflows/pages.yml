@@ -1,7 +1,7 @@
 # Development site on GitHub Pages (docs/plan.md, "Hosting and privacy"; booth/README.md,
 # "Development site (GitHub Pages)").
 #
-# Every push to main builds the booth and publishes it to
+# Every push to main that changes the booth (booth/, shared/, this file) builds it and publishes it to
 # https://<owner>.github.io/OnshapeRenderKit/ : a landing page, dist/ and booth.html.
 # This is the ASSET-LESS build (CI has no assets-cache/): neutral environment, flat wood tints.
 # For development only. The school blocks GitHub Pages for students; they use billvanloo.com.
@@ -12,6 +12,11 @@ name: Pages (development site)
 on:
   push:
     branches: [main]
+    # Only when the site could change, to save Actions minutes (docs-only merges skip it).
+    paths:
+      - "booth/**"
+      - "shared/**"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:

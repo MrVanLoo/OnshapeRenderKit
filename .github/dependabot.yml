@@ -1,4 +1,7 @@
 # Dependabot version updates. See docs/dependencies.md for how these PRs are handled.
+# Monthly, not weekly, to stay inside GitHub's free Actions minutes: each update PR runs CI.
+# Advisories between updates are caught by CI's dependency audit, which runs on every pull request
+# and in the weekly run on main.
 # Pinned items (three, @types/three, three-gpu-pathtracer, three-mesh-bvh >= 0.10, Blender)
 # are updated by hand, never by Dependabot.
 version: 2
@@ -6,8 +9,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 5
     commit-message:
       prefix: "deps(actions)"
@@ -21,8 +23,7 @@ updates:
       - /booth
       - /spikes/s8
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 5
     commit-message:
       prefix: "deps(npm)"
@@ -46,8 +47,7 @@ updates:
   - package-ecosystem: uv
     directory: /render-queue
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 5
     commit-message:
       prefix: "deps(python)"
