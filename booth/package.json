@@ -23,16 +23,16 @@
     "xatlas-web": "0.1.0"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
+    "@axe-core/playwright": "4.14.1",
     "@gltf-transform/core": "4.5.1",
     "@playwright/test": "1.65.1",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "@types/three": "0.187.0",
     "jpeg-js": "0.4.4",
     "typescript": "7.0.2",
-    "vite": "8.3.8",
+    "vite": "8.4.0",
     "vite-plugin-singlefile": "2.3.4",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   },
   "pnpm": {
     "overrides": {
