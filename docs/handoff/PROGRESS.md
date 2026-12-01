@@ -1,8 +1,8 @@
 # Build progress (local M5 sessions)
 
 Updated 2026-11-26. Repo: `MrVanLoo/OnshapeRenderKit` (private).
-Everything below was built without the fixture models. Nothing has been tested in Onshape or in
-real Safari yet. Zero Onshape API or MCP calls so far. The one real Onshape GLB seen so far is
+Everything below was built without the fixture models. Students use Chrome only for now (ADR 0006,
+2026-11-28). Zero Onshape API or MCP calls so far. The one real Onshape GLB seen so far is
 Bill's IKEA Skadis board (S1 early evidence, not committed). Bill's to-dos are in [HUMAN-TODO.md](HUMAN-TODO.md).
 
 ## On `main` (PRs #2, #4, #6–#26, #28–#46)
@@ -77,6 +77,11 @@ bash scripts/where.sh                                                 # environm
 
 ## Decided by Bill
 
+- **The booth renders with WebGPU**, WebGL as the fallback (ADR 0007, 2026-11-28), from S8's
+  Chrome run: a responsive page while rendering, faster on big models, anisotropy.
+
+- **Chrome only, for now** (ADR 0006, 2026-11-28): students use Chrome by default; Safari is dropped.
+
 - **Colors are read raw** (`colorEncoding: srgb-in-linear`, ADR 0005, 2026-11-28): Onshape writes
   8-bit sRGB into `baseColorFactor`. Onshape's default part color 157, 207, 237 is reserved.
 
@@ -103,7 +108,7 @@ bash scripts/where.sh                                                 # environm
 ## Merged 2026-11-26 and 27
 
 - **#34, Dependabot:** Preact 11, TypeScript 7 and @types/node 26. Two type fixes. E2e passed in
-  Chromium and WebKit, and the single file grew by 77 bytes. Check in real Safari that switching
+  Chromium and WebKit, and the single file grew by 77 bytes. Check in Chrome that switching
   models still frees the renderer, because Preact 11 defers effect cleanup.
 - **#39, S1 color encoding:** one switch, `paletteRules.colorEncoding` in `materials.json`
   (`linear` today, `srgb-in-linear` if Onshape writes raw sRGB). Both resolvers are tested in
@@ -129,9 +134,8 @@ bash scripts/where.sh                                                 # environm
 
 The full human-only checklist, with links, is in [HUMAN-TODO.md](HUMAN-TODO.md).
 
-- **Spike S8 on Bill's M5** (no student M4 available): open `spikes/s8/dist-single/s8.html`, follow
-  `spikes/s8/README.md` in Safari and then Chrome, and record the raw numbers in
-  `docs/spikes/S8.md`, which converts them to M4 estimates.
+- **Spike S8 decisions:** the renderer is decided (WebGPU, ADR 0007). Still Bill's: the
+  targets, material features, glow-only Light parts and the BVH worker, from S8.md.
 - **FeatureScript:** paste and test on any part per `featurescript/README.md`. The std version is
   pinned at 3132 (ADR 0002, 2026-11-25).
 - **API key:** store it on the M5 with `renderq keys set`. S7 is answered: the key is on Bill's account and

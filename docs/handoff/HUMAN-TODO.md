@@ -1,13 +1,13 @@
 # What waits on a human
 
 Updated 2026-11-28. These are the Render Kit tasks Claude can't do: they need Onshape's UI,
-a Mac browser, real Safari, GitHub settings, Bill's accounts, or Bill's decision. Everything else is
+a Mac browser, a by-hand check in Chrome, GitHub settings, Bill's accounts, or Bill's decision. Everything else is
 built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 
 ## Checklist
 
 **Can do now (no fixtures needed)**
-- [ ] 1. [Run spike S8 on your M5](#1-run-spike-s8-on-your-m5) (scaled to a student M4)
+- [ ] 1. [Make the S8 decisions](#1-run-spike-s8-on-your-m5) (Chrome run done 2026-11-28; Safari dropped, ADR 0006)
 - [ ] 2. [Paste-test Render Prep](#2-paste-test-render-prep) (std version pinned: 3132; paste the current files)
 - [ ] 3. [Store the API key in the Keychain](#3-store-the-api-key-in-the-keychain) (S7 answered)
 - [x] 4. [Protect `main` on GitHub](#4-protect-main-on-github) (done 2026-11-25; optional: also require the dependency audit)
@@ -21,7 +21,7 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 - [ ] 10. [Decide on Onshape delivery (spike S6)](#10-decide-on-onshape-delivery-spike-s6)
 
 **Before students use it**
-- [ ] 11. [Check the booth in real Safari](#11-check-the-booth-in-real-safari) (now with your RK-01 and RK-02 exports)
+- [ ] 11. [Check the booth by hand in Chrome](#11-check-the-booth-in-real-safari) (now with your RK-01 and RK-02 exports)
 - [ ] 12. [Build the booth release and upload it to billvanloo.com](#12-build-the-booth-release-and-upload-it-to-billvanloocom)
 - [ ] 13. [Confirm how Schoology's bulk download lays out files](#13-confirm-how-schoologys-bulk-download-lays-out-files)
 
@@ -39,14 +39,23 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 
 ## 1. Run spike S8 on your M5
 
-- No student M4 is available, so run it on your M5 MacBook Air. Build the page with
-  `pnpm -C spikes/s8 build` and open `spikes/s8/dist-single/s8.html`. Plug in the charger, turn
-  Low Power Mode off, and quit other heavy apps.
-- Follow the run sheet in [spikes/s8/README.md](../../spikes/s8/README.md), first in Safari and
-  then in Chrome, and fill in the tables in [docs/spikes/S8.md](../spikes/S8.md).
-- Record the raw M5 numbers, and give Claude the downloaded `s8-results-*.json` files. Claude
-  converts them to M4 estimates with the factors in S8.md (GPU × 1.4, CPU × 1.15, 20% margin).
-  The results decide whether the booth's BVH build moves to a worker.
+- **Chrome is done (2026-11-28):** Claude ran it in your Chrome. The results and M4 estimates
+  are in [S8.md](../spikes/S8.md), "Chrome results and M4 estimates". In short, WebGPU keeps the
+  page smooth while WebGL makes it lag, and WebGPU is faster on big models.
+- **Safari is dropped for now** ([ADR 0006](../adr/0006-chrome-only-for-now.md)): students
+  use Chrome, so the Chrome run is the whole spike.
+- **Decided: WebGPU** for the booth, with WebGL as the fallback
+  ([ADR 0007](../adr/0007-booth-renderer-webgpu.md), 2026-11-28).
+- **Left: the other decisions** in S8.md's "Decisions": the revised targets, the material
+  features, glow-only Light parts, and whether the BVH build moves to a worker.
+- **Optional extras that would sharpen them**, in Chrome with `spikes/s8/dist-single/s8.html`
+  (already built with the fix from the Chrome run; don't rebuild on `main` until the S8 PR
+  merges):
+  - drop `fixtures/glb/RK-02_medium_zup.glb` onto the page and run it to 256 with WebGL and
+    WebGPU ("Good quality under 3 minutes" on the real fixture);
+  - on the 1M run with WebGL, try **Advanced → tiles 2** and **3**: does the page stay
+    responsive, and how much slower is it?
+  - save the Light (High) PNG and say whether it sparkles.
 - If you know whether the student Airs have an 8-core or 10-core GPU, say so; it changes the GPU
   factor.
 
@@ -175,21 +184,21 @@ approval, then reopen the ruleset; it starts enforcing on its own.
 - After S6 reports, decide whether `--deliver` ships in v1 (open item in
   [docs/plan.md](../plan.md), "Still open"). It needs your go-ahead, like any live call.
 
-## 11. Check the booth in real Safari
+## 11. Check the booth by hand in Chrome
 
-- CI runs the booth tests in Playwright's WebKit, but that isn't Safari. Open the booth in
-  Safari on a Mac: load a GLB, change materials, render, save the PNG and setup file, then reload
+- CI runs the booth tests in Playwright's headless Chromium on Linux, with software WebGL. Open
+  the booth in Chrome on a Mac, with its real GPU: load a GLB, change materials, render, save the PNG and setup file, then reload
   the setup. Use your real exports: `fixtures/glb/RK-01_medium_zup.glb` and
   `RK-02_medium_zup.glb`, and the Skadis board.
-- Things that changed since you last looked, worth a check in Safari and Chrome:
+- Things that changed since you last looked, worth a check:
   - RK-01 should resolve to anodized red by "palette match", and the Skadis board should stand
     upright on **Up axis → Auto** (ADR 0004, 0005). The GitHub Pages copy updates when #47 merges.
   - The **Model → Up axis** menu: its popup, the keyboard, and how VoiceOver reads the labels.
   - Loading one model after another, or reloading the setup, a few times in a row: Preact 11
     (#34) changed when cleanup runs, so watch for the renderer slowing down or the page getting
     heavier.
-- Students use Safari and Chrome on M4 MacBook Airs, so no booth change is done until both pass
-  (CLAUDE.md).
+- Students use Chrome on M4 MacBook Airs, so no booth change is done until it passes in Chrome
+  (CLAUDE.md; Safari dropped for now, [ADR 0006](../adr/0006-chrome-only-for-now.md)).
 
 ## 12. Build the booth release and upload it to billvanloo.com
 

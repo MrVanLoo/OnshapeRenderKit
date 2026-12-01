@@ -1,5 +1,8 @@
 # Spike S8: path tracing on a student M4 MacBook Air
 
+**Safari is dropped for now (ADR 0006): students use Chrome.** The Chrome run is done
+(docs/spikes/S8.md). The Safari steps below are kept in case Safari support comes back.
+
 A throwaway prototype page that measures how fast `three-gpu-pathtracer` runs in Safari and
 Chrome on a student M4 MacBook Air, before the real fixture models exist. Results go into
 [`docs/spikes/S8.md`](../../docs/spikes/S8.md). Nothing here ships in the booth.
