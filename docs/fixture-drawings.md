@@ -35,7 +35,21 @@ S6's blue is 32, 82, 192, not the 40, 90, 200 in earlier drafts. That earlier va
 
 ## RK-03 Face appearances
 
-![RK-03 layout, top view](drawings/rk03-layout.svg)
+![RK-03 in front, top, right and isometric views](drawings/rk03-layout.svg)
+
+Four separate parts in one Part Studio, in a row along X, each resting on the Top plane with its
+front face on the Front plane:
+
+| Part | X (left to right) | Y (front to back) | Z (height) |
+| --- | --- | --- | --- |
+| A | 0 to 50 | 0 to 50 | 0 to 50 |
+| B | 80 to 130 | 0 to 50 | 0 to 50 |
+| C | 160 to 220 | 0 to 60 | 0 to 4 |
+| D | 250 to 300 | 0 to 50 | 0 to 50 |
+
+One way to build it: sketch the four rectangles on the Top plane with their front edges on the
+X axis (the Front plane), then extrude A, B and D 50 mm and C 4 mm as **New** parts, so each is
+its own part. D can wait until after Phase 2.
 
 | Part | Size | Part appearance | Face appearance | Opacity |
 | --- | --- | --- | --- | --- |
