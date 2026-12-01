@@ -66,6 +66,23 @@ Set face appearances by selecting the face and using Edit appearance. Part D tes
 
 ![RK-04 assembly layout, top view](drawings/rk04-assembly.svg)
 
+![RK-04 assembly in front, top, right and isometric views](drawings/rk04-views.svg)
+
+Where everything sits in the finished assembly, in mm from the base plate's front-left-bottom
+corner (Z from the bottom of the base):
+
+| Item | X | Y | Z |
+| --- | --- | --- | --- |
+| Base plate (160 × 100 × 8) | 0 to 160 | 0 to 100 | 0 to 8 |
+| Standoffs (Ø10 × 20), on the Ø5.5 holes | centers 20, 50, 80, 110 | center 20 | 8 to 28 |
+| Pin (Ø8 × 30), in the Ø8 hole | center 130 | center 70 | 0 to 30 |
+| Arm (120 × 20 × 6), turned 30° from +X about the pin | pivot end at 130 | pivot end at 70 | 8 to 14 |
+| Hub (Ø24 × 12), on the arm, around the pin | center 130 | center 70 | 14 to 26 |
+| M5 × 25 screw, from below into the first standoff | center 20 | center 20 | head below the base |
+
+The arm overhangs the base: its far end reaches about X 227, Y 130. The pin stands 4 mm above
+the hub.
+
 Build it in two documents:
 
 1. **RK-04 linked parts.** One Part Studio with the standoff. Save a version named `fixture-v1`.
