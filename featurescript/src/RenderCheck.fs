@@ -33,7 +33,8 @@ export const renderCheck = defineFeature(function(context is Context, id is Id, 
  */
 export function runRenderCheck(context is Context, id is Id, checkColors is boolean) returns map
 {
-    // VERIFY: qAllSolidBodies() returns every solid part (not sketches, surfaces, or construction).
+    // CONFIRMED in Onshape 2026-12-09 (std 3132, MCP paste test): qAllSolidBodies() counts plain solid parts.
+    // VERIFY: whether it also returns mesh or in-context bodies (not tested).
     // If it also returns mesh or in-context bodies students can't tag, switch to qAllModifiableSolidBodies().
     const allParts = qAllSolidBodies();
     const tagged = qHasAttribute(allParts, RENDER_KIT_ATTRIBUTE);
@@ -61,7 +62,7 @@ export function runRenderCheck(context is Context, id is Id, checkColors is bool
         mismatched = checkPaletteMismatches(context, tagged);
         if (size(mismatched) > 0)
         {
-            // VERIFY: DebugColor.MAGENTA exists (RED is the documented default).
+            // CONFIRMED in Onshape 2026-12-09 (std 3132, MCP paste test): DebugColor.MAGENTA exists.
             addDebugEntities(context, qUnion(mismatched), DebugColor.MAGENTA);
             reportFeatureWarning(context, id, toString(size(mismatched)) ~ " tagged parts no longer show their render color. " ~
                         "Reset the part's appearance in the Parts list, or run Render Material again.");
@@ -90,14 +91,15 @@ export function checkPaletteMismatches(context is Context, tagged is Query) retu
     var out = [];
     for (var part in evaluateQuery(context, tagged))
     {
-        // VERIFY: getAttribute(context, { "entity", "name" }) returns the map setAttribute stored.
+        // CONFIRMED in Onshape 2026-12-09 (std 3132, MCP paste test): getAttribute returns the map setAttribute stored.
         const tag = getAttribute(context, { "entity" : part, "name" : RENDER_KIT_ATTRIBUTE });
         if (tag == undefined || tag.key == undefined)
             continue;
         const expected = RENDER_PALETTE[tag.key];
         if (expected == undefined)
             continue; // plastic_satin keeps the part's own color, or the tag is from an older library
-        // VERIFY (S5): getProperty reads APPEARANCE as a Color map { red, green, blue, alpha } in 0..1.
+        // CONFIRMED in Onshape 2026-12-09 (std 3132, MCP paste test): getProperty reads APPEARANCE as { red, green, blue, alpha } in 0..1,
+        // and it sees a later feature's setProperty. VERIFY (S3): whether it sees a Parts-list appearance.
         const current = try silent(getProperty(context, { "entity" : part, "propertyType" : PropertyType.APPEARANCE }));
         if (current == undefined)
             continue;

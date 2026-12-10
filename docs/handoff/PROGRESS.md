@@ -14,8 +14,8 @@ Bill's IKEA Skadis board (S1 early evidence, not committed). Bill's to-dos are i
   nested and rotated meshes, and the booth and the queue both pass them. This fixed the queue's
   oversized box for rotated parts.
 - **Render Prep FeatureScript drafts (#2, #25):** Material, Request and Check, plus the RK-02
-  fixture features. The std version is pinned at 3132 (ADR 0002). 24 `// VERIFY:` comments mark
-  std-library calls to check in the paste test.
+  fixture features. The std version is pinned at 3132 (ADR 0002). Tested through the FeatureScript MCP
+  on 2026-12-09: everything compiles and runs, one Render Request bug fixed; the UI checks are left.
 - **Render queue (#4, #8, #10, #11, #13, #15, #16, #20, #21, #23):**
   - the GLB road, plus OnshapeClient with the API ledger and cap
   - Blender 5.2 LTS pin (ADR 0003) and a Linux CPU smoke test in CI

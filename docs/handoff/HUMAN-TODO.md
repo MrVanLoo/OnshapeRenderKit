@@ -8,7 +8,7 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 
 **Can do now (no fixtures needed)**
 - [ ] 1. [Make the S8 decisions](#1-run-spike-s8-on-your-m5) (Chrome run done 2026-11-28; Safari dropped, ADR 0006)
-- [ ] 2. [Paste-test Render Prep](#2-paste-test-render-prep) (std version pinned: 3132; paste the current files)
+- [ ] 2. [Paste-test Render Prep](#2-paste-test-render-prep) (logic tested through the MCP 2026-12-09; the UI checks are left)
 - [ ] 3. [Store the API key in the Keychain](#3-store-the-api-key-in-the-keychain) (S7 answered)
 - [x] 4. [Protect `main` on GitHub](#4-protect-main-on-github) (done 2026-11-25; optional: also require the dependency audit)
 - [ ] 5. [Run spike S3: which appearance wins](#5-run-spike-s3-which-appearance-wins)
@@ -64,6 +64,25 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 
 - Done 2026-11-25: the std version is pinned at **3132**
   ([ADR 0002](../adr/0002-featurescript-std-version.md)), and every `.fs` file carries it.
+- **Done 2026-12-09 through the FeatureScript MCP (6 calls):** all three features compile and run on
+  std 3132. On test parts, Render Material sets the exact palette color, the Onshape material and
+  density, and one `renderKit` tag; a later Render Material wins; Plastic, satin keeps the part's
+  color; acrylic is see-through (alpha stored as 127/255). Render Check counts untagged parts and its
+  color check catches a part whose color changed later. Render Request stores its settings map and
+  refuses a second one. **One bug fixed:** `getVariable(context, name, undefined)` throws when the
+  variable is missing, so every first Render Request failed; it now uses `try silent(getVariable(...))`.
+- **To try it now:** the Fixtures document has a Feature Studio, "Render Prep (paste test)", with the
+  library and all three features in one studio (the MCP can't set up cross-studio imports). Its
+  features show in the Custom features menu of any Part Studio in that document.
+- **Left for you, in the Onshape UI** (the MCP can't see the UI):
+  - the feature list names: `Render: Aluminum, anodized red (3 parts)` and `Render Request #3`;
+  - only solid parts can be picked; the Color and Brightness boxes appear for the right families;
+    Render Request's two-button rows;
+  - Render Check's red highlight while its dialog is open;
+  - a hand-set appearance in the Parts list over a Render Material part (spike S3);
+  - export a Render Material part to GLB and load it in the booth: it should resolve by "palette
+    match";
+  - the real paste per the README into separate Feature Studios, which also checks `export import`.
 - Paste the Render Prep features onto any part using the steps in
   [featurescript/README.md](../../featurescript/README.md). Paste the files as they are on `main`
   now: the generated `RenderKitMaterials.fs` changed on 2026-11-28 (only its embedded
@@ -71,8 +90,8 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 - Since S2 has shown exact colors survive export, a Render Material part exported as a GLB should
   now resolve in the booth by "palette match". That's a good end-to-end check to add: apply
   Render Material to RK-01, export Medium, load it in the booth.
-- 24 `// VERIFY:` comments mark std-library calls that only Onshape can confirm. Note any errors
-  for Claude.
+- The `// VERIFY:` comments left in `featurescript/src` are the UI checks above, `export import`, and
+  the GLB round trip; the rest are now `CONFIRMED`.
 
 ## 3. Store the API key in the Keychain
 
