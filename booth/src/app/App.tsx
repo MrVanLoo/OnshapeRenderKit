@@ -121,6 +121,7 @@ export function App(): JSX.Element {
           setBuildProgress(null);
         },
         onBuildProgress: setBuildProgress,
+        onFailure: setError,
         onEnvironment: (info) => {
           setEnvNote(info.note);
           setEnvEncoding(info.encoding);
@@ -569,11 +570,11 @@ export function App(): JSX.Element {
                     Stop
                   </button>
                 ) : (
-                  <button type="button" class="primary" onClick={startRender} disabled={!model}>
+                  <button type="button" class="primary" onClick={startRender} disabled={!model || status?.failed}>
                     Render
                   </button>
                 )}
-                <button type="button" onClick={savePng} disabled={!model || !rendering}>
+                <button type="button" onClick={savePng} disabled={!model || !rendering || status?.failed}>
                   Save PNG
                 </button>
               </div>

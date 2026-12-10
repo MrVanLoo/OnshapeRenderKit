@@ -33,6 +33,7 @@ import { environment as envPreset } from '../presets/presets';
 import { cachedEnvironment, loadEnvironment, neutralEnvironment, type LoadedEnvironment } from '../scene/environment';
 import { sweepDims, sweepProfile } from '../scene/sweep';
 import type { EnvironmentState } from '../setup/renderbooth';
+import { failureMessage, type BoothFailure } from './failure';
 import { compositeShadowCatcher, maskCoverage, unshadowedFloorLuminance, upwardIrradiance, type CompositeStats } from './transparent';
 
 const DEG = Math.PI / 180;
@@ -58,6 +59,8 @@ export interface BoothStatus {
   readonly previewPixelRate: number | null;
   /** Output pixels (width × height) of the final render. */
   readonly outputPixels: number;
+  /** Rendering this model failed (BoothCallbacks.onFailure said why); tracing has stopped. */
+  readonly failed: boolean;
 }
 
 /** How the saved PNG's background was made, for provenance. */
@@ -82,6 +85,11 @@ export interface BoothCallbacks {
   readonly onBuildProgress?: (fraction: number) => void;
   /** Called when the environment in use changes (Ultra HDR maps decode asynchronously). */
   readonly onEnvironment?: (env: LoadedEnvironment) => void;
+  /**
+   * Called once when rendering the current model fails (render/failure.ts), with the message to
+   * show. The booth stops tracing until another model loads, or for good if the GPU is lost.
+   */
+  readonly onFailure?: (message: string) => void;
 }
 
 /** While not in a final render, sample at this fraction of the output size and stop early. */
@@ -112,7 +120,13 @@ export class Booth {
       const probe = await probeWebGPU();
       if (probe.available) {
         try {
-          return { booth: new Booth(canvas, await createWebGPUBackend(canvas), callbacks), fallbackReason: null };
+          // The backend reports GPU failures before the booth exists only if init itself fails,
+          // which throws anyway; afterwards they go to the booth.
+          let report: (f: BoothFailure) => void = () => undefined;
+          const backend = await createWebGPUBackend(canvas, (f) => report(f));
+          const booth = new Booth(canvas, backend, callbacks);
+          report = (f) => booth.fail(f);
+          return { booth, fallbackReason: null };
         } catch (e) {
           throw new NeedsFreshCanvas(`WebGPU failed to start (${String(e)})`);
         }
@@ -157,6 +171,9 @@ export class Booth {
   private readonly onPreparing: (preparing: boolean) => void;
   private readonly onBuildProgress: (fraction: number) => void;
   private readonly onEnvironment: (env: LoadedEnvironment) => void;
+  private readonly onFailure: (message: string) => void;
+  /** Set by fail(): the loop stops tracing. A new model clears it, unless the GPU was lost. */
+  private failed: BoothFailure | null = null;
 
   private constructor(
     readonly canvas: HTMLCanvasElement,
@@ -166,6 +183,9 @@ export class Booth {
     this.onPreparing = callbacks.onPreparing ?? (() => undefined);
     this.onBuildProgress = callbacks.onBuildProgress ?? (() => undefined);
     this.onEnvironment = callbacks.onEnvironment ?? (() => undefined);
+    this.onFailure = callbacks.onFailure ?? (() => undefined);
+    // The WebGL fallback's equivalent of a lost WebGPU device.
+    canvas.addEventListener('webglcontextlost', () => this.fail({ kind: 'device-lost', detail: 'the WebGL context was lost' }));
     this.tracer = backend;
     // The framing's 36 mm sensor across the long side, so the tracer's focal length (and with it
     // the depth-of-field aperture, focal length / f-stop) is the one the student picked.
@@ -185,7 +205,18 @@ export class Booth {
     this.updateCamera();
   }
 
+  /**
+   * Rendering the current model failed: stop tracing and tell the app, once. WebGPU reports one
+   * bad buffer as a stream of errors, one per frame, so later reports are ignored.
+   */
+  fail(f: BoothFailure): void {
+    if (this.disposed || this.failed?.kind === 'device-lost' || (this.failed && f.kind !== 'device-lost')) return;
+    this.failed = f;
+    this.onFailure(failureMessage(f, this.model?.triangles ?? null));
+  }
+
   setModel(model: LoadedModel | null): void {
+    if (this.failed?.kind !== 'device-lost') this.failed = null;
     if (this.model) {
       this.stage.remove(this.model.root);
       // A new load (another GLB, or the same one turned to a new up axis) replaces every mesh.
@@ -290,7 +321,7 @@ export class Booth {
   }
 
   status(): BoothStatus {
-    return { samples: this.tracer.samples, target: this.target, elapsedMs: performance.now() - this.startedAt, rendering: this.rendering, preparing: this.buildPending, focusDistanceM: this.focusDistance(), renderer: this.tracer.kind, firstSampleMs: this.firstSampleAt === null ? null : this.firstSampleAt - this.startedAt, previewRate: this.previewRate, previewPixelRate: this.previewPixelRate, outputPixels: this.width * this.height };
+    return { samples: this.tracer.samples, target: this.target, elapsedMs: performance.now() - this.startedAt, rendering: this.rendering, preparing: this.buildPending, focusDistanceM: this.focusDistance(), renderer: this.tracer.kind, firstSampleMs: this.firstSampleAt === null ? null : this.firstSampleAt - this.startedAt, previewRate: this.previewRate, previewPixelRate: this.previewPixelRate, outputPixels: this.width * this.height, failed: this.failed !== null };
   }
 
   environmentInfo(): LoadedEnvironment | null {
@@ -427,6 +458,9 @@ export class Booth {
           };
           await buildPathTracerScene(this.tracer, this.scene, this.camera, report);
         }
+      } catch (e) {
+        this.buildRequested = false;
+        this.fail({ kind: 'build', detail: e instanceof Error ? e.message : String(e) });
       } finally {
         this.buildPending = false;
         this.restart();
@@ -449,6 +483,7 @@ export class Booth {
     if (this.disposed) return;
     this.frame = requestAnimationFrame(this.loop);
     if (this.buildPending) return; // the tracer's scene is out of date until the build lands
+    if (this.failed) return; // tracing again would only repeat the GPU's errors
     const save = this.pendingSave;
     if (this.tracer.samples < this.target || save) this.tracer.renderSample(this.tracer.samples >= this.target);
     this.measure();

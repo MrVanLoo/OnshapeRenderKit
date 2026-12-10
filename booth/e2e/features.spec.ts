@@ -1,7 +1,7 @@
 // Transparent background, depth of field, and the Ultra HDR environments. Full-size renders need a
 // real GPU, so the render-and-save parts run locally only (like the PNG test in smoke.spec.ts).
 // BOOTH_E2E_OUT=/some/dir also copies the saved PNGs there to look at.
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { decodePng, type DecodedPng } from '../src/png/png-decode';
 import { readTextChunks } from '../src/png/png-text';
 import { alphaCounts } from '../src/render/transparent';
-import { dofModel, smokeModel, woodModel, yUpExportModel } from './make-glb';
+import { bigModel, dofModel, smokeModel, woodModel, yUpExportModel } from './make-glb';
 
 const assets = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets-cache', 'booth');
 const haveHdri = existsSync(join(assets, 'hdri_studio_soft.hdr'));
@@ -19,7 +19,7 @@ interface Watch {
   pageErrors: string[];
 }
 
-async function open(page: Page): Promise<Watch> {
+async function open(page: Page, query = ''): Promise<Watch> {
   const w: Watch = { afterLoad: [], pageErrors: [] };
   let loaded = false;
   page.on('load', () => {
@@ -31,7 +31,7 @@ async function open(page: Page): Promise<Watch> {
   page.on('pageerror', (e) => w.pageErrors.push(String(e)));
   const url = test.info().project.use.baseURL;
   if (!url) throw new Error('project has no baseURL');
-  await page.goto(url);
+  await page.goto(url + query);
   await page.waitForLoadState('load');
   return w;
 }
@@ -216,6 +216,34 @@ test('up axis: auto stands a Y-up export up and says how to undo it (ADR 0008)',
   await page.getByLabel(/^Up axis/).selectOption('+Z');
   await expect(stats).toHaveAttribute('data-size', '100,130,100');
   expect(w.pageErrors).toEqual([]);
+});
+
+test('a model too big for the GPU says so, and the next model renders', async ({ page }) => {
+  // ?gpulimits=default keeps WebGPU's 128 MiB binding limit, so this 3.48 million triangle model
+  // fails the way Bill's 3.4 million triangle export did before the booth asked for the adapter's
+  // limits (2.66 million still fits under the default).
+  const w = await open(page, '?gpulimits=default');
+  const renderer = page.getByTestId('renderer');
+  await expect(renderer).toHaveAttribute('data-renderer', /webgpu|webgl/);
+  test.skip((await renderer.getAttribute('data-renderer')) !== 'webgpu', 'needs WebGPU: pnpm test:e2e --project chrome-webgpu');
+  test.setTimeout(240_000);
+  // Playwright passes buffers over 50 MB only as files.
+  const big = test.info().outputPath('big.glb');
+  writeFileSync(big, await bigModel(3_480_000, 1700));
+  await page.getByTestId('file-input').setInputFiles(big);
+  await expect(page.getByTestId('part-row')).toHaveCount(1700);
+  const error = page.getByTestId('error');
+  await expect(error).toContainText("The booth couldn't render this model (3,481,600 triangles)");
+  await expect(error).toContainText('re-export the GLB from Onshape at Coarse');
+  await expect(page.getByRole('button', { name: 'Render', exact: true })).toBeDisabled();
+
+  // Loading another model clears the failure and traces again.
+  await load(page, await smokeModel(), 'smoke.glb', 4);
+  await expect(error).toHaveCount(0);
+  await expect.poll(() => samples(page), { timeout: 60_000 }).toBeGreaterThan(0);
+  await expect(page.getByRole('button', { name: 'Render', exact: true })).toBeEnabled();
+  expect(w.pageErrors).toEqual([]);
+  expect(w.afterLoad).toEqual([]);
 });
 
 test('depth of field: click focuses on the model, settings reach the PNG and the setup file', async ({ page }) => {
