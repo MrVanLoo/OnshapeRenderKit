@@ -156,6 +156,9 @@ def validate_spec(spec: JobSpec, presets: Presets) -> None:
         presets.view(v)
     if spec.camera and spec.camera.view:
         presets.view(spec.camera.view)
+    if spec.named_views and spec.up_axis not in ("auto", "+Z"):
+        # Named view angles are in Onshape's own Z-up frame; a turned model would no longer match them.
+        raise ValueError("named views need the model's up axis left on auto (Z up)")
     presets.environment(spec.environment)
     out = presets.output(spec.output)
     if "queue" not in out.consumers or out.turntable or out.ci:

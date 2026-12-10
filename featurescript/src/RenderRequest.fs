@@ -14,6 +14,8 @@ import(path : "REPLACE_WITH_RenderCheck_ELEMENT", version : "REPLACE_WITH_Render
 export const RENDER_REQUEST_VARIABLE = "renderKit_request";
 export const RENDER_REQUEST_SCHEMA_VERSION = 1;
 
+/** Most named views one Render Request may ask for. Each one is one more Blender render. */
+export const MAX_NAMED_VIEWS = 6;
 export enum RenderTarget
 {
     annotation { "Name" : "This Part Studio" }
@@ -130,6 +132,18 @@ export const renderRequest = defineFeature(function(context is Context, id is Id
         definition.viewIso is boolean;
         annotation { "Name" : "Back three-quarter view", "Default" : false }
         definition.viewBackThreeQuarter is boolean;
+
+        // Onshape's Named views (the view cube menu, "Named views"). FeatureScript can't read them, so the
+        // student types each name and the queue looks it up with one API call (docs/plan.md, "Render Request").
+        // VERIFY (in the UI): "Item name" labels the + button, and "Item label template" titles each row.
+        annotation { "Name" : "Named views", "Item name" : "named view", "Item label template" : "#viewName" }
+        definition.namedViews is array;
+        for (var namedView in definition.namedViews)
+        {
+            annotation { "Name" : "Named view", "Default" : "" }
+            namedView.viewName is string;
+        }
+
         annotation { "Name" : "Turntable video", "Default" : false }
         definition.turntable is boolean;
 
@@ -163,8 +177,26 @@ export const renderRequest = defineFeature(function(context is Context, id is Id
             if (definition[pair[1]] == true)
                 views = append(views, pair[0]);
         }
-        if (size(views) == 0 && definition.turntable != true)
-            throw regenError("Pick at least one view or the turntable.", ["viewHero", "turntable"]);
+
+        // Names as typed, trimmed at the ends. The queue matches them to the document's named views (exactly,
+        // else ignoring case and extra spaces) and stops with the list of real names if one is missing.
+        // VERIFY (in the UI): "namedViews[i].viewName" highlights that row's field.
+        var namedViews = [];
+        const rows = definition.namedViews == undefined ? [] : definition.namedViews;
+        if (size(rows) > MAX_NAMED_VIEWS)
+            throw regenError("Pick at most " ~ MAX_NAMED_VIEWS ~ " named views.", ["namedViews"]);
+        for (var i = 0; i < size(rows); i += 1)
+        {
+            const name = trimNamedView(rows[i].viewName);
+            if (name == "")
+                throw regenError("Type the named view's name, or delete the empty row.", ["namedViews[" ~ i ~ "].viewName"]);
+            if (isIn(name, namedViews))
+                throw regenError("\"" ~ name ~ "\" is in the list twice.", ["namedViews[" ~ i ~ "].viewName"]);
+            namedViews = append(namedViews, name);
+        }
+
+        if (size(views) == 0 && size(namedViews) == 0 && definition.turntable != true)
+            throw regenError("Pick at least one view, a named view, or the turntable.", ["viewHero", "namedViews", "turntable"]);
 
         var target = { "kind" : "partStudio" };
         if (definition.target == RenderTarget.ASSEMBLY)
@@ -179,6 +211,8 @@ export const renderRequest = defineFeature(function(context is Context, id is Id
                 "schemaVersion" : RENDER_REQUEST_SCHEMA_VERSION,
                 "target" : target,
                 "views" : views,
+                // Added after schema 1 shipped; a reader that predates it just ignores the key.
+                "namedViews" : namedViews,
                 "turntable" : definition.turntable == true,
                 "environment" : ENVIRONMENT_IDS[definition.environment],
                 "output" : OUTPUT_IDS[definition.output],
@@ -197,10 +231,20 @@ export const renderRequest = defineFeature(function(context is Context, id is Id
     }, {
         "target" : RenderTarget.PART_STUDIO,
         "viewHero" : true, "viewFront" : false, "viewRight" : false, "viewTop" : false,
-        "viewIso" : false, "viewBackThreeQuarter" : false, "turntable" : false,
+        "viewIso" : false, "viewBackThreeQuarter" : false, "namedViews" : [], "turntable" : false,
         "environment" : RenderEnvironment.STUDIO_WHITE,
         "output" : RenderOutput.SLIDE_16X9,
         "background" : RenderBackground.WHITE,
         "requestNumber" : 1,
         "note" : ""
     });
+
+/** A named view name without leading or trailing spaces; undefined becomes "". */
+function trimNamedView(name) returns string
+{
+    if (name == undefined)
+        return "";
+    // VERIFY: match() (Java regex) returns { hasMatch, captures } with captures[0] the whole match.
+    const found = match(name, "^\\s*(.*?)\\s*$");
+    return found.hasMatch ? found.captures[1] : name;
+}

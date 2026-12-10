@@ -315,7 +315,8 @@ If a later Render Material feature touches the same part, the later one wins. Th
 
 - **Target.** Either this Part Studio, or an assembly named in a string field.
 - **Views.** One boolean per view preset, plus one for a turntable.
-- **Environment, output, and background.** Enums. Background is the sweep or transparent.
+- **Named views.** A list of up to six Onshape named views, typed by name. FeatureScript can't read named views, so the map only carries the names; the queue reads the element's named views with one more GET (`/api/partstudios|assemblies/d/{did}/e/{eid}/namedViews`) and renders each as a camera angle. See `render-queue/src/renderq/onshape/namedviews.py`.
+- **Environment, output, and background.** Enums. Background is white (the default, ADR 0009), the sweep, or transparent.
 - **Request number.** An integer the student bumps to ask for a re-render.
 - **Note.** A string.
 
@@ -386,7 +387,7 @@ Performance targets on an M4 Air, to be confirmed or revised in S8 (measured on 
 
 ### Hosting and privacy
 
-- **Static build.** `dist/` deploys to two places. CI publishes every merge to GitHub Pages for development and testing. Students need a billvanloo.com subpath, because the school network blocks GitHub Pages for them. For now Bill builds the release zip on the M5 with `scripts/release-booth.sh`, which embeds the HDRIs and wood, and uploads it to the site by hand. A `booth-v*` tag also builds an asset-less fallback zip in GitHub Actions (`release.yml`). The site is on DreamHost today and will move to its own Cloudflare account. Automated deploys wait until that move, and until a student release is actually needed. The booth page must not load the portfolio site's shared scripts, such as analytics, or it breaks the no-network rule.
+- **Static build.** `dist/` deploys to two places. CI publishes every merge to GitHub Pages for development and testing. Students need a billvanloo.com subpath, because the school network blocks GitHub Pages for them. For now Bill builds the release zip on the M5 with `scripts/release-booth.sh`, which embeds the HDRIs and wood, and uploads it to the site by hand. A `booth-v*` tag also builds an asset-less fallback zip in GitHub Actions (`release.yml`). The site is on DreamHost today and will move to its own Cloudflare account. Automated deploys wait until that move, and until a student release is actually needed. The booth page must not load the portfolio site's shared scripts, such as analytics, or it breaks the no-network rule. The live booth is at https://billvanloo.com/util/renderkit/booth/. Cloudflare, which proxies the site, injects its Web Analytics beacon into HTML pages, so the booth folder carries an `.htaccess` with `Header set Cache-Control "no-transform"` to turn that off.
 - **Single-file build.** `dist-single/booth.html` inlines everything for offline use. It must stay under 15 MB, which also lets it be published as a Claude artifact if Bill wants that.
 - **Network lockdown.** A CSP meta tag with `connect-src 'none'` makes "no network" something the browser enforces, not just a promise.
 - **Browsers.** Test in Chrome on macOS, the students' default browser. Safari is dropped for now (ADR 0006).

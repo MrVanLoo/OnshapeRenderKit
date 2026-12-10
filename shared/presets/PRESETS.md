@@ -29,6 +29,14 @@ The camera direction (from the model toward the camera) is
 d = ( sin(az) * cos(el),  -cos(az) * cos(el),  sin(el) )
 ```
 
+## Onshape named views
+
+A Render Request can also name Onshape named views (queue only; a GLB has none, so the booth
+doesn't offer them). The queue turns each one's view matrix into an azimuth and elevation in this
+frame and uses the default view's focal length and margin, so a named view sets where the camera
+looks from, and framing stays the math below. Its roll, zoom, pan and projection are not kept.
+`render-queue/src/renderq/onshape/namedviews.py` has the details.
+
 ## Framing
 
 Framing is math, not left to each renderer.

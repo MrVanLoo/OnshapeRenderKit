@@ -54,7 +54,7 @@ If the booth says your model has more than 2 million triangles, export again at 
 
 ## 3. Render in the Render Booth
 
-Open the booth at **TODO: billvanloo.com booth link**. (GitHub Pages is blocked at school, so
+Open the booth at **https://billvanloo.com/util/renderkit/booth/**. (GitHub Pages is blocked at school, so
 use this link, not a github.io one.) The booth runs on your laptop. Your files never leave it.
 
 ### Load your model

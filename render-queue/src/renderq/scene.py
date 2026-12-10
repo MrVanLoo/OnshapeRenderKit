@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from renderq.config import Config
-from renderq.models import JobSpec
+from renderq.models import JobSpec, NamedViewAngles
+from renderq.onshape.namedviews import named_view_ids
 from renderq.presets import Presets, View, asset_cache_path, load_manifest
 
 RUN_PRESETS = ("ci", "tiny")
@@ -26,7 +27,27 @@ def _view_dict(v: View) -> dict[str, Any]:
     }
 
 
-def resolve_views(spec: JobSpec, presets: Presets, view_ids: list[str]) -> list[dict[str, Any]]:
+def _named_view_dicts(named: list[NamedViewAngles], presets: Presets, taken: list[str]) -> list[dict[str, Any]]:
+    """Onshape named views as view dicts: their angles, the default preset's lens and margin."""
+    base = presets.view(presets.default_view)
+    ids = named_view_ids([n.name for n in named], taken)
+    return [
+        {
+            "id": vid,
+            "label": n.name,
+            "azimuthDeg": n.azimuth_deg,
+            "elevationDeg": n.elevation_deg,
+            "focalLengthMm": base.focal_length_mm,
+            "margin": base.margin,
+            "namedView": n.name,
+        }
+        for vid, n in zip(ids, named, strict=True)
+    ]
+
+
+def resolve_views(
+    spec: JobSpec, presets: Presets, view_ids: list[str], named: list[NamedViewAngles] | None = None
+) -> list[dict[str, Any]]:
     views = [_view_dict(presets.view(v)) for v in view_ids]
     cam = spec.camera
     if cam is not None and views:
@@ -47,6 +68,8 @@ def resolve_views(spec: JobSpec, presets: Presets, view_ids: list[str]) -> list[
         if v["id"] not in seen:
             seen.add(v["id"])
             out.append(v)
+    # After the sidecar camera, which only ever changes a preset view.
+    out += _named_view_dicts(named or [], presets, [v["id"] for v in out])
     return out
 
 
@@ -139,6 +162,12 @@ class RenderPlan:
     """None means the job's own device (spec.device, else config.device)."""
     turntable: dict[str, Any] | None
     """Turntable settings (its camera view is filled in by build_blender_job), or None."""
+    named_views: list[NamedViewAngles] = field(default_factory=list)
+    """Onshape named views rendered after view_ids. The CI preset renders none."""
+
+    @property
+    def view_count(self) -> int:
+        return len(self.view_ids) + len(self.named_views)
 
 
 def render_plan(spec: JobSpec, presets: Presets, run_preset: str | None = None) -> RenderPlan:
@@ -160,6 +189,7 @@ def render_plan(spec: JobSpec, presets: Presets, run_preset: str | None = None) 
         denoise=True,
         device=None,
         turntable=None,
+        named_views=list(spec.named_views),
     )
     if spec.turntable:
         tt = presets.turntable
@@ -206,7 +236,7 @@ def build_blender_job(
     view_ids = plan.view_ids
     turntable = plan.turntable
 
-    views = resolve_views(spec, presets, view_ids)
+    views = resolve_views(spec, presets, view_ids, plan.named_views)
     if turntable is not None:
         turntable["view"] = views[0] if views else _view_dict(presets.view(presets.default_view))
 

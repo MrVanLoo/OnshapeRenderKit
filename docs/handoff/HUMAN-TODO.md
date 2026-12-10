@@ -1,6 +1,6 @@
 # What waits on a human
 
-Updated 2026-11-28. These are the Render Kit tasks Claude can't do: they need Onshape's UI,
+Updated 2026-12-10. These are the Render Kit tasks Claude can't do: they need Onshape's UI,
 a Mac browser, a by-hand check in Chrome, GitHub settings, Bill's accounts, or Bill's decision. Everything else is
 built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 
@@ -22,7 +22,7 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 
 **Before students use it**
 - [ ] 11. [Check the booth by hand in Chrome](#11-check-the-booth-in-real-safari) (now with your RK-01 and RK-02 exports)
-- [ ] 12. [Build the booth release and upload it to billvanloo.com](#12-build-the-booth-release-and-upload-it-to-billvanloocom)
+- [x] 12. [Build the booth release and upload it to billvanloo.com](#12-build-the-booth-release-and-upload-it-to-billvanloocom)
 - [ ] 13. [Confirm how Schoology's bulk download lays out files](#13-confirm-how-schoologys-bulk-download-lays-out-files)
 
 **Decisions**
@@ -239,6 +239,14 @@ approval, then reopen the ruleset; it starts enforcing on its own.
   to the booth folder; `booth.html` is the single-file copy for offline use.
 - Upload it to billvanloo.com by hand (DreamHost for now). Then put the booth URL into the
   [student handout](../rollout/student-handout.md), replacing its TODO.
+- **Done 2026-12-10.** Bill uploaded the 0.1.0 release (built from main at fe2ee0c) to
+  https://billvanloo.com/util/renderkit/booth/, and the handout links it. Cloudflare was adding
+  its Web Analytics beacon to the page. The CSP blocked it, but the page still tried to load it,
+  so the booth folder also holds an `.htaccess` that sets `Cache-Control: no-transform`, which
+  stops the injection. Claude checked the live page in Chrome: WebGPU starts, the Ultra HDR
+  environment loads, and only the page, its JS and its CSS load. Keep the `.htaccess` when you
+  upload a new release. Still open: loading it on a student Mac on the school network (plan.md,
+  Component B).
 
 ## 13. Confirm how Schoology's bulk download lays out files
 

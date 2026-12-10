@@ -32,6 +32,11 @@ assets embedded, checks the 15 MB limit and `connect-src 'none'`, and writes
 `booth-v<version>` tag runs `.github/workflows/release.yml`, which attaches an asset-less fallback
 zip (`render-booth-<version>-no-assets.zip`) to a GitHub Release, since CI has no assets-cache.
 
+The student booth lives at https://billvanloo.com/util/renderkit/booth/. Upload the contents of
+`dist/` there (`index.html` and `assets/`), not `booth.html`. Keep the folder's `.htaccess`, which
+holds `Header set Cache-Control "no-transform"`: without it Cloudflare injects its Web Analytics
+beacon into the page. The CSP blocks the beacon, but it still shows as a console error.
+
 `pnpm -C booth test:e2e` takes `BOOTH_E2E_SAMPLES=64` (samples for the transparent and depth-of-field
 renders, default 32) and `BOOTH_E2E_OUT=/dir` (copies the saved PNGs there). `e2e/env-compare.spec.ts`
 is opt-in; its header has the commands. `BOOTH_E2E_PORT=4391` moves the preview server off 4317, so
@@ -49,8 +54,7 @@ billvanloo.com release. It is the asset-less build, because CI has no assets-cac
 environment and flat wood tints.
 
 It's for development only. The school network blocks GitHub Pages for students, so they use the
-booth on billvanloo.com. The repo is private, but on GitHub Pro a Pages site from a private repo is
-publicly visible to anyone with the URL. That's acceptable here because the booth holds no student
+booth on billvanloo.com. The repo and its Pages site are public. That's acceptable here because the booth holds no student
 data: student GLBs open from disk and stay in the browser.
 
 To turn it on (once):
