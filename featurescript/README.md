@@ -14,7 +14,13 @@ Onshape, so everything here is a draft until Bill pastes it into a Feature Studi
 | `dev/S5Probe.fs` | Spike S5's evaluation lambda. Never pasted: `spikes/s5/run_s5.py` POSTs it through `OnshapeClient` (`docs/spikes/S5.md`). Starts with `// rk-eval-lambda`, so the lint expects no header or imports |
 | `tools/lint_fs.py` | Static checks: headers, brackets, enum values, imports, preset ids. Not a substitute for Onshape |
 
-Every guess about the std library is marked `// VERIFY:`. Run `grep -rn "VERIFY" featurescript/src featurescript/dev`
+**Tested through the FeatureScript MCP on 2026-12-09** (std 3132): all three features compile and their
+logic runs correctly on test parts, and one bug was fixed (Render Request's `getVariable` default). Checks
+that passed are now marked `// CONFIRMED`; what's left needs the Onshape UI (feature names, parameter
+visibility, highlights), the cross-studio `export import`, or a GLB export. See docs/handoff/HUMAN-TODO.md,
+item 2.
+
+Every remaining guess about the std library is marked `// VERIFY:`. Run `grep -rn "VERIFY" featurescript/src featurescript/dev`
 for the list to check during the first paste session.
 
 ## The std version (pinned)

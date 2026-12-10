@@ -532,7 +532,7 @@ export const RENDER_FAMILIES = {
  * Conditional tint and level parameters for Render Material. Call it from the precondition after
  * definition.family. Each enum gets one parameter, shown only for the families that use it.
  */
-// VERIFY: annotated parameters inside an exported predicate called from a precondition (std does this).
+// CONFIRMED in Onshape 2026-12-09 (std 3132): annotated parameters inside an exported predicate called from a precondition.
 export predicate renderTintParameters(definition is map)
 {
     if (definition.family == RenderFamily.AL_ANODIZED)

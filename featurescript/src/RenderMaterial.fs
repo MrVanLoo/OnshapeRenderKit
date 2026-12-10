@@ -25,7 +25,7 @@ annotation { "Feature Type Name" : "Render Material",
 export const renderMaterial = defineFeature(function(context is Context, id is Id, definition is map)
     precondition
     {
-        // VERIFY: Filter expression for solid parts.
+        // CONFIRMED 2026-12-09: compiles. VERIFY (in the UI): only solid parts can be picked.
         annotation { "Name" : "Parts", "Filter" : EntityType.BODY && BodyType.SOLID }
         definition.parts is Query;
 
@@ -42,7 +42,8 @@ export const renderMaterial = defineFeature(function(context is Context, id is I
         const result = applyRenderMaterial(context, definition);
         const count = result.count;
         const noun = count == 1 ? " part)" : " parts)";
-        // VERIFY: setFeatureComputedParameter with a string value feeds "#rkName" in the template.
+        // CONFIRMED 2026-12-09: setFeatureComputedParameter with a string value runs without error.
+    // VERIFY (in the UI): it feeds "#rkName" in the feature list name.
         setFeatureComputedParameter(context, id, {
                     "name" : "rkName",
                     "value" : result.choice.displayName ~ " (" ~ toString(count) ~ noun
@@ -117,8 +118,9 @@ export function renderChoice(definition is map) returns map
 export function renderChoiceColor(choice is map) returns Color
 {
     // Onshape colors are 0..1. The palette is 8-bit sRGB, so divide by 255.
-    // VERIFY: color(r, g, b, a) and that Onshape stores it so the GLB round-trips to the same 8-bit
-    // value (spike S2 / acceptance: RK-02 GLB through the resolver vectors).
+    // CONFIRMED 2026-12-09: getProperty reads back the exact 8-bit color; alpha 0.5 is stored as 127/255.
+    // VERIFY: a GLB export of a Render Material part carries the same 8-bit value (S2 showed it for
+    // hand-set colors).
     return color(choice.rgb[0] / 255, choice.rgb[1] / 255, choice.rgb[2] / 255, choice.alpha);
 }
 
@@ -131,7 +133,7 @@ export function applyRenderMaterial(context is Context, definition is map) retur
 {
     const choice = renderChoice(definition);
 
-    // VERIFY: qEntityFilter + qBodyType keep only solid part bodies from the selection.
+    // CONFIRMED in Onshape 2026-12-09 (std 3132, MCP paste test): qEntityFilter + qBodyType keep the solid parts; an empty selection throws.
     const parts = qBodyType(qEntityFilter(definition.parts, EntityType.BODY), BodyType.SOLID);
     const count = size(evaluateQuery(context, parts));
     if (count == 0)
@@ -140,7 +142,7 @@ export function applyRenderMaterial(context is Context, definition is map) retur
     // 1. Appearance: the exact palette color. Families that keep the part's color leave it alone.
     if (!choice.usesPartColor)
     {
-        // VERIFY: setProperty keys entities/propertyType/value and PropertyType.APPEARANCE with a Color.
+        // CONFIRMED in Onshape 2026-12-09 (std 3132, MCP paste test): setProperty with PropertyType.APPEARANCE and a Color.
         // Spike S3: a hand-set appearance in the Parts list may override this; Render Check flags that.
         setProperty(context, {
                     "entities" : parts,
@@ -152,7 +154,7 @@ export function applyRenderMaterial(context is Context, definition is map) retur
     // 2. Onshape material, so mass properties are right. Density is ValueWithUnits (g/cm^3).
     if (definition.setMaterial != false)
     {
-        // VERIFY: material(name is string, density is ValueWithUnits) and PropertyType.MATERIAL.
+        // CONFIRMED in Onshape 2026-12-09 (std 3132, MCP paste test): material(name, density) and PropertyType.MATERIAL (Brass reads back 8500 kg/m^3).
         // The names are unverified guesses until spike S5 (materials.json "verified": false).
         setProperty(context, {
                     "entities" : parts,
@@ -163,7 +165,7 @@ export function applyRenderMaterial(context is Context, definition is map) retur
 
     // 3. The render tag. Setting an attribute by name replaces an earlier one with that name, so a
     // later Render Material wins. undefined map values (tint/level for some families) are dropped.
-    // VERIFY: setAttribute with "name" replaces rather than adds a second attribute of that name.
+    // CONFIRMED in Onshape 2026-12-09 (std 3132, MCP paste test): setAttribute with "name" replaces; a part tagged twice has one attribute.
     setAttribute(context, {
                 "entities" : parts,
                 "name" : RENDER_KIT_ATTRIBUTE,

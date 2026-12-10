@@ -88,7 +88,7 @@ const VIEW_PARAMS = [
         ["back_three_quarter", "viewBackThreeQuarter"]
     ];
 
-// VERIFY: IntegerBoundSpec literal form { (unitless) : [min, default, max] } (copied from std valueBounds.fs).
+// CONFIRMED in Onshape 2026-12-09 (std 3132, MCP paste test): the IntegerBoundSpec literal form.
 const REQUEST_NUMBER_BOUNDS = { (unitless) : [1, 1, 9999] } as IntegerBoundSpec;
 
 /**
@@ -102,7 +102,7 @@ annotation { "Feature Type Name" : "Render Request",
 export const renderRequest = defineFeature(function(context is Context, id is Id, definition is map)
     precondition
     {
-        // VERIFY: UIHint.HORIZONTAL_ENUM shows a two-value enum as buttons.
+        // CONFIRMED 2026-12-09: compiles. VERIFY (in the UI): HORIZONTAL_ENUM shows a two-value enum as buttons.
         annotation { "Name" : "Render", "UIHint" : UIHint.HORIZONTAL_ENUM }
         definition.target is RenderTarget;
 
@@ -140,14 +140,15 @@ export const renderRequest = defineFeature(function(context is Context, id is Id
         annotation { "Name" : "Request number" }
         isInteger(definition.requestNumber, REQUEST_NUMBER_BOUNDS);
 
-        // VERIFY: a string parameter with "Default" : "" is allowed (empty default).
+        // CONFIRMED in Onshape 2026-12-09 (std 3132, MCP paste test): an empty string default is allowed.
         annotation { "Name" : "Note for your teacher", "Default" : "" }
         definition.note is string;
     }
     {
         // Two Render Requests in one Part Studio: the second one sees the first one's variable.
-        // getVariable(context, name, defaultValue) is documented in the FsDoc context module.
-        if (getVariable(context, RENDER_REQUEST_VARIABLE, undefined) != undefined)
+        // FIXED 2026-12-09: getVariable(context, name, undefined) throws VARIABLE_NOT_FOUND when the
+        // variable is missing (undefined isn't taken as a default), which broke every first Render Request.
+        if (try silent(getVariable(context, RENDER_REQUEST_VARIABLE)) != undefined)
             throw regenError("This Part Studio already has a Render Request. Delete or suppress the other one.");
 
         var views = [];
@@ -180,7 +181,8 @@ export const renderRequest = defineFeature(function(context is Context, id is Id
                 "note" : definition.note == undefined ? "" : definition.note
             };
 
-        // VERIFY (S5): a variable can hold a nested map and a FeatureScript evaluation can read it back.
+        // CONFIRMED 2026-12-09: a variable holds the nested map and getVariable reads it back in the same
+        // Part Studio. VERIFY (S5): a FeatureScript evaluation through the API reads it too.
         // If not, the queue reads these parameters through the Features API instead (one more call).
         setVariable(context, RENDER_REQUEST_VARIABLE, request);
 
