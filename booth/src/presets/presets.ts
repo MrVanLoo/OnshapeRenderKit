@@ -29,12 +29,38 @@ export interface QualityPreset {
   readonly samples: number;
 }
 
+/**
+ * A directional light on top of the environment (a sun in Blender). `strength` is its irradiance
+ * (three.js light intensity, Blender sun Strength). It shines from `azimuthDeg` relative to the
+ * camera (0 = from the camera, 90 = the camera's right, 315 = 45° to its left) and
+ * `elevationDeg` above the floor (PRESETS.md, Lighting).
+ */
+export interface KeyLightState {
+  readonly enabled: boolean;
+  readonly strength: number;
+  readonly azimuthDeg: number;
+  readonly elevationDeg: number;
+}
+
+export interface SliderRange {
+  readonly min: number;
+  readonly max: number;
+  readonly step?: number;
+}
+
+/** The lighting sliders' ranges. The queue clamps sidecar values to the same ones. */
+export interface LightingLimits {
+  readonly intensityEv: SliderRange;
+  readonly keyLight: { readonly strength: SliderRange; readonly elevationDeg: SliderRange };
+}
+
 export interface EnvironmentPreset {
   readonly id: string;
   readonly label: string;
   readonly hdri: string;
   readonly rotationDeg: number;
   readonly exposureEv: number;
+  readonly keyLight: KeyLightState;
   readonly backdrop: { readonly enabled: boolean; readonly rgb: Rgb; readonly roughness: number };
   readonly shadowCatcher: boolean;
 }
@@ -59,6 +85,7 @@ export const ENVIRONMENTS: readonly EnvironmentPreset[] = environmentsJson.envir
   backdrop: { ...e.backdrop, rgb: toRgb(e.backdrop.rgb) },
 }));
 export const DEFAULT_ENVIRONMENT: string = environmentsJson.default;
+export const LIGHTING: LightingLimits = environmentsJson.lighting;
 
 export const LOOK: LookPreset = lookJson;
 

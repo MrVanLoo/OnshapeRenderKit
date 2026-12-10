@@ -6,6 +6,7 @@ import {
   BufferGeometry,
   Color,
   DataTexture,
+  DirectionalLight,
   DoubleSide,
   Float32BufferAttribute,
   Group,
@@ -29,7 +30,8 @@ import { DEFAULT_DOF, focusCosine, resolveFocusDistance, tracerFocusDistance, ty
 import type { Rgb } from '../generated/materials';
 import { buildMaterial, type MaterialSpec } from '../materials/physical';
 import type { LoadedModel } from '../model/load';
-import { environment as envPreset } from '../presets/presets';
+import { environment as envPreset, type KeyLightState } from '../presets/presets';
+import { keyLightWorldAzimuth, lightDirection } from '../scene/lighting';
 import { cachedEnvironment, loadEnvironment, neutralEnvironment, type LoadedEnvironment } from '../scene/environment';
 import { sweepDims, sweepProfile } from '../scene/sweep';
 import type { EnvironmentState } from '../setup/renderbooth';
@@ -142,6 +144,8 @@ export class Booth {
   private readonly stage = new Group();
   private model: LoadedModel | null = null;
   private sweep: Mesh | null = null;
+  /** The key light (scene/lighting.ts). In the scene only while it's on. */
+  private readonly key = new DirectionalLight(0xffffff, 0);
   private catcher: Mesh | null = null;
   private sweepYawDeg = 0;
   private box: Box3Like = { min: [-0.05, -0.05, 0], max: [0.05, 0.05, 0.1] };
@@ -271,6 +275,7 @@ export class Booth {
       }
     }
     this.applyEnvironmentTexture();
+    this.applyKeyLight(state, prev);
     this.scene.environmentRotation.set(0, state.rotationDeg * DEG, 0);
     this.scene.backgroundRotation.set(0, state.rotationDeg * DEG, 0);
 
@@ -292,9 +297,11 @@ export class Booth {
 
   /** Camera change. The sweep follows the camera azimuth only when `commit` is true. */
   setCamera(cam: CameraParams & { readonly dof?: DofState }, commit = true): void {
+    const turned = cam.azimuthDeg !== this.cam.azimuthDeg;
     this.cam = cam;
     this.dof = cam.dof ?? DEFAULT_DOF;
     this.updateCamera();
+    if (turned && this.env && this.key.parent) this.aimKeyLight(this.env.keyLight);
     if (commit && Math.abs(cam.azimuthDeg - this.sweepYawDeg) > 0.5 && this.sweep) this.rebuildStage();
     this.tracer.updateCamera();
     this.restart();
@@ -357,13 +364,42 @@ export class Booth {
     const env = this.env;
     const info = this.envInfo;
     if (!env || !info) return;
-    const intensity = 2 ** envPreset(env.id).exposureEv;
+    const intensity = 2 ** (envPreset(env.id).exposureEv + env.intensityEv);
     this.scene.environment = info.texture;
     // Transparent: camera rays that miss everything write alpha 0. The environment still lights
     // the model and shows in its reflections.
     this.scene.background = env.background === 'transparent' ? null : info.texture;
     this.scene.environmentIntensity = intensity;
     this.scene.backgroundIntensity = intensity;
+  }
+
+  /** Adds, moves or removes the key light. A directional light: only its direction matters. */
+  private applyKeyLight(state: EnvironmentState, prev: EnvironmentState | null): void {
+    const k = state.keyLight;
+    const on = k.enabled && k.strength > 0;
+    const p = prev?.keyLight;
+    const wasOn = this.key.parent !== null;
+    if (wasOn === on && p && p.strength === k.strength && p.azimuthDeg === k.azimuthDeg && p.elevationDeg === k.elevationDeg) return;
+    this.key.intensity = k.strength;
+    if (on && !wasOn) this.scene.add(this.key, this.key.target);
+    if (!on && wasOn) this.scene.remove(this.key, this.key.target);
+    this.aimKeyLight(k);
+  }
+
+  private aimKeyLight(k: KeyLightState): void {
+    const az = keyLightWorldAzimuth(k.azimuthDeg, this.cam.azimuthDeg);
+    const [x, y, z] = presetToThree(lightDirection(az, k.elevationDeg));
+    this.key.position.set(x * 10, y * 10, z * 10);
+    this.key.target.position.set(0, 0, 0);
+    this.key.updateMatrixWorld();
+    this.key.target.updateMatrixWorld();
+    this.tracer.updateLights();
+  }
+
+  /** The key light's irradiance on the floor, for the transparent composite. */
+  private keyFloorIrradiance(): number {
+    const k = this.env?.keyLight;
+    return k && k.enabled ? k.strength * Math.sin((k.elevationDeg * Math.PI) / 180) : 0;
   }
 
   private restart(): void {
@@ -567,7 +603,7 @@ export class Booth {
       this.irradianceCache.set(tex, e);
     }
     const albedo = srgbColor(env.backdrop.rgb);
-    const unshadowed = unshadowedFloorLuminance(e, [albedo.r, albedo.g, albedo.b], this.scene.environmentIntensity);
+    const unshadowed = unshadowedFloorLuminance(e, [albedo.r, albedo.g, albedo.b], this.scene.environmentIntensity, this.keyFloorIrradiance());
     const mask = await maskP;
     return { linear, mask, factor: MASK_SUPERSAMPLE, width: this.width, height: this.height, unshadowed };
   }

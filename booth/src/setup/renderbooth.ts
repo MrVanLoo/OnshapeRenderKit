@@ -1,7 +1,8 @@
 // .renderbooth.json: a student's saved setup (docs/plan.md, Component B, "Save the setup").
 // After a design change the student re-exports the GLB, loads it with this file, and the booth
 // reapplies everything by part key.
-import { DEFAULT_ENVIRONMENT, DEFAULT_OUTPUT, DEFAULT_VIEW, ENVIRONMENTS, OUTPUTS, QUALITIES, VIEWS, view } from '../presets/presets';
+import { DEFAULT_ENVIRONMENT, DEFAULT_OUTPUT, DEFAULT_VIEW, ENVIRONMENTS, OUTPUTS, QUALITIES, VIEWS, view, type KeyLightState } from '../presets/presets';
+import { resolveLighting } from '../scene/lighting';
 import type { Rgb } from '../generated/materials';
 import { normalizeChoice, rgbHex, type MaterialChoice } from '../materials/library';
 import type { Overrides, PartInfo } from '../model/parts';
@@ -40,6 +41,13 @@ export interface CameraState {
 export interface EnvironmentState {
   readonly id: string;
   readonly rotationDeg: number;
+  /**
+   * Environment light in stops, on top of the preset's exposure. Files saved before it existed
+   * read as 0. Older booths ignore it, so the schema version stays 2.
+   */
+  readonly intensityEv: number;
+  /** The key light. Files saved before it existed get the environment preset's. */
+  readonly keyLight: KeyLightState;
   readonly backdrop: { readonly enabled: boolean; readonly rgb: Rgb };
   /** Sweep mode: a ground plane that catches shadows when the backdrop is off (preset default). */
   readonly shadowCatcher: boolean;
@@ -97,7 +105,7 @@ export function defaultCamera(viewId = DEFAULT_VIEW): CameraState {
 export function defaultEnvironment(id = DEFAULT_ENVIRONMENT): EnvironmentState {
   const e = ENVIRONMENTS.find((x) => x.id === id) ?? ENVIRONMENTS[0];
   if (!e) throw new Error('no environment presets');
-  return { id: e.id, rotationDeg: e.rotationDeg, backdrop: { enabled: e.backdrop.enabled, rgb: e.backdrop.rgb }, shadowCatcher: e.shadowCatcher, groundShadow: true, background: 'sweep' };
+  return { id: e.id, rotationDeg: e.rotationDeg, intensityEv: 0, keyLight: e.keyLight, backdrop: { enabled: e.backdrop.enabled, rgb: e.backdrop.rgb }, shadowCatcher: e.shadowCatcher, groundShadow: true, background: 'sweep' };
 }
 
 export function defaultSceneState(): SceneState {
@@ -256,6 +264,7 @@ export function parse(text: string): ParseResult {
       environment = {
         id: e.id,
         rotationDeg: num(e.rotationDeg) ? e.rotationDeg : preset.rotationDeg,
+        ...resolveLighting({ envId: e.id, intensityEv: e.intensityEv, keyLight: e.keyLight }),
         backdrop: {
           enabled: typeof bd.enabled === 'boolean' ? bd.enabled : preset.backdrop.enabled,
           rgb: parseRgb(bd.rgb) ?? preset.backdrop.rgb,

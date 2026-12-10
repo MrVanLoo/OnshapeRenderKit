@@ -7,11 +7,12 @@ import { hexRgb, rgbHex, type MaterialChoice } from '../materials/library';
 import { DEFAULT_FLAGS, materialSpec, type MaterialFlags, type MaterialSpec } from '../materials/physical';
 import { loadGlb, type LoadedModel } from '../model/load';
 import { TRIANGLE_WARNING, effectiveChoice, type Overrides, type PartInfo } from '../model/parts';
-import { ENVIRONMENTS, OUTPUTS, QUALITIES, VIEWS, output as outputPreset, quality as qualityPreset } from '../presets/presets';
+import { ENVIRONMENTS, LIGHTING, OUTPUTS, QUALITIES, VIEWS, output as outputPreset, quality as qualityPreset } from '../presets/presets';
 import type { RendererKind } from '../render/backend';
 import { Booth, NeedsFreshCanvas, type BoothStatus } from '../render/booth';
 import { RateWindow, estimateRenderSeconds, formatEstimate, formatSeconds, predictedRate, progress } from '../render/progress';
 import { hdriAvailable, type EnvEncoding } from '../scene/environment';
+import { keyLightSide } from '../scene/lighting';
 import { defaultCamera, defaultEnvironment, defaultSceneState, parse, reapplyReport, serialize, setupFileName, type CameraState, type EnvironmentState, type OutputState } from '../setup/renderbooth';
 import { AUTO_Y_UP_NOTE, UP_AXES, UP_AXIS_LABELS, isUpAxis, type UpAxis } from '../glb/up-axis';
 import { PartList } from './PartList';
@@ -436,7 +437,7 @@ export function App(): JSX.Element {
             }}
           />
         </label>
-        <button type="button" onClick={saveSetup} disabled={!model}>
+        <button type="button" onClick={saveSetup} disabled={!model} title="Saves your materials, camera, lighting and scene as a .renderbooth.json named after your GLB. Turn it in with the GLB.">
           Save setup
         </button>
         <span class="muted">v{BOOTH_VERSION} · nothing leaves this computer</span>
@@ -578,6 +579,20 @@ export function App(): JSX.Element {
                   Save PNG
                 </button>
               </div>
+              <details class="handoff" data-testid="handoff">
+                <summary>Turning it in: how your final render is made</summary>
+                <ol class="small">
+                  <li>
+                    Click <strong>Save setup</strong>. It saves <code>{glbName ? setupFileName(glbName, '') : 'Lastname-Project.renderbooth.json'}</code>, named after your GLB, with your materials, camera, lighting and scene.
+                  </li>
+                  <li>
+                    Turn in <strong>both</strong> files: the <code>.glb</code> and the <code>.renderbooth.json</code>. Don't rename either one: matching names are how the render queue pairs them.
+                  </li>
+                  <li>
+                    Your teacher's render queue renders them in Blender with the same settings, for a sharper, more realistic final still, a contact sheet and a turntable video. The PNG you save here is your own preview.
+                  </li>
+                </ol>
+              </details>
             </fieldset>
 
             <fieldset>
@@ -661,10 +676,6 @@ export function App(): JSX.Element {
                 {envEncoding === 'ultrahdr' ? 'Ultra HDR environment' : envEncoding === 'hdr' ? 'Radiance HDR environment' : 'Neutral environment'}
               </p>
               <label>
-                Rotate environment {env.rotationDeg}°
-                <input type="range" min={0} max={359} step={1} aria-valuetext={`${env.rotationDeg} degrees`} value={env.rotationDeg} onInput={(e) => setEnv({ ...env, rotationDeg: Number(e.currentTarget.value) })} />
-              </label>
-              <label>
                 Background
                 <select
                   data-testid="background"
@@ -723,6 +734,73 @@ export function App(): JSX.Element {
                 {transparent ? 'Keep the ground shadow' : 'Shadow catcher'}
               </label>
             </fieldset>
+
+            <fieldset data-testid="lighting">
+              <legend>Lighting</legend>
+              <label>
+                Environment light {formatEv(env.intensityEv)}
+                <input
+                  type="range"
+                  data-testid="env-light"
+                  min={LIGHTING.intensityEv.min}
+                  max={LIGHTING.intensityEv.max}
+                  step={LIGHTING.intensityEv.step ?? 0.25}
+                  aria-valuetext={`${formatEv(env.intensityEv)}`}
+                  value={env.intensityEv}
+                  onInput={(e) => setEnv({ ...env, intensityEv: Number(e.currentTarget.value) })}
+                />
+              </label>
+              <label>
+                Turn environment {env.rotationDeg}°
+                <input type="range" min={0} max={359} step={1} aria-valuetext={`${env.rotationDeg} degrees`} value={env.rotationDeg} onInput={(e) => setEnv({ ...env, rotationDeg: Number(e.currentTarget.value) })} />
+              </label>
+              <label class="check">
+                <input type="checkbox" data-testid="key-light" checked={env.keyLight.enabled} onChange={(e) => setEnv({ ...env, keyLight: { ...env.keyLight, enabled: e.currentTarget.checked } })} />
+                Key light
+              </label>
+              <label>
+                Key strength {env.keyLight.strength.toFixed(2).replace(/\.?0+$/, '')}
+                <input
+                  type="range"
+                  data-testid="key-strength"
+                  min={LIGHTING.keyLight.strength.min}
+                  max={LIGHTING.keyLight.strength.max}
+                  step={LIGHTING.keyLight.strength.step ?? 0.25}
+                  disabled={!env.keyLight.enabled}
+                  value={env.keyLight.strength}
+                  onInput={(e) => setEnv({ ...env, keyLight: { ...env.keyLight, strength: Number(e.currentTarget.value) } })}
+                />
+              </label>
+              <label>
+                Key direction {env.keyLight.azimuthDeg}° (from {keyLightSide(env.keyLight.azimuthDeg)})
+                <input
+                  type="range"
+                  data-testid="key-direction"
+                  min={0}
+                  max={359}
+                  step={1}
+                  disabled={!env.keyLight.enabled}
+                  aria-valuetext={`${env.keyLight.azimuthDeg} degrees, from ${keyLightSide(env.keyLight.azimuthDeg)}`}
+                  value={env.keyLight.azimuthDeg}
+                  onInput={(e) => setEnv({ ...env, keyLight: { ...env.keyLight, azimuthDeg: Number(e.currentTarget.value) } })}
+                />
+              </label>
+              <label>
+                Key height {env.keyLight.elevationDeg}°
+                <input
+                  type="range"
+                  data-testid="key-height"
+                  min={LIGHTING.keyLight.elevationDeg.min}
+                  max={LIGHTING.keyLight.elevationDeg.max}
+                  step={1}
+                  disabled={!env.keyLight.enabled}
+                  aria-valuetext={`${env.keyLight.elevationDeg} degrees above the floor`}
+                  value={env.keyLight.elevationDeg}
+                  onInput={(e) => setEnv({ ...env, keyLight: { ...env.keyLight, elevationDeg: Number(e.currentTarget.value) } })}
+                />
+              </label>
+              <p class="muted small">Looks washed out? Turn the environment light down and the key light up: the key light shades each side of the model differently.</p>
+            </fieldset>
           </aside>
         </div>
 
@@ -735,6 +813,13 @@ export function App(): JSX.Element {
       </main>
     </div>
   );
+}
+
+/** Stops, signed, in quarters: "0", "+0.5", "−1.25". */
+function formatEv(ev: number): string {
+  if (ev === 0) return '0 stops';
+  const s = `${Math.abs(ev)}`;
+  return `${ev > 0 ? '+' : '−'}${s} ${Math.abs(ev) === 1 ? 'stop' : 'stops'}`;
 }
 
 function formatDepth(m: number): string {

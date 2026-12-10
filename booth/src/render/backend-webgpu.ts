@@ -142,6 +142,11 @@ export async function createWebGPUBackend(canvas: HTMLCanvasElement, onFailure: 
     updateEnvironment() {
       pt.updateEnvironment();
     },
+    updateLights() {
+      pt.updateLights();
+      generation++;
+      samples = 0;
+    },
     updateCamera() {
       pt.updateCamera();
     },

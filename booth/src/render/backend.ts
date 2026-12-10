@@ -43,6 +43,8 @@ export interface TracerBackend {
   setSceneAsync?(scene: Scene, camera: Camera, onProgress: (fraction: number) => void): Promise<void>;
   updateMaterials(): void;
   updateEnvironment(): void;
+  /** Re-reads the scene's lights (the key light) after one was added, removed or changed. */
+  updateLights(): void;
   updateCamera(): void;
   reset(): void;
   /** Accumulates one round of samples (unless paused) and presents the image to the canvas. */
@@ -124,6 +126,10 @@ export class WebGLBackend implements TracerBackend {
 
   updateEnvironment(): void {
     this.tracer.updateEnvironment();
+  }
+
+  updateLights(): void {
+    this.tracer.updateLights();
   }
 
   updateCamera(): void {

@@ -112,6 +112,11 @@ def test_real_blender_render(renderkit_home: Path, tmp_path: Path) -> None:
     resolved = json.loads((paths.job_dir(job.id) / "resolve" / "resolved.json").read_text())
     assert {x["label"] for x in legend(resolved, info["materialCounts"])} == used
     assert info["viewTransform"] == "AgX"
+    # studio_soft's key light (ADR 0009): a sun, aimed for each view relative to its camera.
+    assert info["keyLight"]["strength"] == pytest.approx(3.0)
+    assert info["keyLight"]["directions"], info["keyLight"]
+    for d in info["keyLight"]["directions"].values():
+        assert d[2] == pytest.approx(math.sin(math.radians(35)), abs=1e-5)
     if sys.platform == "darwin":
         assert info["device"]["device"] == "METAL", info["device"]
     if FFMPEG:

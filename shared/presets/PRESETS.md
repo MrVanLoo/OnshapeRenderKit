@@ -5,7 +5,7 @@ and lit the same way. They won't match pixel for pixel: one is a WebGL path trac
 
 | File | Holds |
 | --- | --- |
-| `environments.json` | HDRI asset id (from `shared/assets/manifest.json`), rotation, exposure in EV, backdrop sweep color and roughness, shadow catcher |
+| `environments.json` | HDRI asset id (from `shared/assets/manifest.json`), rotation, exposure in EV, key light, backdrop sweep color and roughness, shadow catcher; and `lighting`, the booth's lighting slider ranges |
 | `views.json` | Azimuth, elevation, focal length, framing margin |
 | `outputs.json` | Output sizes, which consumer offers each, turntable and CI settings, and the quality sample counts |
 | `look.json` | Tone mapping (AgX), exposure, white balance |
@@ -45,3 +45,24 @@ Framing is math, not left to each renderer.
 Both renderers set their camera's field of view from the same focal length and sensor, so the
 same `D` frames the same way. Depth of field, when a student turns it on in the booth, doesn't
 change framing.
+
+## Lighting
+
+Each environment preset has a base `exposureEv` and a `keyLight`. A student's setup file can add
+`environment.intensityEv` (stops on top of `exposureEv`) and change any `keyLight` field
+(ADR 0009). `lighting` in `environments.json` holds the sliders' ranges; both consumers clamp to it.
+
+- **Environment light:** both renderers scale the HDRI (and so the background) by
+  `2^(exposureEv + intensityEv)`: three.js `environmentIntensity` and `backgroundIntensity`,
+  Blender's world Background Strength.
+- **Key light:** a directional light (three.js `DirectionalLight`, a Blender sun with angle 0), so
+  shadows are sharp in both. `strength` is its irradiance: three.js `intensity`, Blender Strength.
+  Its azimuth is **relative to the camera**: world azimuth = camera azimuth + `azimuthDeg`, so 0
+  lights from the camera, 90 from the camera's right and 315 from 45° to its left. `elevationDeg`
+  is the angle above the floor. The direction from the model toward the light is the camera
+  formula above with those angles. A turntable turns the model under the light.
+- At 315° and 35° the sweep's floor and its back wall get about the same key light
+  (tan 35° ≈ cos 45°), so the sweep stays seamless.
+
+`shared/sidecar/vectors/lighting.json` pins how a setup file resolves and where the key light
+points; the booth, the render queue and student-blender all run it.

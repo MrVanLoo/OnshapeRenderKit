@@ -344,6 +344,22 @@ fail, the student sees why instead of a blank preview (`src/render/failure.ts`):
 `?gpulimits=default` keeps WebGPU's default limits, to reproduce the failure; the e2e test "a
 model too big for the GPU says so" uses it (Chrome with WebGPU only, so not in CI).
 
+## Lighting
+
+Scene panel, **Lighting** (ADR 0009, `src/scene/lighting.ts`):
+
+- **Environment light**, −2 to +2 stops: `environmentIntensity` and `backgroundIntensity` are
+  `2^(preset exposureEv + intensityEv)`.
+- **Turn environment**: the HDRI's rotation (`rotationDeg`), as before.
+- **Key light**: a `DirectionalLight` the path tracer samples (`Booth.applyKeyLight`), with
+  strength, direction and height. The direction is relative to the camera, so the booth re-aims it
+  (`tracer.updateLights()`) whenever the camera's azimuth changes.
+
+The studio presets default to −1.5 stops with the key light on; the setup file saves
+`environment.intensityEv` and `environment.keyLight`, and the queue renders them the same way
+(`shared/presets/PRESETS.md`, Lighting). The Render panel's **Turning it in** note tells students
+that the setup file plus the GLB is what the render queue uses.
+
 ## Transparent background
 
 Scene > Background: **Sweep or environment** (the default) or **Transparent (PNG)**. Transparent

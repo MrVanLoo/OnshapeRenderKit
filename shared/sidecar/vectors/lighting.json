@@ -1,0 +1,243 @@
+{
+  "description": "Lighting in .renderbooth.json (environment.intensityEv and environment.keyLight) and where the key light points. The booth (booth/src/scene/lighting.ts), the render queue (renderq.scene.lighting, render_job.py) and student-blender (render_kit.core.lighting) must all agree. Defaults come from shared/presets/environments.json; ranges from its lighting block. The key light's azimuth is relative to the camera: world azimuth = camera azimuth + key azimuth, and direction points from the model toward the light in the presets frame (Z up).",
+  "cases": [
+    {
+      "name": "older file: no lighting fields, so the preset's key light and 0 stops",
+      "file": {
+        "format": "renderbooth",
+        "schemaVersion": 2,
+        "environment": {
+          "id": "studio_soft",
+          "rotationDeg": 0
+        }
+      },
+      "expected": {
+        "intensityEv": 0.0,
+        "keyLight": {
+          "enabled": true,
+          "strength": 3.0,
+          "azimuthDeg": 315.0,
+          "elevationDeg": 35.0
+        }
+      }
+    },
+    {
+      "name": "preset without a key light (workshop)",
+      "file": {
+        "format": "renderbooth",
+        "schemaVersion": 2,
+        "environment": {
+          "id": "workshop"
+        }
+      },
+      "expected": {
+        "intensityEv": 0.0,
+        "keyLight": {
+          "enabled": false,
+          "strength": 2.0,
+          "azimuthDeg": 315.0,
+          "elevationDeg": 35.0
+        }
+      }
+    },
+    {
+      "name": "student settings",
+      "file": {
+        "format": "renderbooth",
+        "schemaVersion": 2,
+        "environment": {
+          "id": "studio_soft",
+          "intensityEv": -0.75,
+          "keyLight": {
+            "enabled": true,
+            "strength": 4.5,
+            "azimuthDeg": 60,
+            "elevationDeg": 50
+          }
+        }
+      },
+      "expected": {
+        "intensityEv": -0.75,
+        "keyLight": {
+          "enabled": true,
+          "strength": 4.5,
+          "azimuthDeg": 60.0,
+          "elevationDeg": 50.0
+        }
+      }
+    },
+    {
+      "name": "key light turned off keeps its other settings",
+      "file": {
+        "format": "renderbooth",
+        "schemaVersion": 2,
+        "environment": {
+          "id": "studio_soft",
+          "keyLight": {
+            "enabled": false
+          }
+        }
+      },
+      "expected": {
+        "intensityEv": 0.0,
+        "keyLight": {
+          "enabled": false,
+          "strength": 3.0,
+          "azimuthDeg": 315.0,
+          "elevationDeg": 35.0
+        }
+      }
+    },
+    {
+      "name": "out of range values clamp, azimuth wraps",
+      "file": {
+        "format": "renderbooth",
+        "schemaVersion": 2,
+        "environment": {
+          "id": "studio_soft",
+          "intensityEv": 5,
+          "keyLight": {
+            "strength": -1,
+            "azimuthDeg": -45,
+            "elevationDeg": 120
+          }
+        }
+      },
+      "expected": {
+        "intensityEv": 2.0,
+        "keyLight": {
+          "enabled": true,
+          "strength": 0.0,
+          "azimuthDeg": 315.0,
+          "elevationDeg": 85.0
+        }
+      }
+    },
+    {
+      "name": "wrong types are ignored",
+      "file": {
+        "format": "renderbooth",
+        "schemaVersion": 2,
+        "environment": {
+          "id": "studio_soft",
+          "intensityEv": "bright",
+          "keyLight": {
+            "enabled": "yes",
+            "strength": null,
+            "azimuthDeg": true,
+            "elevationDeg": "high"
+          }
+        }
+      },
+      "expected": {
+        "intensityEv": 0.0,
+        "keyLight": {
+          "enabled": true,
+          "strength": 3.0,
+          "azimuthDeg": 315.0,
+          "elevationDeg": 35.0
+        }
+      }
+    },
+    {
+      "name": "keyLight that isn't an object is ignored",
+      "file": {
+        "format": "renderbooth",
+        "schemaVersion": 2,
+        "environment": {
+          "id": "workshop",
+          "keyLight": 7
+        }
+      },
+      "expected": {
+        "intensityEv": 0.0,
+        "keyLight": {
+          "enabled": false,
+          "strength": 2.0,
+          "azimuthDeg": 315.0,
+          "elevationDeg": 35.0
+        }
+      }
+    }
+  ],
+  "directions": [
+    {
+      "keyAzimuthDeg": 315,
+      "cameraAzimuthDeg": 35,
+      "elevationDeg": 35,
+      "expected": {
+        "worldAzimuthDeg": 350,
+        "direction": [
+          -0.142244,
+          -0.806707,
+          0.573576
+        ]
+      }
+    },
+    {
+      "keyAzimuthDeg": 0,
+      "cameraAzimuthDeg": 0,
+      "elevationDeg": 45,
+      "expected": {
+        "worldAzimuthDeg": 0,
+        "direction": [
+          0.0,
+          -0.707107,
+          0.707107
+        ]
+      }
+    },
+    {
+      "keyAzimuthDeg": 90,
+      "cameraAzimuthDeg": 0,
+      "elevationDeg": 30,
+      "expected": {
+        "worldAzimuthDeg": 90,
+        "direction": [
+          0.866025,
+          -0.0,
+          0.5
+        ]
+      }
+    },
+    {
+      "keyAzimuthDeg": 315,
+      "cameraAzimuthDeg": 0,
+      "elevationDeg": 35,
+      "expected": {
+        "worldAzimuthDeg": 315,
+        "direction": [
+          -0.579228,
+          -0.579228,
+          0.573576
+        ]
+      }
+    },
+    {
+      "keyAzimuthDeg": 45,
+      "cameraAzimuthDeg": 330,
+      "elevationDeg": 60,
+      "expected": {
+        "worldAzimuthDeg": 15,
+        "direction": [
+          0.12941,
+          -0.482963,
+          0.866025
+        ]
+      }
+    },
+    {
+      "keyAzimuthDeg": 180,
+      "cameraAzimuthDeg": 90,
+      "elevationDeg": 10,
+      "expected": {
+        "worldAzimuthDeg": 270,
+        "direction": [
+          -0.984808,
+          0.0,
+          0.173648
+        ]
+      }
+    }
+  ]
+}

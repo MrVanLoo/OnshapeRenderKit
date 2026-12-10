@@ -965,7 +965,7 @@ def build_world(env: dict[str, Any]) -> str:
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputWorld")
     bg = nt.nodes.new("ShaderNodeBackground")
-    bg.inputs["Strength"].default_value = 2.0 ** float(env["exposureEv"])
+    bg.inputs["Strength"].default_value = 2.0 ** (float(env["exposureEv"]) + float(env.get("intensityEv", 0.0)))
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
     path = env.get("hdriPath")
     if path and os.path.exists(path):
@@ -981,6 +981,45 @@ def build_world(env: dict[str, Any]) -> str:
     # Neutral gray fallback when the HDRI hasn't been fetched (fetch_assets.py).
     bg.inputs["Color"].default_value = (0.5, 0.5, 0.5, 1.0)
     return "gray"
+
+
+def light_direction(azimuth_deg: float, elevation_deg: float) -> tuple[float, float, float]:
+    """Unit vector from the model toward the light, the camera's convention (PRESETS.md)."""
+    az, el = math.radians(azimuth_deg), math.radians(elevation_deg)
+    return (math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el))
+
+
+def build_key_light(env: dict[str, Any]) -> Any | None:
+    """The key light: a sun with no angle, so its shadows are as sharp as the booth's directional
+    light. aim_key_light() points it for each view. None when it's off."""
+    key = env.get("keyLight")
+    if not key or not key.get("enabled") or float(key.get("strength", 0)) <= 0:
+        return None
+    data = bpy.data.lights.new("RK_Key", type="SUN")
+    data.energy = float(key["strength"])
+    data.angle = 0.0
+    obj = bpy.data.objects.new("RK_Key", data)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+def key_light_azimuth(key: dict[str, Any], camera_azimuth_deg: float) -> float:
+    """The key light's azimuth is relative to the camera (0 = from the camera, 90 = its right),
+    so every view, and the sweep behind the model, is lit the same way. A turntable turns the
+    model under it. Matches keyLightWorldAzimuth() in booth/src/scene/lighting.ts."""
+    return (camera_azimuth_deg + float(key["azimuthDeg"])) % 360.0
+
+
+def aim_key_light(obj: Any | None, env: dict[str, Any], camera_azimuth_deg: float) -> list[float] | None:
+    if obj is None:
+        return None
+    from mathutils import Vector  # Blender only
+
+    key = env["keyLight"]
+    d = light_direction(key_light_azimuth(key, camera_azimuth_deg), float(key["elevationDeg"]))
+    # A sun shines down its local -Z axis: point -Z from the light toward the model.
+    obj.rotation_euler = (-Vector(d)).to_track_quat("-Z", "Y").to_euler()
+    return [round(c, 6) for c in d]
 
 
 def setup_look(look: dict[str, Any]) -> str:
@@ -1131,6 +1170,8 @@ def main(job_path: str) -> int:
     t = time.monotonic()
     backdrop, catcher = build_ground(job["environment"], norm["radius"])
     info["world"] = build_world(job["environment"])
+    key_light = build_key_light(job["environment"])
+    info["keyLight"] = {"strength": key_light.data.energy, "directions": {}} if key_light is not None else None
     info["viewTransform"] = setup_look(job["look"])
     info["device"] = setup_cycles(job["render"])
     timings["build"] = round(time.monotonic() - t, 2)
@@ -1165,6 +1206,9 @@ def main(job_path: str) -> int:
         if backdrop is not None:
             backdrop.rotation_euler = (0.0, 0.0, math.radians(view["azimuthDeg"]))
         place_camera(cam, norm["center"], norm["radius"], view, w, h)
+        aimed = aim_key_light(key_light, job["environment"], float(view["azimuthDeg"]))
+        if aimed is not None:
+            info["keyLight"]["directions"][view["id"]] = aimed
         set_dof(cam, dof["fStop"] if dof else None, focus.get(view["id"]))
         tmp = path + ".part.png"
         secs = render_to(tmp)
@@ -1195,6 +1239,7 @@ def main(job_path: str) -> int:
         if backdrop is not None:
             backdrop.rotation_euler = (0.0, 0.0, math.radians(view["azimuthDeg"]))
         place_camera(cam, norm["center"], norm["radius"], view, int(tt["width"]), int(tt["height"]))
+        aim_key_light(key_light, job["environment"], float(view["azimuthDeg"]))
         frame_secs: list[float] = []
         for i, angle in enumerate(turntable_angles(int(tt["frames"]))):
             path = os.path.join(frames_dir, f"frame_{i:04d}.png")

@@ -33,6 +33,9 @@ PRESETS = load_presets(SHARED)
 STUDENT_PRESETS = core.Presets.load(SHARED / "presets")
 VECTORS: list[dict[str, Any]] = json.loads((SHARED / "sidecar" / "vectors" / "shadows.json").read_text())["cases"]
 UP_VECTORS: list[dict[str, Any]] = json.loads((SHARED / "sidecar" / "vectors" / "up_axis.json").read_text())["cases"]
+LIGHT_VECTORS: list[dict[str, Any]] = json.loads((SHARED / "sidecar" / "vectors" / "lighting.json").read_text())[
+    "cases"
+]
 
 # booth/README.md's example as serialize() writes it, with depth of field, transparency, and an
 # up-axis override on.
@@ -102,6 +105,7 @@ SIDECARS: dict[str, dict[str, Any] | None] = {
     "model not an object": _variant(model=[1, 2]),
     **{f"vector: {c['name']}": c["file"] for c in VECTORS},
     **{f"up vector: {c['name']}": c["file"] for c in UP_VECTORS},
+    **{f"light vector: {c['name']}": c["file"] for c in LIGHT_VECTORS},
 }
 
 CHOICES: dict[str, core.Choices] = {
@@ -189,6 +193,14 @@ def test_parity_cases_cover_the_interesting_paths(scene: dict[str, Any]) -> None
 @pytest.mark.parametrize("case", UP_VECTORS, ids=[c["name"] for c in UP_VECTORS])
 def test_up_axis_vectors(case: dict[str, Any]) -> None:
     assert core.read_setup(case["file"]).up_axis == case["expected"]["upAxis"]
+
+
+@pytest.mark.parametrize("case", LIGHT_VECTORS, ids=[c["name"] for c in LIGHT_VECTORS])
+def test_lighting_vectors(case: dict[str, Any]) -> None:
+    setup = core.read_setup(case["file"])
+    env = STUDENT_PRESETS.environment(setup.env_id or STUDENT_PRESETS.default_environment)
+    ev, key = core.lighting(setup, STUDENT_PRESETS, env)
+    assert {"intensityEv": ev, "keyLight": key} == case["expected"]
 
 
 @pytest.mark.parametrize("case", VECTORS, ids=[c["name"] for c in VECTORS])

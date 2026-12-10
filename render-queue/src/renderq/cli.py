@@ -133,6 +133,8 @@ def spec_for_glb(
         overrides=sc.overrides,
         camera=sc.camera.model_copy(update={"dof": None}) if sc.camera else None,
         env_rotation_deg=sc_env.rotation_deg if sc_env else None,
+        env_intensity_ev=sc_env.intensity_ev if sc_env else None,
+        key_light=sc_env.key_light if sc_env else None,
         backdrop_enabled=sc_env.backdrop.enabled if sc_env and sc_env.backdrop else None,
         backdrop_rgb=sc_env.backdrop.rgb if sc_env and sc_env.backdrop else None,
         shadow_catcher=shadow,

@@ -62,6 +62,7 @@ and ignores every other key (`format`, `boothVersion`, `savedAt`, `colorOverride
   },
   "environment": {
     "id": "studio_soft", "rotationDeg": 0, "backdrop": { "enabled": true, "rgb": [240, 240, 240] },
+    "intensityEv": -0.5, "keyLight": { "enabled": true, "strength": 3, "azimuthDeg": 315, "elevationDeg": 35 },
     "shadowCatcher": true, "groundShadow": true, "background": "transparent"
   },
   "output": { "id": "slide_16x9", "quality": "good" },
@@ -78,6 +79,8 @@ and ignores every other key (`format`, `boothVersion`, `savedAt`, `colorOverride
 | `camera.dof.focusPoint` | The point kept in focus in every view: presets frame (Z up, meters, after the normalizer: centered on x/y, floor at z = 0) | the model center (bounding-box center, the framing target) |
 | `camera.dof.focusDistanceM` | Informational only, ignored: the booth's distance for its own camera. The queue focuses on `focusPoint` | |
 | `environment.id`, `rotationDeg`, `backdrop` | Environment preset and its overrides | the preset |
+| `environment.intensityEv` | Environment light in stops on top of the preset's `exposureEv`: the world's Background Strength is 2^(exposureEv + intensityEv). Clamped to the booth's range (`environments.json` `lighting`) | 0 |
+| `environment.keyLight` | A sun lamp (`RK_Key`, angle 0, so shadows are sharp like the booth's). `strength` is the sun's Strength; `azimuthDeg` is relative to each view's camera (0 = from the camera, 90 = its right), `elevationDeg` above the floor. Re-aimed for every still view and once for the turntable, which turns the model under it. `blender_info.json` records `keyLight` and each view's direction | each field: the environment preset's `keyLight` (ADR 0009) |
 | `environment.background` | `"sweep"` or `"transparent"` (unknown values: sweep, as in the booth) | sweep |
 | `environment.shadowCatcher` | Sweep: catcher floor when the backdrop is off | the preset |
 | `environment.groundShadow` | Transparent: "Keep the ground shadow" (a floor marked `is_shadow_catcher`) | see below; usually on |

@@ -59,8 +59,10 @@ export function upwardIrradiance(data: ArrayLike<number>, width: number, height:
 }
 
 /** Radiance (luminance) of an unshadowed Lambertian floor: albedo · E · intensity / π. */
-export function unshadowedFloorLuminance(irradiance: readonly [number, number, number], albedoLinear: readonly [number, number, number], intensity: number): number {
-  return luminance(albedoLinear[0] * irradiance[0], albedoLinear[1] * irradiance[1], albedoLinear[2] * irradiance[2]) * intensity / Math.PI;
+export function unshadowedFloorLuminance(irradiance: readonly [number, number, number], albedoLinear: readonly [number, number, number], intensity: number, keyIrradiance = 0): number {
+  // The key light (white) adds its irradiance on the floor: strength × sin(elevation).
+  const [r, g, b] = albedoLinear;
+  return (luminance(r * irradiance[0], g * irradiance[1], b * irradiance[2]) * intensity + luminance(r, g, b) * keyIrradiance) / Math.PI;
 }
 
 export interface Coverage {
