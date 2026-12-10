@@ -318,6 +318,32 @@ Measured in Chrome on the M5 with WebGPU (synthetic models, one mesh per part as
 The freezes left are the glTF parse (about 160 ms per million triangles) and the tracer's scene
 upload after the BVHs (about 260 ms), which run on the main thread either way.
 
+### Big models and GPU failures
+
+The WebGPU tracer packs the whole model into storage buffers. With WebGPU's default limits a
+binding stops at 128 MiB, and a 3.4 million triangle export needed 192 MB: the GPU rejected it,
+reported the error only to the console, and the booth drew nothing (2026-12-10). The booth now asks
+the adapter for its own `maxStorageBufferBindingSize` and `maxBufferSize` (`bufferLimits()` in
+`src/render/backend-webgpu.ts`), which is 4 GiB on Apple silicon. Measured in Chrome on the M5:
+
+| Synthetic model | Default limits | Adapter limits: load to first sample |
+| --- | --- | --- |
+| 2.66M triangles, 1,300 meshes | renders | — |
+| 3.48M triangles, 1,700 meshes | fails (192 MB binding) | 4 s |
+| 8.2M triangles, 4,000 meshes | — | 12 s |
+| 12.3M triangles, 6,000 meshes | — | 45 s |
+
+The 2 million triangle warning stays: past it, loading and rendering get slow. When rendering does
+fail, the student sees why instead of a blank preview (`src/render/failure.ts`):
+
+- A WebGPU error nothing catches (a buffer over a limit, out of memory) or a failed BVH build stops
+  tracing, shows "The booth couldn't render this model (N triangles)" with advice to re-export at
+  Coarse, and disables Render. Loading another model clears it.
+- A lost WebGPU device or WebGL context asks for a reload.
+
+`?gpulimits=default` keeps WebGPU's default limits, to reproduce the failure; the e2e test "a
+model too big for the GPU says so" uses it (Chrome with WebGPU only, so not in CI).
+
 ## Transparent background
 
 Scene > Background: **Sweep or environment** (the default) or **Transparent (PNG)**. Transparent

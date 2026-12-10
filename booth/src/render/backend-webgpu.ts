@@ -8,6 +8,7 @@ import { WebGPUPathTracer } from 'three-gpu-pathtracer/webgpu';
 import { LOOK } from '../presets/presets';
 import { flipRows, type LinearImage, type TracerBackend } from './backend';
 import { InlineBVHWorker } from './bvh-worker';
+import type { BoothFailure } from './failure';
 
 interface ReadableTarget {
   readonly textures: readonly Texture[];
@@ -16,8 +17,45 @@ interface ReadableTarget {
 /** How often the average sample count is measured (it's a GPU readback). */
 const POLL_MS = 200;
 
-export async function createWebGPUBackend(canvas: HTMLCanvasElement): Promise<TracerBackend> {
-  const renderer = new WebGPURenderer({ canvas, antialias: false, alpha: true });
+/**
+ * The adapter's own buffer limits, to request instead of WebGPU's defaults. The tracer packs the
+ * whole model into storage buffers, and the default 128 MiB binding limit stopped a 3.4 million
+ * triangle export (it needed 192 MB). Apple silicon allows 4 GiB; 12 million triangles render on the
+ * M5.
+ */
+export async function bufferLimits(): Promise<Record<string, number>> {
+  // ?gpulimits=default keeps WebGPU's defaults, to reproduce a model that's too big for them.
+  if (new URLSearchParams(location.search).get('gpulimits') === 'default') return {};
+  const gpu = (navigator as Navigator & { gpu?: { requestAdapter(o?: object): Promise<{ limits: Record<string, number> } | null> } }).gpu;
+  // The options three's WebGPUBackend uses, so the limits come from the adapter it will get.
+  const adapter = await gpu?.requestAdapter({ featureLevel: 'compatibility' }).catch(() => null);
+  if (!adapter) return {};
+  const limits: Record<string, number> = {};
+  for (const name of ['maxStorageBufferBindingSize', 'maxBufferSize']) {
+    const v = adapter.limits[name];
+    if (typeof v === 'number') limits[name] = v;
+  }
+  return limits;
+}
+
+/**
+ * `onFailure` hears about GPU errors nothing catches (WebGPU reports a buffer over its limit, or
+ * running out of memory, on the device, not by throwing) and about losing the device.
+ */
+export async function createWebGPUBackend(canvas: HTMLCanvasElement, onFailure: (f: BoothFailure) => void = () => undefined): Promise<TracerBackend> {
+  const renderer = new WebGPURenderer({ canvas, antialias: false, alpha: true, requiredLimits: await bufferLimits() });
+  // three's defaults only log. Its runtime passes objects, though its types say a string.
+  const hooks = renderer as unknown as { onError: (info: { message?: string }) => void; onDeviceLost: (info: { message?: string }) => void };
+  const logError = hooks.onError.bind(renderer);
+  const logLost = hooks.onDeviceLost.bind(renderer);
+  hooks.onError = (info) => {
+    logError(info);
+    onFailure({ kind: 'gpu-error', detail: info.message ?? '' });
+  };
+  hooks.onDeviceLost = (info) => {
+    logLost(info);
+    onFailure({ kind: 'device-lost', detail: info.message ?? '' });
+  };
   await renderer.init();
   const backend = (renderer as unknown as { backend: { isWebGPUBackend?: boolean } }).backend;
   if (!backend.isWebGPUBackend) {

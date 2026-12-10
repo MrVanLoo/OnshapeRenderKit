@@ -128,3 +128,50 @@ export function woodModel(): Promise<Uint8Array> {
     { name: 'MDF base', rgb: paletteRgb('mdf.natural'), center: [-0.06, 0.065, -0.03], size: [0.08, 0.01, 0.05] },
   ]);
 }
+
+/**
+ * A model with about `triangles` triangles in `parts` flat grid parts (one mesh each, as Onshape
+ * exports), 9 mm squares in a grid. For the too-big-for-the-GPU test: 3.48 million triangles in
+ * 1,700 parts needs a 192 MB binding, over WebGPU's 128 MiB default; the GLB is about 87 MB.
+ */
+export function bigModel(triangles: number, parts: number): Promise<Uint8Array> {
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const scene = doc.createScene('Scene');
+  const material = doc.createMaterial().setBaseColorFactor([0.6, 0.6, 0.62, 1]);
+  const n = Math.max(1, Math.round(Math.sqrt(triangles / parts / 2))); // n × n quads per part
+  const side = Math.ceil(Math.sqrt(parts));
+  for (let p = 0; p < parts; p++) {
+    const pos = new Float32Array((n + 1) * (n + 1) * 3);
+    const nrm = new Float32Array(pos.length);
+    const idx = new Uint32Array(n * n * 6);
+    for (let j = 0; j <= n; j++) {
+      for (let i = 0; i <= n; i++) {
+        const k = (j * (n + 1) + i) * 3;
+        pos[k] = (i / n) * 0.009;
+        pos[k + 2] = (j / n) * 0.009;
+        nrm[k + 1] = 1;
+      }
+    }
+    let t = 0;
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const a = j * (n + 1) + i;
+        idx.set([a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2], t);
+        t += 6;
+      }
+    }
+    const prim = doc
+      .createPrimitive()
+      .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(pos).setBuffer(buffer))
+      .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(nrm).setBuffer(buffer))
+      .setIndices(doc.createAccessor().setType('SCALAR').setArray(idx).setBuffer(buffer))
+      .setMaterial(material);
+    const node = doc
+      .createNode(`Part ${p + 1}`)
+      .setMesh(doc.createMesh().addPrimitive(prim))
+      .setTranslation([(p % side) * 0.01, 0, Math.floor(p / side) * 0.01]);
+    scene.addChild(node);
+  }
+  return new NodeIO().writeBinary(doc);
+}
