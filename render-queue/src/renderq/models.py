@@ -31,8 +31,13 @@ class MaterialOverride(BaseModel):
     level: str | None = None
 
 
-Background = Literal["sweep", "transparent"]
-BACKGROUNDS: tuple[str, ...] = ("sweep", "transparent")
+Background = Literal["sweep", "transparent", "white"]
+"""sweep: the sweep or the HDRI behind the model. transparent: an RGBA PNG, optionally with the
+ground shadow. white: rendered like transparent, then laid over white with the ground shadow at
+the environment's `shadowOpacity` (like Onshape's white background; ADR 0009)."""
+BACKGROUNDS: tuple[str, ...] = ("sweep", "transparent", "white")
+CLEAR_BACKGROUNDS: tuple[str, ...] = ("transparent", "white")
+"""Backgrounds rendered with a transparent film, where `shadowCatcher` means the ground shadow."""
 
 UpAxis = Literal["auto", "+Y", "+Z", "-Y", "-Z", "+X", "-X"]
 UP_AXES: tuple[str, ...] = ("auto", "+Y", "+Z", "-Y", "-Z", "+X", "-X")

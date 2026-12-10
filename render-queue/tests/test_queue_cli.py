@@ -62,7 +62,7 @@ def test_add_glb_defaults(fakes: Fakes, sample_glb: Path) -> None:
     assert job.spec.student == "robot_arm"
     assert job.spec.class_name == "Period 3"
     assert job.spec.views == ["hero", "front", "iso"]
-    assert job.spec.environment == "studio_soft"
+    assert job.spec.environment == "studio_white"
     assert job.spec.output == "slide_16x9"
     assert job.spec.quality == "good"
 
@@ -147,7 +147,7 @@ def test_run_end_to_end_with_fake_blender(fakes: Fakes, sample_glb: Path) -> Non
     assert (job_dir(1) / "logs" / "blender-1.log").exists()
     bjob = json.loads((job_dir(1) / "scene" / "job.json").read_text())
     assert bjob["environment"]["hdriPath"] is None  # not fetched: gray world
-    assert bjob["look"]["toneMapping"] == "agx"
+    assert bjob["look"]["toneMapping"] == "pbr_neutral"
 
 
 def test_failed_job_resumes_at_render(fakes: Fakes, sample_glb: Path) -> None:

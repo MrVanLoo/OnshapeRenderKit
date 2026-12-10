@@ -2,10 +2,10 @@
 // requests after the page loads, and a dynamic import would fetch a chunk from the multi-file build.
 // The scene itself stays plain `three` objects: `three/webgpu` shares three's core
 // (build/three.core.js), so meshes, materials and textures are the same classes in both renderers.
-import { AgXToneMapping, SRGBColorSpace, type Camera, type Scene, type Texture } from 'three';
+import { SRGBColorSpace, type Camera, type Scene, type Texture } from 'three';
 import { RenderTarget, WebGPURenderer } from 'three/webgpu';
 import { WebGPUPathTracer } from 'three-gpu-pathtracer/webgpu';
-import { LOOK } from '../presets/presets';
+import { LOOK, lookToneMapping } from '../presets/presets';
 import { flipRows, type LinearImage, type TracerBackend } from './backend';
 import { InlineBVHWorker } from './bvh-worker';
 import type { BoothFailure } from './failure';
@@ -64,7 +64,7 @@ export async function createWebGPUBackend(canvas: HTMLCanvasElement, onFailure: 
   }
   renderer.setPixelRatio(1);
   renderer.setClearColor(0x000000, 0);
-  renderer.toneMapping = AgXToneMapping; // look.json: AgX in both renderers
+  renderer.toneMapping = lookToneMapping(); // look.json, the same in both renderers
   renderer.toneMappingExposure = 2 ** LOOK.exposureEv;
   renderer.outputColorSpace = SRGBColorSpace;
 

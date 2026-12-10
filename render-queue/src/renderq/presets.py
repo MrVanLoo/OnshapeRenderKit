@@ -59,6 +59,10 @@ class Environment(_Model):
     rotation_deg: float = Field(alias="rotationDeg")
     exposure_ev: float = Field(alias="exposureEv")
     key_light: KeyLight = Field(alias="keyLight")
+    background: str = "sweep"
+    """The background a new setup starts with: sweep, transparent or white."""
+    shadow_opacity: float = Field(default=1.0, alias="shadowOpacity")
+    """White background: how dark the ground shadow is laid over white (0 to 1)."""
     backdrop: Backdrop
     shadow_catcher: bool = Field(alias="shadowCatcher")
 

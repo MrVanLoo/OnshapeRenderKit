@@ -108,3 +108,6 @@ td.override { display: flex; flex-wrap: wrap; gap: 6px; }
 .handoff ol { margin: 0.4rem 0 0; padding-left: 1.2rem; }
 .handoff li { margin-bottom: 0.3rem; }
 .handoff code { word-break: break-all; }
+
+/* White background (ADR 0009): the see-through preview over white, as the saved PNG will be. */
+canvas.white-bg { background: #fff; }

@@ -21,7 +21,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-BACKGROUNDS = ("sweep", "transparent")
+BACKGROUNDS = ("sweep", "transparent", "white")
+CLEAR_BACKGROUNDS = ("transparent", "white")
 DEFAULT_FSTOP = 2.8  # renderq.models.DEFAULT_FSTOP, the booth's DEFAULT_DOF.fStop
 DEFAULT_QUALITY = "good"  # renderq.cli.spec_for_glb's fallback
 UP_AXES = ("auto", "+Y", "+Z", "-Y", "-Z", "+X", "-X")  # renderq.models.UP_AXES
@@ -160,7 +161,8 @@ class Setup:
     backdrop_rgb: tuple[int, int, int] | None = None
     sweep_shadow_catcher: bool | None = None
     ground_shadow: bool = True
-    background: str = "sweep"
+    background: str | None = None
+    """environment.background; None takes the environment preset's (renderq's add-glb)."""
     dof_fstop: float | None = None
     dof_focus_point: tuple[float, float, float] | None = None
     output_id: str | None = None
@@ -260,7 +262,7 @@ def read_setup(data: Any) -> Setup:
         shadow_catcher = _opt_bool(env.get("shadowCatcher"), "environment shadowCatcher")
         ground = env.get("groundShadow") if isinstance(env.get("groundShadow"), bool) else None
         background = env.get("background") if env.get("background") in BACKGROUNDS else None
-        setup.background = background or "sweep"
+        setup.background = background
         # SidecarEnvironment.keep_ground_shadow / sweep_shadow_catcher: an older file saved
         # transparent (no groundShadow) used shadowCatcher as the ground shadow.
         legacy_transparent = ground is None and background == "transparent"
@@ -325,11 +327,13 @@ class Plan:
     width: int | None
     height: int | None
     device: str
+    background: str = "sweep"
+    """The setup's background, else the environment preset's."""
 
     @property
     def shadow_catcher(self) -> bool | None:
-        # job.json keeps one key: the ground shadow when transparent, else the sweep catcher.
-        if self.setup.background == "transparent":
+        # job.json keeps one key: the ground shadow when transparent or white, else the sweep catcher.
+        if self.background in CLEAR_BACKGROUNDS:
             return self.setup.ground_shadow
         return self.setup.sweep_shadow_catcher
 
@@ -350,7 +354,8 @@ def plan_job(setup: Setup, presets: Presets, choices: Choices) -> Plan:
         presets.view(v)
     if setup.camera and setup.camera.view:
         presets.view(setup.camera.view)
-    presets.environment(plan.environment)
+    env = presets.environment(plan.environment)
+    plan.background = setup.background or str(env.get("background", "sweep"))
     if not _is_still_output(presets.output(plan.output)):
         raise SetupError(f"output {plan.output!r} is not a still output")
     presets.quality_samples(plan.quality)
@@ -482,7 +487,8 @@ def build_job(
                 "roughness": float(env["backdrop"]["roughness"]),
             },
             "shadowCatcher": plan.shadow_catcher if plan.shadow_catcher is not None else env["shadowCatcher"],
-            "background": setup.background,
+            "background": plan.background,
+            "shadowOpacity": float(env.get("shadowOpacity", 1.0)),
         },
         "dof": (
             None

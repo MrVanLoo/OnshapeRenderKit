@@ -144,8 +144,10 @@ def test_intake_from_booth_sidecar(fakes: Fakes, sample_glb: Path) -> None:
 
 def test_intake_defaults(fakes: Fakes, sample_glb: Path) -> None:
     s = spec(sample_glb)
-    assert s.background == "sweep" and s.dof_fstop is None and s.dof_focus_point is None
-    assert s.shadow_catcher is None  # the preset decides
+    # The default environment, studio_white, starts on the white background with the ground shadow.
+    assert s.environment == "studio_white"
+    assert s.background == "white" and s.dof_fstop is None and s.dof_focus_point is None
+    assert s.shadow_catcher is True
 
 
 def test_transparent_keeps_the_ground_shadow_by_default(fakes: Fakes, sample_glb: Path) -> None:
@@ -237,7 +239,7 @@ def test_transparent_job_with_turntable(fakes: Fakes, sample_glb: Path) -> None:
 
 
 def test_sweep_job_provenance(fakes: Fakes, sample_glb: Path) -> None:
-    cli("add-glb", str(sample_glb))
+    cli("add-glb", str(sample_glb), "--env", "studio_soft")
     code, out = cli("run", "--yes")
     assert code == 0, out
     bjob = json.loads((job_dir(1) / "scene" / "job.json").read_text())

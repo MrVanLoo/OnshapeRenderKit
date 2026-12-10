@@ -77,7 +77,7 @@ describe('presets', () => {
   it('offers only booth outputs', () => {
     expect(OUTPUTS.map((o) => o.id)).toEqual(['slide_16x9', 'portfolio_4x5', 'square']);
   });
-  it('has the five environments', () => {
-    expect(ENVIRONMENTS.map((e) => e.id)).toEqual(['studio_soft', 'studio_dark', 'workshop', 'outdoor_overcast', 'studio_night']);
+  it('has the six environments', () => {
+    expect(ENVIRONMENTS.map((e) => e.id)).toEqual(['studio_white', 'studio_soft', 'studio_dark', 'workshop', 'outdoor_overcast', 'studio_night']);
   });
 });

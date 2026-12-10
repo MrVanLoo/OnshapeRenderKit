@@ -224,10 +224,10 @@ Both renderers read the same preset files, so a booth draft and a queue final ar
 
 | File | Holds | v1 contents |
 | --- | --- | --- |
-| `environments.json` | HDRI asset id, rotation, exposure, backdrop color and roughness, shadow catcher on or off | `studio_soft` (white sweep), `studio_dark`, `workshop`, `outdoor_overcast`, `studio_night` (dim, so Light parts read) |
+| `environments.json` | HDRI asset id, rotation, exposure, backdrop color and roughness, shadow catcher on or off | `studio_white` (the default: white background, key light from the upper right, like Onshape; ADR 0009), `studio_soft` (white sweep), `studio_dark`, `workshop`, `outdoor_overcast`, `studio_night` (dim, so Light parts read) |
 | `views.json` | Azimuth, elevation, focal length, framing margin | `hero` (35° az, 20° el), `front`, `right`, `top`, `iso`, `back_three_quarter` |
 | `outputs.json` | Aspect and pixel size | `slide_16x9` 1920×1080, `portfolio_4x5` 1600×2000, `square` 1600×1600, `poster` 3840×2160 (queue only), `turntable` (set after S9) |
-| `look.json` | Tone mapping, exposure, white balance | AgX tone mapping in both renderers, since both three.js and Blender ship it |
+| `look.json` | Tone mapping, exposure, white balance | Khronos PBR Neutral in both renderers (ADR 0009): it keeps base colors as students picked them. AgX washed saturated colors toward white |
 
 Framing is specified as math, not left to each renderer. Fit the model's bounding sphere to the frame at the view's focal length, then add the margin. The model sits on the floor at z = 0, centered on x and y.
 
@@ -411,7 +411,7 @@ Performance targets on an M4 Air, to be confirmed or revised in S8 (measured on 
 
 - **Orchestrator.** Python 3.12+ managed with uv. Typer for the CLI, httpx for HTTP, pydantic for job and preset models, stdlib `sqlite3` for the queue and API ledger, `keyring` to keep Onshape keys in the macOS Keychain, and Pillow for contact sheets.
 - **Blender.** The current LTS release, 5.2 LTS (ADR 0003), installed in `/Applications` under any `Blender*.app` name, with the version pinned in config. The queue finds the install that matches the pin. Scripts in `render-queue/blender/` import only `bpy` and the standard library. The queue calls `blender -b --factory-startup --python-exit-code 1 -P blender/render_job.py -- <job.json>`.
-- **Render settings.** Cycles on the Metal GPU, OpenImageDenoise, and the AgX view transform.
+- **Render settings.** Cycles on the Metal GPU, OpenImageDenoise, and the Khronos PBR Neutral view transform (ADR 0009).
 - **ffmpeg.** From Homebrew, to encode turntable MP4s. `renderq doctor` checks that it is installed.
 
 ### Intake

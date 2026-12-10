@@ -90,6 +90,9 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 - Since S2 has shown exact colors survive export, a Render Material part exported as a GLB should
   now resolve in the booth by "palette match". That's a good end-to-end check to add: apply
   Render Material to RK-01, export Medium, load it in the booth.
+- **Changed 2026-12-10 (ADR 0009):** `RenderRequest.fs` gained the environment "Studio, white (like
+  Onshape)" and the background "White", both now its defaults. Paste the new file over your copy
+  of Render Request; nothing reads it until Phase 5b.
 - The `// VERIFY:` comments left in `featurescript/src` are the UI checks above, `export import`, and
   the GLB round trip; the rest are now `CONFIRMED`.
 

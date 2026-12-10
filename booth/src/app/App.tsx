@@ -13,6 +13,7 @@ import { Booth, NeedsFreshCanvas, type BoothStatus } from '../render/booth';
 import { RateWindow, estimateRenderSeconds, formatEstimate, formatSeconds, predictedRate, progress } from '../render/progress';
 import { hdriAvailable, type EnvEncoding } from '../scene/environment';
 import { keyLightSide } from '../scene/lighting';
+import { isClearBackground } from '../render/transparent';
 import { defaultCamera, defaultEnvironment, defaultSceneState, parse, reapplyReport, serialize, setupFileName, type CameraState, type EnvironmentState, type OutputState } from '../setup/renderbooth';
 import { AUTO_Y_UP_NOTE, UP_AXES, UP_AXIS_LABELS, isUpAxis, type UpAxis } from '../glb/up-axis';
 import { PartList } from './PartList';
@@ -401,10 +402,16 @@ export function App(): JSX.Element {
     download(new Blob([text], { type: 'application/json' }), setupFileName(glbName, stamp()));
   };
 
-  // A new environment preset keeps the background choice and the ground shadow (transparent mode's
-  // toggle); the sweep's shadow catcher comes from the preset.
-  const envPresetFor = (id: string): EnvironmentState => ({ ...defaultEnvironment(id), background: env.background, groundShadow: env.groundShadow });
-  const transparent = env.background === 'transparent';
+  // A new environment preset keeps a transparent background (a choice for slides) and the ground
+  // shadow toggle; otherwise it takes the preset's own background (studio_white: white). The
+  // sweep's shadow catcher comes from the preset.
+  const envPresetFor = (id: string): EnvironmentState => {
+    const d = defaultEnvironment(id);
+    return { ...d, background: env.background === 'transparent' ? 'transparent' : d.background, groundShadow: env.groundShadow };
+  };
+  // Transparent and white both render with no environment behind the model.
+  const transparent = isClearBackground(env.background);
+  const white = env.background === 'white';
 
   return (
     <div
@@ -481,7 +488,7 @@ export function App(): JSX.Element {
               role="img"
               aria-label="Render preview. Drag or use the arrow keys to orbit; plus and minus zoom."
               onKeyDown={onCanvasKey}
-              class={`${transparent ? 'checker' : ''}${camera.dof.enabled ? ' focus-pick' : ''}`}
+              class={`${white ? 'white-bg' : transparent ? 'checker' : ''}${camera.dof.enabled ? ' focus-pick' : ''}`}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
@@ -684,15 +691,22 @@ export function App(): JSX.Element {
                     setEnv(
                       // Each mode keeps its own shadow setting (shadowCatcher for the sweep,
                       // groundShadow for transparent), so switching back and forth loses nothing.
-                      { ...env, background: e.currentTarget.value === 'transparent' ? 'transparent' : 'sweep' },
+                      { ...env, background: e.currentTarget.value === 'transparent' ? 'transparent' : e.currentTarget.value === 'white' ? 'white' : 'sweep' },
                     )
                   }
                 >
+                  <option value="white">White, like Onshape</option>
                   <option value="sweep">Sweep or environment</option>
                   <option value="transparent">Transparent (PNG)</option>
                 </select>
               </label>
-              {transparent && (
+              {white && (
+                <p class="note small" data-testid="white-note">
+                  The saved PNG puts your model on pure white, like Onshape, with a soft shadow.
+                  {env.groundShadow ? ' The preview shows the gray floor that catches the shadow; the PNG keeps only the shadow.' : ' No ground: the model floats, with no shadow.'}
+                </p>
+              )}
+              {transparent && !white && (
                 <p class="note small" data-testid="transparent-note">
                   The saved PNG has a see-through background, for slides and posters. The environment still lights the model.
                   {env.groundShadow
@@ -738,7 +752,7 @@ export function App(): JSX.Element {
             <fieldset data-testid="lighting">
               <legend>Lighting</legend>
               <label>
-                Environment light {formatEv(env.intensityEv)}
+                Fill light {formatEv(env.intensityEv)}
                 <input
                   type="range"
                   data-testid="env-light"
@@ -799,7 +813,7 @@ export function App(): JSX.Element {
                   onInput={(e) => setEnv({ ...env, keyLight: { ...env.keyLight, elevationDeg: Number(e.currentTarget.value) } })}
                 />
               </label>
-              <p class="muted small">Looks washed out? Turn the environment light down and the key light up: the key light shades each side of the model differently.</p>
+              <p class="muted small">Fill light is the soft light from all around. Looks washed out? Turn the fill light down and the key light up: the key light shades each side of the model differently.</p>
             </fieldset>
           </aside>
         </div>

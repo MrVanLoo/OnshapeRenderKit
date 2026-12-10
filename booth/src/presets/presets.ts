@@ -4,6 +4,7 @@ import environmentsJson from '../../../shared/presets/environments.json';
 import lookJson from '../../../shared/presets/look.json';
 import outputsJson from '../../../shared/presets/outputs.json';
 import viewsJson from '../../../shared/presets/views.json';
+import { AgXToneMapping, NeutralToneMapping, NoToneMapping } from 'three';
 import type { Rgb } from '../generated/materials';
 
 export interface ViewPreset {
@@ -61,6 +62,10 @@ export interface EnvironmentPreset {
   readonly rotationDeg: number;
   readonly exposureEv: number;
   readonly keyLight: KeyLightState;
+  /** The background a new setup starts with (default the sweep). */
+  readonly background?: 'sweep' | 'transparent' | 'white';
+  /** White background: how dark the ground shadow is laid over white, 0 to 1. */
+  readonly shadowOpacity?: number;
   readonly backdrop: { readonly enabled: boolean; readonly rgb: Rgb; readonly roughness: number };
   readonly shadowCatcher: boolean;
 }
@@ -80,14 +85,28 @@ export const DEFAULT_OUTPUT: string = outputsJson.default;
 
 export const QUALITIES: readonly QualityPreset[] = outputsJson.quality;
 
-export const ENVIRONMENTS: readonly EnvironmentPreset[] = environmentsJson.environments.map((e) => ({
-  ...e,
-  backdrop: { ...e.backdrop, rgb: toRgb(e.backdrop.rgb) },
-}));
+export const ENVIRONMENTS: readonly EnvironmentPreset[] = environmentsJson.environments.map((e) => {
+  const { background, shadowOpacity, ...rest } = e as typeof e & { background?: string; shadowOpacity?: number };
+  return {
+    ...rest,
+    backdrop: { ...e.backdrop, rgb: toRgb(e.backdrop.rgb) },
+    ...(background === 'white' || background === 'transparent' || background === 'sweep' ? { background } : {}),
+    ...(typeof shadowOpacity === 'number' ? { shadowOpacity } : {}),
+  };
+});
 export const DEFAULT_ENVIRONMENT: string = environmentsJson.default;
 export const LIGHTING: LightingLimits = environmentsJson.lighting;
 
 export const LOOK: LookPreset = lookJson;
+
+/**
+ * look.json toneMapping as three.js's constant. pbr_neutral (ADR 0009) is NeutralToneMapping,
+ * Khronos PBR Neutral, which Blender's queue uses too.
+ */
+export function lookToneMapping(): typeof NeutralToneMapping | typeof AgXToneMapping | typeof NoToneMapping {
+  const t = LOOK.toneMapping.toLowerCase();
+  return t === 'pbr_neutral' ? NeutralToneMapping : t === 'agx' ? AgXToneMapping : NoToneMapping;
+}
 
 function toRgb(a: readonly number[]): Rgb {
   if (a.length !== 3) throw new Error(`expected an rgb triple, got ${JSON.stringify(a)}`);

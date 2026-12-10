@@ -67,13 +67,13 @@ describe('focus math', () => {
 });
 
 describe('.renderbooth.json depth of field and background', () => {
-  it('defaults: depth of field off, sweep background', () => {
+  it('defaults: depth of field off, white background (studio_white, ADR 0009)', () => {
     const s = defaultSceneState();
     expect(s.camera.dof).toEqual(DEFAULT_DOF);
-    expect(s.environment.background).toBe('sweep');
+    expect(s.environment.background).toBe('white');
     const json = JSON.parse(serialize(s, '0.1.0')) as { camera: { dof: unknown }; environment: { background: string } };
     expect(json.camera.dof).toEqual({ enabled: false, fStop: 2.8, focusDistanceM: null, focusPoint: null });
-    expect(json.environment.background).toBe('sweep');
+    expect(json.environment.background).toBe('white');
   });
 
   it('round-trips a depth-of-field setup and a transparent background', () => {

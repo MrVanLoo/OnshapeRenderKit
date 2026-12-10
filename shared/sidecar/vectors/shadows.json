@@ -3,53 +3,198 @@
   "cases": [
     {
       "name": "new file, transparent, ground shadow off, sweep catcher on",
-      "file": { "schemaVersion": 1, "environment": { "id": "studio_soft", "shadowCatcher": true, "groundShadow": false, "background": "transparent" } },
-      "expected": { "background": "transparent", "groundShadow": false, "shadowCatcher": true }
+      "file": {
+        "schemaVersion": 1,
+        "environment": {
+          "id": "studio_soft",
+          "shadowCatcher": true,
+          "groundShadow": false,
+          "background": "transparent"
+        }
+      },
+      "expected": {
+        "background": "transparent",
+        "groundShadow": false,
+        "shadowCatcher": true
+      }
     },
     {
       "name": "new file, transparent, both on",
-      "file": { "format": "renderbooth", "schemaVersion": 1, "environment": { "id": "workshop", "shadowCatcher": true, "groundShadow": true, "background": "transparent" } },
-      "expected": { "background": "transparent", "groundShadow": true, "shadowCatcher": true }
+      "file": {
+        "format": "renderbooth",
+        "schemaVersion": 1,
+        "environment": {
+          "id": "workshop",
+          "shadowCatcher": true,
+          "groundShadow": true,
+          "background": "transparent"
+        }
+      },
+      "expected": {
+        "background": "transparent",
+        "groundShadow": true,
+        "shadowCatcher": true
+      }
     },
     {
       "name": "new file, sweep, ground shadow off is kept for a later switch",
-      "file": { "schemaVersion": 1, "environment": { "id": "workshop", "shadowCatcher": false, "groundShadow": false, "background": "sweep" } },
-      "expected": { "background": "sweep", "groundShadow": false, "shadowCatcher": false }
+      "file": {
+        "schemaVersion": 1,
+        "environment": {
+          "id": "workshop",
+          "shadowCatcher": false,
+          "groundShadow": false,
+          "background": "sweep"
+        }
+      },
+      "expected": {
+        "background": "sweep",
+        "groundShadow": false,
+        "shadowCatcher": false
+      }
     },
     {
       "name": "new file without shadowCatcher: the preset's catcher",
-      "file": { "schemaVersion": 1, "environment": { "id": "workshop", "groundShadow": false, "background": "transparent" } },
-      "expected": { "background": "transparent", "groundShadow": false, "shadowCatcher": "preset" }
+      "file": {
+        "schemaVersion": 1,
+        "environment": {
+          "id": "workshop",
+          "groundShadow": false,
+          "background": "transparent"
+        }
+      },
+      "expected": {
+        "background": "transparent",
+        "groundShadow": false,
+        "shadowCatcher": "preset"
+      }
     },
     {
       "name": "old file, transparent, ground shadow off",
-      "file": { "schemaVersion": 1, "environment": { "id": "workshop", "shadowCatcher": false, "background": "transparent" } },
-      "expected": { "background": "transparent", "groundShadow": false, "shadowCatcher": "preset" }
+      "file": {
+        "schemaVersion": 1,
+        "environment": {
+          "id": "workshop",
+          "shadowCatcher": false,
+          "background": "transparent"
+        }
+      },
+      "expected": {
+        "background": "transparent",
+        "groundShadow": false,
+        "shadowCatcher": "preset"
+      }
     },
     {
       "name": "old file, transparent, ground shadow on",
-      "file": { "schemaVersion": 1, "environment": { "id": "studio_soft", "shadowCatcher": true, "background": "transparent" } },
-      "expected": { "background": "transparent", "groundShadow": true, "shadowCatcher": "preset" }
+      "file": {
+        "schemaVersion": 1,
+        "environment": {
+          "id": "studio_soft",
+          "shadowCatcher": true,
+          "background": "transparent"
+        }
+      },
+      "expected": {
+        "background": "transparent",
+        "groundShadow": true,
+        "shadowCatcher": "preset"
+      }
     },
     {
       "name": "old file, transparent, no shadowCatcher: ground shadow on",
-      "file": { "schemaVersion": 1, "environment": { "id": "studio_soft", "background": "transparent" } },
-      "expected": { "background": "transparent", "groundShadow": true, "shadowCatcher": "preset" }
+      "file": {
+        "schemaVersion": 1,
+        "environment": {
+          "id": "studio_soft",
+          "background": "transparent"
+        }
+      },
+      "expected": {
+        "background": "transparent",
+        "groundShadow": true,
+        "shadowCatcher": "preset"
+      }
     },
     {
       "name": "old file, sweep, catcher off",
-      "file": { "schemaVersion": 1, "environment": { "id": "workshop", "shadowCatcher": false, "background": "sweep" } },
-      "expected": { "background": "sweep", "groundShadow": true, "shadowCatcher": false }
+      "file": {
+        "schemaVersion": 1,
+        "environment": {
+          "id": "workshop",
+          "shadowCatcher": false,
+          "background": "sweep"
+        }
+      },
+      "expected": {
+        "background": "sweep",
+        "groundShadow": true,
+        "shadowCatcher": false
+      }
     },
     {
       "name": "old file without background (sweep), catcher on",
-      "file": { "schemaVersion": 1, "environment": { "id": "studio_soft", "shadowCatcher": true } },
-      "expected": { "background": "sweep", "groundShadow": true, "shadowCatcher": true }
+      "file": {
+        "schemaVersion": 1,
+        "environment": {
+          "id": "studio_soft",
+          "shadowCatcher": true
+        }
+      },
+      "expected": {
+        "background": "sweep",
+        "groundShadow": true,
+        "shadowCatcher": true
+      }
     },
     {
       "name": "groundShadow that is not a boolean is ignored",
-      "file": { "schemaVersion": 1, "environment": { "id": "workshop", "shadowCatcher": false, "groundShadow": "yes", "background": "transparent" } },
-      "expected": { "background": "transparent", "groundShadow": false, "shadowCatcher": "preset" }
+      "file": {
+        "schemaVersion": 1,
+        "environment": {
+          "id": "workshop",
+          "shadowCatcher": false,
+          "groundShadow": "yes",
+          "background": "transparent"
+        }
+      },
+      "expected": {
+        "background": "transparent",
+        "groundShadow": false,
+        "shadowCatcher": "preset"
+      }
+    },
+    {
+      "name": "white background (ADR 0009), ground shadow off",
+      "file": {
+        "schemaVersion": 2,
+        "environment": {
+          "id": "studio_white",
+          "shadowCatcher": true,
+          "groundShadow": false,
+          "background": "white"
+        }
+      },
+      "expected": {
+        "background": "white",
+        "groundShadow": false,
+        "shadowCatcher": true
+      }
+    },
+    {
+      "name": "white background without groundShadow keeps the ground shadow",
+      "file": {
+        "schemaVersion": 2,
+        "environment": {
+          "id": "studio_white",
+          "background": "white"
+        }
+      },
+      "expected": {
+        "background": "white",
+        "groundShadow": true,
+        "shadowCatcher": "preset"
+      }
     }
   ]
 }

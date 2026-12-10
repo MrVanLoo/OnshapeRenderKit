@@ -7,7 +7,7 @@ import type { Rgb } from '../generated/materials';
 import { normalizeChoice, rgbHex, type MaterialChoice } from '../materials/library';
 import type { Overrides, PartInfo } from '../model/parts';
 import { DEFAULT_DOF, F_STOPS, type DofState } from '../framing/focus';
-import type { BackgroundMode } from '../render/transparent';
+import { isClearBackground, type BackgroundMode } from '../render/transparent';
 import { isUpAxis, type UpAxis } from '../glb/up-axis';
 
 export const FORMAT = 'renderbooth';
@@ -105,7 +105,7 @@ export function defaultCamera(viewId = DEFAULT_VIEW): CameraState {
 export function defaultEnvironment(id = DEFAULT_ENVIRONMENT): EnvironmentState {
   const e = ENVIRONMENTS.find((x) => x.id === id) ?? ENVIRONMENTS[0];
   if (!e) throw new Error('no environment presets');
-  return { id: e.id, rotationDeg: e.rotationDeg, intensityEv: 0, keyLight: e.keyLight, backdrop: { enabled: e.backdrop.enabled, rgb: e.backdrop.rgb }, shadowCatcher: e.shadowCatcher, groundShadow: true, background: 'sweep' };
+  return { id: e.id, rotationDeg: e.rotationDeg, intensityEv: 0, keyLight: e.keyLight, backdrop: { enabled: e.backdrop.enabled, rgb: e.backdrop.rgb }, shadowCatcher: e.shadowCatcher, groundShadow: true, background: e.background ?? 'sweep' };
 }
 
 export function defaultSceneState(): SceneState {
@@ -181,9 +181,10 @@ function parseRgb(v: unknown): Rgb | null {
   return [v[0] as number, v[1] as number, v[2] as number];
 }
 
-function parseBackground(v: unknown, warnings: string[]): BackgroundMode {
-  if (v === undefined || v === 'sweep') return 'sweep';
-  if (v === 'transparent') return 'transparent';
+/** A file without a background takes the environment preset's (studio_white: white). */
+function parseBackground(v: unknown, warnings: string[], presetBackground: BackgroundMode): BackgroundMode {
+  if (v === undefined) return presetBackground;
+  if (v === 'sweep' || v === 'transparent' || v === 'white') return v;
   warnings.push(`unknown background "${String(v)}"; using the sweep`);
   return 'sweep';
 }
@@ -198,7 +199,7 @@ function parseBackground(v: unknown, warnings: string[]): BackgroundMode {
 function parseShadows(e: Obj, background: BackgroundMode, preset: EnvironmentState): Pick<EnvironmentState, 'shadowCatcher' | 'groundShadow'> {
   const sc = typeof e.shadowCatcher === 'boolean' ? e.shadowCatcher : null;
   if (typeof e.groundShadow === 'boolean') return { shadowCatcher: sc ?? preset.shadowCatcher, groundShadow: e.groundShadow };
-  if (background === 'transparent') return { shadowCatcher: preset.shadowCatcher, groundShadow: sc ?? true };
+  if (isClearBackground(background)) return { shadowCatcher: preset.shadowCatcher, groundShadow: sc ?? true };
   return { shadowCatcher: sc ?? preset.shadowCatcher, groundShadow: true };
 }
 
@@ -259,7 +260,7 @@ export function parse(text: string): ParseResult {
     const e = raw.environment;
     if (typeof e.id === 'string' && ENVIRONMENTS.some((x) => x.id === e.id)) {
       const preset = defaultEnvironment(e.id);
-      const background = parseBackground(e.background, warnings);
+      const background = parseBackground(e.background, warnings, preset.background);
       const bd = isObj(e.backdrop) ? e.backdrop : {};
       environment = {
         id: e.id,

@@ -36,7 +36,7 @@ import { cachedEnvironment, loadEnvironment, neutralEnvironment, type LoadedEnvi
 import { sweepDims, sweepProfile } from '../scene/sweep';
 import type { EnvironmentState } from '../setup/renderbooth';
 import { failureMessage, type BoothFailure } from './failure';
-import { compositeShadowCatcher, maskCoverage, unshadowedFloorLuminance, upwardIrradiance, type CompositeStats } from './transparent';
+import { compositeShadowCatcher, flattenOnWhite, isClearBackground, maskCoverage, unshadowedFloorLuminance, upwardIrradiance, type CompositeStats } from './transparent';
 
 const DEG = Math.PI / 180;
 
@@ -67,7 +67,7 @@ export interface BoothStatus {
 
 /** How the saved PNG's background was made, for provenance. */
 export interface SaveInfo {
-  readonly background: 'sweep' | 'transparent';
+  readonly background: 'sweep' | 'transparent' | 'white';
   /** Transparent only. "composited": shadow-catcher composite (render/transparent.ts); "none": no ground. */
   readonly groundShadow: 'composited' | 'none' | null;
   readonly composite: CompositeStats | null;
@@ -368,7 +368,7 @@ export class Booth {
     this.scene.environment = info.texture;
     // Transparent: camera rays that miss everything write alpha 0. The environment still lights
     // the model and shows in its reflections.
-    this.scene.background = env.background === 'transparent' ? null : info.texture;
+    this.scene.background = isClearBackground(env.background) ? null : info.texture;
     this.scene.environmentIntensity = intensity;
     this.scene.backgroundIntensity = intensity;
   }
@@ -440,8 +440,8 @@ export class Booth {
     this.catcher = null;
     const env = this.env;
     const r = boundingSphere(this.box).radius;
-    if (env?.background === 'transparent') {
-      if (env.groundShadow) {
+    if (isClearBackground(env?.background)) {
+      if (env?.groundShadow) {
         // Ground for the transparent shadow-catcher composite (render/transparent.ts): Lambertian
         // with no specular, so its unshadowed brightness is albedo · E / π everywhere.
         this.catcher = new Mesh(groundGeometry(r), new MeshPhysicalMaterial({ specularIntensity: 0 }));
@@ -510,7 +510,7 @@ export class Booth {
       if (!mesh) continue;
       const m = mesh.material as MeshPhysicalMaterial;
       m.color = srgbColor(env.backdrop.rgb);
-      m.roughness = env.background === 'transparent' ? 1 : roughness;
+      m.roughness = isClearBackground(env.background) ? 1 : roughness;
       m.metalness = 0;
     }
   }
@@ -555,9 +555,12 @@ export class Booth {
 
   private save(cb: SaveCallback): void {
     const samples = this.tracer.samples;
-    const transparent = this.env?.background === 'transparent';
+    const bg = this.env?.background ?? 'sweep';
+    const transparent = isClearBackground(bg);
+    // White: the transparent composite, then laid over white (render/transparent.ts).
+    const white = bg === 'white' ? envPreset(this.env?.id ?? '').shadowOpacity ?? 1 : null;
     const info: SaveInfo = {
-      background: transparent ? 'transparent' : 'sweep',
+      background: bg,
       groundShadow: transparent ? (this.catcher ? 'composited' : 'none') : null,
       composite: null,
       focusDistanceM: this.focusDistance(),
@@ -567,6 +570,15 @@ export class Booth {
     const shot = new Promise<Blob | null>((ok) => this.canvas.toBlob(ok, 'image/png'));
     const inputs = transparent && this.catcher ? this.shadowInputs() : Promise.resolve(null);
     void Promise.all([shot, inputs.catch(() => undefined)]).then(async ([blob, p]) => {
+      if (blob && p === null && white !== null) {
+        // White without the ground shadow: just lay the see-through render over white.
+        try {
+          cb((await compositeBlob(blob, null, white)).blob, samples, info);
+        } catch {
+          cb(null, samples, info);
+        }
+        return;
+      }
       if (!blob || p === null) {
         cb(blob, samples, info);
         return;
@@ -576,7 +588,7 @@ export class Booth {
         return;
       }
       try {
-        const done = await compositeBlob(blob, p);
+        const done = await compositeBlob(blob, p, white);
         cb(done.blob, samples, { ...info, composite: done.stats });
       } catch {
         cb(null, samples, info);
@@ -654,7 +666,8 @@ function resampleNearest(src: Float32Array, sw: number, sh: number, dw: number, 
 }
 
 /** Decode the canvas PNG, apply the shadow-catcher composite, encode again. */
-async function compositeBlob(blob: Blob, p: ShadowInputs): Promise<{ blob: Blob; stats: CompositeStats }> {
+/** The transparent composite (when `p` is given), then, for a white background, over white. */
+async function compositeBlob(blob: Blob, p: ShadowInputs | null, white: number | null = null): Promise<{ blob: Blob; stats: CompositeStats | null }> {
   const bmp = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   const c = document.createElement('canvas');
   c.width = bmp.width;
@@ -664,8 +677,8 @@ async function compositeBlob(blob: Blob, p: ShadowInputs): Promise<{ blob: Blob;
   ctx.drawImage(bmp, 0, 0);
   bmp.close();
   const img = ctx.getImageData(0, 0, c.width, c.height);
-  const coverage = maskCoverage(p.mask, p.width, p.height, p.factor);
-  const stats = compositeShadowCatcher({ rgba: img.data, linear: p.linear, coverage, width: p.width, height: p.height, unshadowed: p.unshadowed });
+  const stats = p ? compositeShadowCatcher({ rgba: img.data, linear: p.linear, coverage: maskCoverage(p.mask, p.width, p.height, p.factor), width: p.width, height: p.height, unshadowed: p.unshadowed }) : null;
+  if (white !== null) flattenOnWhite(img.data, white);
   ctx.putImageData(img, 0, 0);
   const out = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'));
   if (!out) throw new Error('PNG encode failed');

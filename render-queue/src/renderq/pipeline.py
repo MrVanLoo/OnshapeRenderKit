@@ -288,8 +288,11 @@ def background_provenance(bjob: dict[str, Any]) -> dict[str, Any]:
     env = bjob["environment"]
     mode = env.get("background", "sweep")
     tt = bjob.get("turntable")
-    shadow = "shadowCatcher" if mode == "transparent" and env.get("shadowCatcher") else "none"
-    out: dict[str, Any] = {"mode": mode, "groundShadow": shadow if mode == "transparent" else None}
+    clear = mode in ("transparent", "white")
+    shadow = "shadowCatcher" if clear and env.get("shadowCatcher") else "none"
+    out: dict[str, Any] = {"mode": mode, "groundShadow": shadow if clear else None}
+    if mode == "white":
+        out["shadowOpacity"] = env.get("shadowOpacity", 1.0)
     out["turntable"] = tt.get("background", "sweep") if tt else None
     if tt and mode == "transparent":
         out["note"] = TURNTABLE_SWEEP_NOTE

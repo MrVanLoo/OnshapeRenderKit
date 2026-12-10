@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { decodePng } from '../png/png-decode';
 import { crc32 } from '../png/png-text';
 import {
+  flattenOnWhite,
   SHADOW_FLOOR,
   alphaCounts,
   compositeShadowCatcher,
@@ -204,5 +205,23 @@ describe('compositeShadowCatcher on a noisy floor', () => {
     for (let y = 0; y < 8; y++) for (let x = 0; x < width; x++) litSum += alpha(x, y);
     expect(litSum / (8 * width)).toBeLessThan(15);
     expect(alpha(30, 20)).toBeGreaterThan(140);
+  });
+});
+
+describe('flattenOnWhite', () => {
+  it('lays the model over white and lightens the ground shadow to shadowOpacity', () => {
+    const px = new Uint8ClampedArray([
+      152, 31, 172, 255, // model: unchanged
+      0, 0, 0, 0, // empty: white
+      0, 0, 0, 200, // ground shadow: alpha 200 × 0.5
+      152, 31, 172, 128, // model edge: plain alpha blend
+    ]);
+    flattenOnWhite(px, 0.5);
+    expect([...px.slice(0, 4)]).toEqual([152, 31, 172, 255]);
+    expect([...px.slice(4, 8)]).toEqual([255, 255, 255, 255]);
+    const s = Math.round(255 * (1 - (200 / 255) * 0.5));
+    expect([...px.slice(8, 12)]).toEqual([s, s, s, 255]);
+    const a = 128 / 255;
+    expect([...px.slice(12, 16)]).toEqual([Math.round(152 * a + 255 * (1 - a)), Math.round(31 * a + 255 * (1 - a)), Math.round(172 * a + 255 * (1 - a)), 255]);
   });
 });

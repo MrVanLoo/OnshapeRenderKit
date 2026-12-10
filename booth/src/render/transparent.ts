@@ -25,7 +25,34 @@
 // through them in the ground's color.
 import { DataUtils } from 'three';
 
-export type BackgroundMode = 'sweep' | 'transparent';
+/**
+ * 'sweep': the sweep or the environment behind the model. 'transparent': a see-through PNG.
+ * 'white': rendered like transparent, then laid over white with the ground shadow at the
+ * environment's shadowOpacity, like Onshape's white background (ADR 0009).
+ */
+export type BackgroundMode = 'sweep' | 'transparent' | 'white';
+
+/** Backgrounds the tracer renders with no environment behind the model. */
+export const isClearBackground = (b: BackgroundMode | undefined): boolean => b === 'transparent' || b === 'white';
+
+/**
+ * White background: lays straight-alpha RGBA over white, in place, with the ground shadow (black,
+ * partly transparent pixels) at `shadowOpacity`. Matches flatten_on_white() in
+ * render-queue/blender/render_job.py.
+ */
+export function flattenOnWhite(rgba: Uint8ClampedArray | Uint8Array, shadowOpacity: number): void {
+  for (let o = 0; o < rgba.length; o += 4) {
+    const r = rgba[o] ?? 0;
+    const g = rgba[o + 1] ?? 0;
+    const b = rgba[o + 2] ?? 0;
+    let a = (rgba[o + 3] ?? 255) / 255;
+    if (a < 1 && Math.max(r, g, b) < 8) a *= shadowOpacity;
+    rgba[o] = Math.round(r * a + 255 * (1 - a));
+    rgba[o + 1] = Math.round(g * a + 255 * (1 - a));
+    rgba[o + 2] = Math.round(b * a + 255 * (1 - a));
+    rgba[o + 3] = 255;
+  }
+}
 
 /** Relative luminance of linear RGB (Rec. 709). */
 export function luminance(r: number, g: number, b: number): number {

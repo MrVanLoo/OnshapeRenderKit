@@ -173,8 +173,9 @@ def render_plan(spec: JobSpec, presets: Presets, run_preset: str | None = None) 
             "denoise": tt.turntable.denoise,
             "view": None,
             # An H.264 yuv420p MP4 has no alpha, and a spinning model drifts through a fixed
-            # focal plane, so turntables always use the sweep and no depth of field.
-            "background": "sweep",
+            # focal plane, so turntables use the sweep (or white, which has no alpha once laid
+            # over white) and no depth of field.
+            "background": "white" if spec.background == "white" else "sweep",
             "dof": False,
         }
     if run_preset == "tiny":
@@ -244,6 +245,7 @@ def build_blender_job(
             },
             "shadowCatcher": spec.shadow_catcher if spec.shadow_catcher is not None else env.shadow_catcher,
             "background": spec.background,
+            "shadowOpacity": env.shadow_opacity,
         },
         "dof": (
             None

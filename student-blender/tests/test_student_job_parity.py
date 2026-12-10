@@ -208,7 +208,7 @@ def test_shadow_vectors(case: dict[str, Any]) -> None:
     setup = core.read_setup(case["file"])
     want = case["expected"]
     got = {
-        "background": setup.background,
+        "background": setup.background or "sweep",  # the vectors' environments default to the sweep
         "groundShadow": setup.ground_shadow,
         "shadowCatcher": "preset" if setup.sweep_shadow_catcher is None else setup.sweep_shadow_catcher,
     }

@@ -246,21 +246,23 @@ test('a model too big for the GPU says so, and the next model renders', async ({
   expect(w.afterLoad).toEqual([]);
 });
 
-test('lighting: environment light and key light reach the setup file and come back (ADR 0009)', async ({ page }) => {
+test('lighting: fill light and key light reach the setup file and come back (ADR 0009)', async ({ page }) => {
   test.setTimeout(300_000);
   const w = await open(page);
   await load(page, await smokeModel(), 'smoke.glb', 4);
   const lighting = page.getByTestId('lighting');
-  // Studio, soft white sweep: −1.5 stops is in the preset, so the slider starts at 0; key light on.
+  // Studio, white (like Onshape), the default: the white background, key light on from the right.
+  await expect(page.getByTestId('background')).toHaveValue('white');
+  await expect(page.getByTestId('white-note')).toBeVisible();
   await expect(page.getByTestId('key-light')).toBeChecked();
-  await expect(lighting).toContainText('Key direction 315° (from front left)');
+  await expect(lighting).toContainText('Key direction 75° (from the right)');
 
   // Range inputs: fill() sets the value and fires input.
   await page.getByTestId('env-light').fill('-0.75');
   await page.getByTestId('key-strength').fill('5');
   await page.getByTestId('key-direction').fill('90');
   await page.getByTestId('key-height').fill('60');
-  await expect(lighting).toContainText('Environment light −0.75 stops');
+  await expect(lighting).toContainText('Fill light −0.75 stops');
   await expect(lighting).toContainText('Key direction 90° (from the right)');
   await expect.poll(() => samples(page), { timeout: 60_000 }).toBeGreaterThan(0);
 
@@ -273,7 +275,8 @@ test('lighting: environment light and key light reach the setup file and come ba
   // Turning the key light off disables its sliders; loading the setup file brings it all back.
   await page.getByTestId('key-light').uncheck();
   await expect(page.getByTestId('key-strength')).toBeDisabled();
-  await page.getByTestId('file-input').setInputFiles(path);
+  // The download's temp path has no extension; give the booth the file's real name.
+  await page.getByTestId('file-input').setInputFiles({ name: 'smoke.renderbooth.json', mimeType: 'application/json', buffer: readFileSync(path) });
   await expect(page.getByTestId('key-light')).toBeChecked();
   await expect(page.getByTestId('key-strength')).toHaveValue('5');
   await expect(page.getByTestId('env-light')).toHaveValue('-0.75');

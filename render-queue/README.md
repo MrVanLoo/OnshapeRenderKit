@@ -81,7 +81,7 @@ and ignores every other key (`format`, `boothVersion`, `savedAt`, `colorOverride
 | `environment.id`, `rotationDeg`, `backdrop` | Environment preset and its overrides | the preset |
 | `environment.intensityEv` | Environment light in stops on top of the preset's `exposureEv`: the world's Background Strength is 2^(exposureEv + intensityEv). Clamped to the booth's range (`environments.json` `lighting`) | 0 |
 | `environment.keyLight` | A sun lamp (`RK_Key`, angle 0, so shadows are sharp like the booth's). `strength` is the sun's Strength; `azimuthDeg` is relative to each view's camera (0 = from the camera, 90 = its right), `elevationDeg` above the floor. Re-aimed for every still view and once for the turntable, which turns the model under it. `blender_info.json` records `keyLight` and each view's direction | each field: the environment preset's `keyLight` (ADR 0009) |
-| `environment.background` | `"sweep"` or `"transparent"` (unknown values: sweep, as in the booth) | sweep |
+| `environment.background` | `"sweep"`, `"transparent"` or `"white"` (unknown values: sweep, as in the booth). White renders like transparent, then lays the image over white with the ground shadow at `shadowOpacity` (ADR 0009) | the environment preset's (`studio_white`: white; the others: sweep) |
 | `environment.shadowCatcher` | Sweep: catcher floor when the backdrop is off | the preset |
 | `environment.groundShadow` | Transparent: "Keep the ground shadow" (a floor marked `is_shadow_catcher`) | see below; usually on |
 | `output.id`, `output.quality` | Output size and samples | presets' default, `good` |
@@ -177,7 +177,9 @@ S1; its math is the pure `normalize_frame` and `mesh_world_box`, tested against
 `shared/glb/vectors/` like the booth's, and the box is of world-space vertices), builds Principled BSDF materials (emission for Light), a sweep backdrop or shadow catcher,
 the HDRI world (neutral gray if the HDRI isn't in `assets-cache/`), cameras from the framing math
 in `shared/presets/PRESETS.md`, then renders with Cycles on Metal (CPU fallback), OpenImageDenoise,
-and AgX. Turntables spin the model, not the camera, stop one step short of 360°, and use
+and the Khronos PBR Neutral view transform (`look.json`, ADR 0009). A `white` background renders
+like transparent, then `flatten_on_white` lays each still and turntable frame over white with the
+ground shadow at the environment's `shadowOpacity`. Turntables spin the model, not the camera, stop one step short of 360°, and use
 persistent data (`blender_info.json` `turntable.anglesDeg` lists each frame's angle). `blender_info.json` records per-view and per-frame seconds, scene-build timings,
 and the process's peak RSS. Two optional job keys exist only for spike S9 (`spikes/s9/`):
 `joinPerPart` (a provisional join of per-face meshes per part) and `sustain` (render the first view
