@@ -82,11 +82,17 @@ FIXTURE_DIMS: dict[str, list[tuple[str, Vec3, Vec3]]] = {
         ("parts A-C", (220.0, 60.0, 50.0), (0.0, 0.0, 0.0)),
         ("parts A-D", (300.0, 60.0, 50.0), (0.0, 0.0, 0.0)),
     ],
+    # RK-04 as Bill built it (docs/fixture-drawings.md, "RK-04 as built"), keyed by the export tag.
+    "RK-04_ps": [("Part Studio, arm at 30 degrees", (226.6, 130.0, 30.0), (0.0, 0.0, 0.0))],
+    # The assembly's arm sits at about 50 degrees and the countersunk screw's head 5.2 mm below the
+    # base. The arm and hub are rotated, so this is the inspector's box (each part's local box moved
+    # to world space), a little larger than the arm's true reach of X 204, Y 157.
+    "RK-04_asm": [("assembly, arm at 50 degrees", (224.16, 159.51, 35.2), (0.0, 0.0, -5.2))],
 }
 """(label, overall size, min corner) in mm, X/Y/Z with +Z up, from docs/fixture-drawings.md. The
-min corner assumes the drawing's origin (front-left-bottom; RK-02 under S1's center). RK-04's
-height depends on the screw and arm angle, and RK-05/RK-06 have no drawings, so they get the
-generic heuristic."""
+min corner assumes the drawing's origin (front-left-bottom; RK-02 under S1's center). A key with an
+export tag (``RK-04_asm``) is used for files with that tag (``RK-04_asm_medium_zup.glb``) before the
+plain fixture key. RK-05/RK-06 have no drawings, so they get the generic heuristic."""
 
 
 HAND_SET_COLORS: list[tuple[tuple[int, int, int], str]] = [
@@ -472,9 +478,11 @@ def infer_units_and_up(r: dict[str, Any], root_hints: list[str]) -> dict[str, An
     if maxe <= 0:
         return out
     fixture = r["nameInfo"]["fixture"]
+    extra = r["nameInfo"].get("extra")
     dims_up: str | None = None
     best: tuple[float, str, float, str, Vec3, Vec3] | None = None
-    for label, dims, origin in FIXTURE_DIMS.get(fixture or "", []):
+    drawings = FIXTURE_DIMS.get(f"{fixture}_{extra}") if extra else None
+    for label, dims, origin in drawings or FIXTURE_DIMS.get(fixture or "", []):
         for unit, per_mm in UNITS:
             err = abs(math.log(maxe / (max(dims) * per_mm)))
             if best is None or err < best[0]:

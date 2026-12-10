@@ -74,8 +74,8 @@ def test_face_colors_and_transparency_rk03(tmp_path: Path) -> None:
     assert colors[((32, 82, 192), 255)]["primitives"] == 1
     plate = colors[((120, 180, 220), 102)]
     assert plate["primitives"] == 6 and plate["alpha"] == pytest.approx(0.4)
-    part1 = next(n for n in r["nodes"] if n["name"] == "Part 1")
-    assert len(part1["materials"]) == 2
+    part_a = next(n for n in r["nodes"] if n["name"] == "A")
+    assert len(part_a["materials"]) == 2
     transparent = [m for m in r["materials"] if m["transparent"]]
     assert len(transparent) == 1 and transparent[0]["alphaMode"] == "BLEND"
 
@@ -89,17 +89,23 @@ def test_mesh_per_face_layout(tmp_path: Path) -> None:
 
 
 def test_nested_transforms_rk04(tmp_path: Path) -> None:
-    r = _inspect(tmp_path, "RK-04_medium_zup.glb", synth.rk04())
-    sub = next(n for n in r["nodes"] if n["name"] == "Arm <1>" and n["mesh"] is None)
-    assert sub["local"]["rotation"][2] == pytest.approx(math.sin(math.radians(15)))
-    arm = next(n for n in r["nodes"] if n["name"] == "Arm <1>" and n["mesh"] is not None)
-    assert arm["depth"] == 1 and arm["parent"] == sub["index"]
+    # Laid out like Bill's assembly export: root, "occurrence of" nodes, same-named instances.
+    r = _inspect(tmp_path, "RK-04_asm_medium_zup.glb", synth.rk04())
+    occ = next(n for n in r["nodes"] if n["name"] == "occurrence of Arm")
+    assert occ["mesh"] is None and occ["depth"] == 1
+    assert occ["local"]["rotation"][2] == pytest.approx(math.sin(math.radians(synth.RK04_ARM_DEG / 2)))
+    arm = next(n for n in r["nodes"] if n["name"] == "Arm" and n["mesh"] is not None)
+    assert arm["depth"] == 2 and arm["parent"] == occ["index"]
     lo, hi = arm["bboxWorld"]
-    # The 120 x 20 arm, rotated 30 degrees about the pin at (130, 70), reaches past x = 230 mm.
-    assert hi[0] == pytest.approx(0.130 + 0.110 * math.cos(math.radians(30)) + 0.010 * math.sin(math.radians(30)))
+    # The 120 x 20 arm's local box, turned 50 degrees about the pin at (130, 70), moved to world.
+    deg = math.radians(synth.RK04_ARM_DEG)
+    assert hi[0] == pytest.approx(0.130 + 0.110 * math.cos(deg) + 0.010 * math.sin(deg))
     assert lo[2] == pytest.approx(0.008)
-    standoffs = [n for n in r["nodes"] if (n["name"] or "").startswith("Standoff <")]
+    standoffs = [n for n in r["nodes"] if n["name"] == "Standoff" and n["mesh"] is not None]
     assert len(standoffs) == 4
+    screw = next(n for n in r["nodes"] if n["name"] == synth.RK04_SCREW)
+    assert screw["bboxWorld"][0][2] == pytest.approx(-0.0052)
+    assert r["inference"]["units"] == "m"  # checked against the as-built assembly size
 
 
 def test_matrix_math() -> None:

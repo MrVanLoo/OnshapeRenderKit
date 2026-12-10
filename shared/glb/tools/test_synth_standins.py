@@ -19,8 +19,11 @@ from renderq.generated.materials import LIBRARY  # noqa: E402
 from renderq.resolver import ResolverInput, resolve  # noqa: E402
 
 
-def _parts_by_name(path: Path) -> dict[str, dict[str, Any]]:
-    """Mesh-bearing nodes by name: the resolver result of each primitive and the world box."""
+def _parts_by_name(path: Path, *, unique: bool = True) -> dict[str, dict[str, Any]]:
+    """Mesh-bearing nodes by name: the resolver result of each primitive and the world box.
+
+    With ``unique=False``, same-named nodes (an assembly's instances, as Onshape names them) are
+    merged into one entry, the way the booth gives them one key."""
     glb = glbfile.load_glb(path)
     g = glb.gltf
     out: dict[str, dict[str, Any]] = {}
@@ -38,7 +41,12 @@ def _parts_by_name(path: Path) -> dict[str, dict[str, Any]]:
             wlo, whi = glbfile.transform_box(visit.world, plo, phi)
             lo = [min(a, b) for a, b in zip(lo, wlo, strict=True)]
             hi = [max(a, b) for a, b in zip(hi, whi, strict=True)]
-        assert node["name"] not in out, f"duplicate mesh-node name {node['name']}"
+        if node["name"] in out:
+            assert not unique, f"duplicate mesh-node name {node['name']}"
+            prev = out[node["name"]]
+            steps = prev["resolutions"] + steps
+            lo = [min(a, b) for a, b in zip(lo, prev["box"][0], strict=True)]
+            hi = [max(a, b) for a, b in zip(hi, prev["box"][1], strict=True)]
         out[node["name"]] = {"resolutions": steps, "box": (lo, hi)}
     return out
 
@@ -93,11 +101,12 @@ def test_rk06_every_part_falls_back(standins: dict[str, Path]) -> None:
 
 
 def test_rk04_resized_keeps_names_and_changes_only_the_arm(standins: dict[str, Path]) -> None:
-    before = _parts_by_name(standins["RK-04-standin"])
-    after = _parts_by_name(standins["RK-04-standin-resized"])
+    before = _parts_by_name(standins["RK-04-standin"], unique=False)
+    after = _parts_by_name(standins["RK-04-standin-resized"], unique=False)
     assert list(before) == list(after)
+    assert len(before["Standoff"]["resolutions"]) == 4 * 6  # four same-named instances, six faces each
     changed = [n for n in before if before[n]["box"] != after[n]["box"]]
-    assert changed == ["Arm <1>"]
+    assert changed == ["Arm"]
     # The default RK-04 look-alike is unchanged by the new arm_length parameter.
     assert synth.build_glb(synth.rk04()) == synth.build_glb(synth.rk04(arm_length=120.0))
     assert synth.build_glb(synth.rk04_resized()) != synth.build_glb(synth.rk04())

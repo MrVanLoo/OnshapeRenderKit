@@ -382,7 +382,7 @@ def rk02(
 
 
 def rk03(detail: str = "medium") -> list[Part]:
-    """Cube A with a blue top face, cube B with a red front face, 0.4-alpha plate C."""
+    """Cube A with a blue top face, cube B with a red front face, 0.4-alpha plate C (Bill's names)."""
     del detail
     a = box_faces((50, 50, 50), (0, 0, 0), RED)
     a[4].color = BLUE  # +Z
@@ -390,34 +390,56 @@ def rk03(detail: str = "medium") -> list[Part]:
     b[3].color = RED  # -Y
     c = box_faces((60, 60, 4), (0, 0, 0), (120, 180, 220), alpha=0.4)
     return [
-        Part("Part 1", a),
-        Part("Part 2", b, translation=(80, 0, 0)),
-        Part("Part 3", c, translation=(160, 0, 0)),
+        Part("A", a),
+        Part("B", b, translation=(80, 0, 0)),
+        Part("C", c, translation=(160, 0, 0)),
     ]
+
+
+RK04_SCREW = "PH Countersunk flat head screw M5x0.8 x 25"
+RK04_SCREW_RGB: Rgb = (154, 165, 175)
+"""The Standard Content screw in Bill's RK-04 assembly, and the color Onshape exported it in."""
+RK04_ARM_DEG = 50.0
+"""Where the arm sits in Bill's assembly: about 50 degrees from +X (the drawing says 30)."""
+
+
+def _occurrence(name: str, faces: list[Face], translation: Vec3 = (0.0, 0.0, 0.0), rotation_z_deg: float = 0.0) -> Part:
+    """An assembly instance as Onshape writes it: an "occurrence of NAME" node, placed, holding a
+    mesh node named NAME. Every instance of a part has the same name, with no "<1>" numbering."""
+    return Part(
+        f"occurrence of {name}", children=[Part(name, faces)], translation=translation, rotation_z_deg=rotation_z_deg
+    )
 
 
 def rk04(detail: str = "medium", arm_length: float = 120.0) -> list[Part]:
-    """Pivot arm assembly: nested instance names, a 4x pattern, a sub-assembly at 30 degrees.
+    """Pivot arm assembly as Bill built and exported it (docs/fixture-drawings.md, "RK-04 as built").
 
-    ``arm_length`` (mm) is the arm's length; change it to fake a re-export after a dimension
-    change (see :func:`rk04_resized`)."""
+    One root node, "RK-04 Assembly", over a flat list of occurrences (no Arm sub-assembly), in the
+    real export's order. The four standoffs are all named "Standoff". The arm and hub are turned
+    RK04_ARM_DEG about the pin, and the Standard Content countersunk screw's head sits 5.2 mm below
+    the base. ``arm_length`` (mm) is the arm's length; change it to fake a re-export after a
+    dimension change (see :func:`rk04_resized`)."""
     del detail
-    base = Part("Base plate <1>", box_faces((160, 100, 8), (0, 0, 0), (30, 30, 32)))
-    standoffs = [
+
+    def standoff(x: float) -> Part:
+        return _occurrence("Standoff", box_faces((10, 10, 20), (-5, -5, 0), (200, 160, 60)), (x, 20, 8))
+
+    return [
         Part(
-            f"Standoff <{i + 1}>",
-            box_faces((10, 10, 20), (-5, -5, 0), (200, 160, 60)),
-            translation=(20 + 30 * i, 20, 8),
+            "RK-04 Assembly",
+            children=[
+                _occurrence(RK04_SCREW, box_faces((10, 10, 25), (-5, -5, -5.2), RK04_SCREW_RGB), (20, 20, 0)),
+                standoff(50),
+                standoff(20),
+                _occurrence("Arm", box_faces((arm_length, 20, 6), (-10, -10, 0), RED), (130, 70, 8), RK04_ARM_DEG),
+                _occurrence("Pin", box_faces((8, 8, 30), (-4, -4, 0), (150, 150, 152)), (130, 70, 0)),
+                standoff(110),
+                standoff(80),
+                _occurrence("Hub", box_faces((24, 24, 12), (-12, -12, 6), (182, 186, 191)), (130, 70, 8), RK04_ARM_DEG),
+                _occurrence("Base plate", box_faces((160, 100, 8), (0, 0, 0), (30, 30, 32))),
+            ],
         )
-        for i in range(4)
     ]
-    pin = Part("Pin <1>", box_faces((8, 8, 30), (-4, -4, 0), (150, 150, 152)), translation=(130, 70, 0))
-    arm = Part("Arm <1>", box_faces((arm_length, 20, 6), (-10, -10, 0), RED))
-    hub = Part("Hub <1>", box_faces((24, 24, 12), (-12, -12, 6), (182, 186, 191)))
-    sub = Part("Arm <1>", children=[arm, hub], translation=(130, 70, 8), rotation_z_deg=30)
-    bolt = Part("Socket head cap screw <1>", box_faces((8.5, 8.5, 30), (-4.25, -4.25, -5), (40, 40, 40)))
-    bolt.translation = (20, 20, 0)
-    return [base, *standoffs, pin, sub, bolt]
 
 
 def rk06(detail: str = "medium") -> list[Part]:
@@ -642,7 +664,7 @@ def rk05_lite(detail: str = "coarse", count: int = 300) -> list[Part]:
 
 STANDINS: dict[str, tuple[str, Callable[[], list[Part]]]] = {
     "RK-02-standin": ("RK-02 full sampler: one swatch per palette color", rk02_palette_sampler),
-    "RK-04-standin": ("RK-04 pivot arm assembly, arm 120 mm", rk04),
+    "RK-04-standin": ("RK-04 pivot arm assembly as built, arm 120 mm at 50 degrees", rk04),
     "RK-04-standin-resized": ("RK-04 re-exported after a dimension change: arm 150 mm", rk04_resized),
     "RK-05-lite-standin": ("RK-05 scaled down to 300 parts in vendor-ish colors", rk05_lite),
     "RK-06-standin": ("RK-06 untagged student model, no palette colors", rk06_untagged),

@@ -38,7 +38,7 @@ GEN_PY = ROOT / "shared" / "codegen" / "gen.py"
 PRESETS = ROOT / "shared" / "presets"
 
 # Std enums the sources use. Add here when a source starts using another one.
-STD_ENUMS = {"EntityType", "BodyType", "PropertyType", "DebugColor", "UIHint"}
+STD_ENUMS = {"EntityType", "BodyType", "PropertyType", "DebugColor", "UIHint", "BooleanOperationType"}
 # Output presets that are not a Render Request "Output size" choice.
 NON_REQUEST_OUTPUTS = {"turntable", "ci"}
 
