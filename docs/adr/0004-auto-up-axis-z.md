@@ -1,6 +1,7 @@
 # ADR 0004: Auto reads a GLB as Z up
 
-Date: 2026-11-27. Status: accepted (Bill).
+Date: 2026-11-27. Status: accepted (Bill). Point 1 amended by [ADR 0008](0008-auto-detects-y-up-exports.md):
+auto still falls back to Z up, but picks Y up when the model's box shows a Y-up export.
 
 ## Context
 

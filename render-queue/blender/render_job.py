@@ -247,10 +247,10 @@ def mesh_world_box(m: Any, local_box: Box, coords: Callable[[], Any]) -> Box:
 
 # The student's up-axis override (shared/glb/vectors/up_axis.json): which GLB axis points up.
 # Blender's glTF importer turns glTF +Y into +Z, (x, y, z) -> (x, -z, y). Each matrix turns that
-# imported scene so the chosen GLB axis points up. "auto" is the provisional rule, Z up: Onshape
-# writes its own Z-up coordinates into the GLB when "Export models oriented Y axis up" is off
-# (S1, the Skadis board; ADR 0004), so auto equals +Z. All are proper rotations. The booth's
-# src/glb/up-axis.ts has the same table.
+# imported scene so the chosen GLB axis points up. "auto" picks +Z or +Y from the model's box
+# (auto_up_axis, ADR 0008); its row here is the +Z fallback. Onshape writes its own Z-up
+# coordinates into the GLB when "Export models oriented Y axis up" is off (S1, the Skadis board;
+# ADR 0004). All are proper rotations. The booth's src/glb/up-axis.ts has the same table.
 UP_MATRICES: dict[str, tuple[Vec3, Vec3, Vec3]] = {
     "auto": ((1, 0, 0), (0, 0, 1), (0, -1, 0)),
     "+Y": ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
@@ -267,6 +267,40 @@ def up_matrix(up: str) -> tuple[Vec3, Vec3, Vec3]:
     if up not in UP_MATRICES:
         raise RuntimeError(f"unknown upAxis {up!r}; expected one of {', '.join(UP_MATRICES)}")
     return UP_MATRICES[up]
+
+
+def auto_up_axis(lo: Vec3 | list[float], hi: Vec3 | list[float]) -> str:
+    """What "auto" means for a model whose world box, in glTF's own frame, is lo..hi: "+Y" for a
+    file exported with Onshape's "Y axis up" on, else "+Z" (ADR 0008).
+
+    That option writes Onshape (x, y, z) as glTF (x, z, -y). A part built from the origin into
+    Onshape's +Y (the usual way a sketch gets drawn) then lies entirely at glTF z <= 0 with its
+    back face on z = 0, and mostly above glTF y = 0 (Onshape's Top plane). A Z-up export only does
+    that for a model built entirely below the Top plane. Both tests allow 1% of the largest extent.
+    The booth's src/glb/up-axis.ts autoUpAxis is the same rule."""
+    ext = max(hi[i] - lo[i] for i in range(3))
+    if not ext > 0:
+        return "+Z"
+    eps = 0.01 * ext
+    behind_z0 = abs(hi[2]) <= eps and lo[2] < -eps
+    above_y0 = hi[1] > eps and hi[1] >= -lo[1]
+    return "+Y" if behind_z0 and above_y0 else "+Z"
+
+
+def gltf_box_from_imported(lo: list[float], hi: list[float]) -> tuple[list[float], list[float]]:
+    """A box measured in Blender's imported frame, (x, -z, y) of glTF's, back in glTF's frame."""
+    return [lo[0], lo[2], -hi[1]], [hi[0], hi[2], -lo[1]]
+
+
+def resolve_up_axis(up: str, imported_box: tuple[list[float], list[float]] | None) -> str:
+    """The override to apply: `up` itself, or for "auto" the axis auto_up_axis picks from the
+    scene's box as the importer left it (None: nothing measured, so the +Z fallback)."""
+    up_matrix(up)  # validates
+    if up != "auto":
+        return up
+    if imported_box is None:
+        return "+Z"
+    return auto_up_axis(*gltf_box_from_imported(*imported_box))
 
 
 def normalize_frame(lo: list[float], hi: list[float]) -> dict[str, Any]:
@@ -791,7 +825,7 @@ def world_bbox(objs: list[Any]) -> tuple[list[float], list[float]]:
 
 
 def import_and_normalize(glb: str, up: str = "auto") -> tuple[Any, list[Any], dict[str, Any]]:
-    turn = up_matrix(up)
+    up_matrix(up)  # an unknown value fails before the import
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=glb)
     imported = [o for o in bpy.data.objects if o not in before]
@@ -799,6 +833,8 @@ def import_and_normalize(glb: str, up: str = "auto") -> tuple[Any, list[Any], di
     if not meshes:
         raise RuntimeError("the GLB has no meshes")
     bpy.context.view_layer.update()
+    used = resolve_up_axis(up, world_bbox(meshes) if up == "auto" else None)
+    turn = up_matrix(used)
     if turn != UP_MATRICES["+Y"]:  # +Y is what the importer already did
         # The up-axis override turns the whole scene about the origin before anything is
         # measured, so the box, floor, framing, and ground all follow it, as in the booth.
@@ -813,7 +849,7 @@ def import_and_normalize(glb: str, up: str = "auto") -> tuple[Any, list[Any], di
     t = frame["translation"]
 
     # Provisional normalize (normalize_frame): center on x and y, rest on z = 0, after the turn
-    # above (auto: the GLB's Z up, as Onshape writes it with "Y axis up" off).
+    # above (auto: Z up, or Y up when the box says "Y axis up" was on; ADR 0008).
     # TODO(S1): apply shared/glb/GLB.md (Onshape up axis, units, and joining per-face meshes
     # into one object per part) once spike S1 writes it. Start with new shared/glb/vectors/.
     root = bpy.data.objects.new("RK_Root", None)
@@ -832,7 +868,7 @@ def import_and_normalize(glb: str, up: str = "auto") -> tuple[Any, list[Any], di
     bpy.context.view_layer.update()
     # bboxMin/Max, center, radius, and translation, all in the normalized presets frame. The
     # booth's DoF focusPoint is picked in this same frame, so it goes to Cycles unconverted.
-    info = {"objects": len(imported), "meshes": len(meshes), "upAxis": up, **frame}
+    info = {"objects": len(imported), "meshes": len(meshes), "upAxis": up, "upAxisUsed": used, **frame}
     return root, meshes, info
 
 

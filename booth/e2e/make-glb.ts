@@ -86,6 +86,18 @@ export function smokeModel(): Promise<Uint8Array> {
 }
 
 /**
+ * A box with a pull, laid out the way Onshape writes it with "Y axis up" on (ADR 0008): drawn from
+ * the origin into Onshape +Y, so it lies entirely at glTF z <= 0 against z = 0, and sits on y = 0.
+ * Like the Walnut Box Test: 100 mm box, pull on top, 130 mm tall in all.
+ */
+export function yUpExportModel(): Promise<Uint8Array> {
+  return makeBoxesGlb([
+    { name: 'Box', rgb: paletteRgb('wood_walnut.natural'), center: [0.05, 0.05, -0.05], size: [0.1, 0.1, 0.1] },
+    { name: 'Pull', rgb: paletteRgb('brass.natural'), center: [0.05, 0.115, -0.05], size: [0.02, 0.03, 0.02] },
+  ]);
+}
+
+/**
  * Five cubes in a row receding from the hero camera, for depth of field: the middle one sits at
  * the bounding-sphere center, so a click in the middle of the image lands on it.
  */

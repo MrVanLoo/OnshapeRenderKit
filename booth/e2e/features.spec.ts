@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { decodePng, type DecodedPng } from '../src/png/png-decode';
 import { readTextChunks } from '../src/png/png-text';
 import { alphaCounts } from '../src/render/transparent';
-import { dofModel, smokeModel, woodModel } from './make-glb';
+import { dofModel, smokeModel, woodModel, yUpExportModel } from './make-glb';
 
 const assets = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets-cache', 'booth');
 const haveHdri = existsSync(join(assets, 'hdri_studio_soft.hdr'));
@@ -149,8 +149,9 @@ test('up axis: turning the model re-frames it, and the setup file and a reload k
   test.setTimeout(420_000);
   const w = await open(page);
   // The smoke model is written Y up (glTF's convention): 200 mm wide (x), 120 mm deep (glTF z),
-  // 110 mm tall (glTF y). Auto reads a GLB as Z up, as Onshape writes it with "Y axis up" off, so
-  // on auto the 120 mm side is the height; Y up stands it the way it was written.
+  // 110 mm tall (glTF y). Auto reads a GLB as Z up, as Onshape writes it with "Y axis up" off. The
+  // model is centered on glTF z = 0, so it doesn't look like a Y-up export (ADR 0008): on auto the
+  // 120 mm side is the height; Y up stands it the way it was written.
   const glb = await smokeModel();
   await load(page, glb, 'smoke.glb', 4);
   const stats = page.getByTestId('model-stats');
@@ -201,6 +202,20 @@ test('up axis: turning the model re-frames it, and the setup file and a reload k
   await expect(fresh.getByTestId('model-stats')).toHaveAttribute('data-size', '200,110,120');
   expect(w2.pageErrors).toEqual([]);
   expect(w2.afterLoad).toEqual([]);
+});
+
+test('up axis: auto stands a Y-up export up and says how to undo it (ADR 0008)', async ({ page }) => {
+  const w = await open(page);
+  await load(page, await yUpExportModel(), 'walnut.glb', 2);
+  const stats = page.getByTestId('model-stats');
+  await expect(page.getByLabel(/^Up axis/)).toHaveValue('auto');
+  // Y up: the 130 mm with the pull is the height, not the 100 mm depth.
+  await expect(stats).toHaveAttribute('data-size', '100,100,130');
+  await expect(page.getByRole('status').first()).toContainText('Auto stood the model Y up');
+  // Z up undoes it: the box lies on its back.
+  await page.getByLabel(/^Up axis/).selectOption('+Z');
+  await expect(stats).toHaveAttribute('data-size', '100,130,100');
+  expect(w.pageErrors).toEqual([]);
 });
 
 test('depth of field: click focuses on the model, settings reach the PNG and the setup file', async ({ page }) => {

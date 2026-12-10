@@ -13,7 +13,7 @@ import { Booth, NeedsFreshCanvas, type BoothStatus } from '../render/booth';
 import { RateWindow, estimateRenderSeconds, formatEstimate, formatSeconds, predictedRate, progress } from '../render/progress';
 import { hdriAvailable, type EnvEncoding } from '../scene/environment';
 import { defaultCamera, defaultEnvironment, defaultSceneState, parse, reapplyReport, serialize, setupFileName, type CameraState, type EnvironmentState, type OutputState } from '../setup/renderbooth';
-import { UP_AXES, UP_AXIS_LABELS, isUpAxis, type UpAxis } from '../glb/up-axis';
+import { AUTO_Y_UP_NOTE, UP_AXES, UP_AXIS_LABELS, isUpAxis, type UpAxis } from '../glb/up-axis';
 import { PartList } from './PartList';
 import { provenance, stampPng } from './provenance';
 
@@ -227,8 +227,9 @@ export function App(): JSX.Element {
             `This model has ${m.triangles.toLocaleString()} triangles, more than ${TRIANGLE_WARNING.toLocaleString()}. Rendering will be slow. Re-export the GLB from Onshape at Coarse or Medium resolution.`,
           );
         }
-        if (m.normalize.provisional) msgs.push('Using provisional GLB rules (Y up, meters) until spike S1 writes shared/glb/GLB.md.');
+        if (m.normalize.provisional) msgs.push('Using provisional GLB rules (auto up axis, meters) until spike S1 writes shared/glb/GLB.md.');
         if (nextUp !== 'auto') msgs.push(`Up axis: ${UP_AXIS_LABELS[nextUp]}.`);
+        else if (m.normalize.upAxisUsed === '+Y') msgs.push(AUTO_Y_UP_NOTE);
         const rep = reapplyReport(m.parts, nextOverrides);
         if (rep.matched.length + rep.matchedColors.length > 0) msgs.push(`Reapplied ${rep.matched.length} part and ${rep.matchedColors.length} color overrides.`);
         if (rep.unmatched.length > 0) msgs.push(`No part matches ${rep.unmatched.length} saved override(s): ${rep.unmatched.join(', ')}.`);
@@ -258,7 +259,7 @@ export function App(): JSX.Element {
       if (seq !== loadSeq.current) return;
       setModel(m);
       setCamera((c) => (c.dof.focusPoint ? { ...c, dof: { ...c.dof, focusPoint: null, focusDistanceM: null } } : c));
-      setNotes([`Turned the model: ${UP_AXIS_LABELS[up]}.`]);
+      setNotes([`Turned the model: ${UP_AXIS_LABELS[up]}.`, ...(up === 'auto' && m.normalize.upAxisUsed === '+Y' ? [AUTO_Y_UP_NOTE] : [])]);
     } catch (e) {
       setError(`Couldn't turn the model: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -386,7 +387,7 @@ export function App(): JSX.Element {
         render: info,
         parts: model.parts,
         overrides,
-        normalizer: `${model.normalize.provisional ? 'provisional (pre-S1)' : 'GLB.md'}${model.normalize.upAxis === 'auto' ? '' : `, up axis ${model.normalize.upAxis}`}`,
+        normalizer: `${model.normalize.provisional ? 'provisional (pre-S1)' : 'GLB.md'}${model.normalize.upAxis === 'auto' ? (model.normalize.upAxisUsed === '+Y' ? ', up axis auto (+Y)' : '') : `, up axis ${model.normalize.upAxis}`}`,
       });
       void stampPng(blob, meta).then((png) => download(png, `render-${out.id}-${stamp()}.png`));
     });

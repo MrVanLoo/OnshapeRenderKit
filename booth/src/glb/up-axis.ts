@@ -5,7 +5,7 @@
 //
 // Saved in .renderbooth.json as model.upAxis (schema version 2). The render queue applies the same
 // turn (render-queue/blender/render_job.py, UP_MATRICES), and shared/glb/vectors/up_axis.json pins
-// both. "auto" is the normalizer's own rule (provisional: Z up, Onshape with "Y axis up" off).
+// both. "auto" picks Z up or Y up from the model's box (autoUpAxis, ADR 0008).
 import { Matrix4 } from 'three';
 
 export type UpAxis = 'auto' | '+Y' | '+Z' | '-Y' | '-Z' | '+X' | '-X';
@@ -13,7 +13,7 @@ export type UpAxis = 'auto' | '+Y' | '+Z' | '-Y' | '-Z' | '+X' | '-X';
 export const UP_AXES: readonly UpAxis[] = ['auto', '+Z', '+Y', '+X', '-Z', '-Y', '-X'];
 
 export const UP_AXIS_LABELS: Readonly<Record<UpAxis, string>> = {
-  auto: 'Auto (Z up)',
+  auto: 'Auto (Z up, or Y up when the file looks exported that way)',
   '+Z': 'Z up (exported with “Y axis up” off)',
   '+Y': 'Y up (exported with “Y axis up” on)',
   '+X': 'X up',
@@ -22,11 +22,34 @@ export const UP_AXIS_LABELS: Readonly<Record<UpAxis, string>> = {
   '-X': '−X up',
 };
 
+/** The note shown when auto turned a model Y up, so a wrong guess is easy to undo. */
+export const AUTO_Y_UP_NOTE =
+  'Auto stood the model Y up: it looks exported with “Y axis up” on. If it’s on its side, pick Up axis → Z up.';
+
 export function isUpAxis(v: unknown): v is UpAxis {
   return typeof v === 'string' && (UP_AXES as readonly string[]).includes(v);
 }
 
 type Row = readonly [number, number, number];
+
+/**
+ * What "auto" means for a model whose world box, in glTF's own frame, is lo..hi: '+Y' for a file
+ * exported with Onshape's "Y axis up" on, else '+Z' (ADR 0008).
+ *
+ * That option writes Onshape (x, y, z) as glTF (x, z, -y). A part built from the origin into
+ * Onshape's +Y (the usual way a sketch gets drawn) then lies entirely at glTF z <= 0 with its back
+ * face on z = 0, and mostly above glTF y = 0 (Onshape's Top plane). A Z-up export only does that
+ * for a model built entirely below the Top plane. Both tests allow 1% of the largest extent.
+ * render_job.auto_up_axis is the same rule.
+ */
+export function autoUpAxis(lo: readonly number[], hi: readonly number[]): '+Y' | '+Z' {
+  const ext = Math.max(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!);
+  if (!(ext > 0)) return '+Z';
+  const eps = 0.01 * ext;
+  const behindZ0 = Math.abs(hi[2]!) <= eps && lo[2]! < -eps;
+  const aboveY0 = hi[1]! > eps && hi[1]! >= -lo[1]!;
+  return behindZ0 && aboveY0 ? '+Y' : '+Z';
+}
 
 /**
  * The turn, in the presets frame (Z up), applied to the scene after glTF's +Y has been made +Z,

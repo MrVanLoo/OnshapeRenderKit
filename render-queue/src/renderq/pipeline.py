@@ -37,6 +37,10 @@ from renderq.shading import legend, resolve_gltf
 Echo = Callable[[str], None]
 
 TURNTABLE_SWEEP_NOTE = "stills are transparent, but the turntable renders on the sweep (an MP4 has no alpha)"
+AUTO_Y_UP_NOTE = (
+    'auto stood the model Y up: it looks exported with "Y axis up" on (ADR 0008). '
+    "If it rendered on its side, queue it again with --up-axis +Z"
+)
 
 
 class StageError(RuntimeError):
@@ -176,6 +180,11 @@ class Pipeline:
             caffeinate=self.config.caffeinate,
         )
         self._check_render(bjob, job_dir)
+        info_path = job_dir / "render" / "blender_info.json"
+        if info_path.exists():
+            norm = json.loads(info_path.read_text(encoding="utf-8")).get("normalize") or {}
+            if norm.get("upAxis") == "auto" and norm.get("upAxisUsed") == "+Y":
+                self.echo(f"  job {job.id}: note: {AUTO_Y_UP_NOTE}")
         self._mark_done(job_dir, "render")
 
     @staticmethod

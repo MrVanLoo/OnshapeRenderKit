@@ -4,7 +4,7 @@ Blender's glTF importer turns glTF's Y-up data into Z-up by conjugating every no
 axis change C, (x, y, z) -> (x, -z, y), and converting vertex positions with C. This test builds
 the same matrices, so render_job's pure functions see what they see inside Blender. A case's
 `upAxis` (the student's override) turns the imported scene by render_job.up_matrix first, as
-import_and_normalize does. The booth runs
+import_and_normalize does; for auto, by the axis render_job.resolve_up_axis picks from the box. The booth runs
 the same vectors in booth/src/glb/normalize.test.ts; tests/test_real_blender.py runs them through
 the real importer.
 """
@@ -65,10 +65,28 @@ class ImportedMesh:
 
 
 def import_case(case: dict[str, Any]) -> list[ImportedMesh]:
+    """The scene as import_and_normalize leaves it before the floor rule: imported, then turned.
+    For auto, the turn is resolve_up_axis's pick from the box of the scene as imported."""
+    return import_turned(case, used_up_axis(case))
+
+
+def used_up_axis(case: dict[str, Any]) -> str:
+    up = case.get("upAxis", "auto")
+    return str(rj.resolve_up_axis(up, mesh_box(import_turned(case, "+Y")) if up == "auto" else None))
+
+
+def mesh_box(meshes: list[ImportedMesh]) -> tuple[list[float], list[float]]:
+    box = rj.empty_box()
+    for m in meshes:
+        box = rj.union_box(box, rj.mesh_world_box(m.matrix_world, m.local_box, lambda m=m: m.flat))
+    return box
+
+
+def import_turned(case: dict[str, Any], up: str) -> list[ImportedMesh]:
     out: list[ImportedMesh] = []
     # The scene's parent: the up-axis turn (identity for +Y, which the importer already did), as
     # import_and_normalize applies it.
-    ident: Mat = [[float(c) for c in row] + [0.0] for row in rj.up_matrix(case.get("upAxis", "auto"))]
+    ident: Mat = [[float(c) for c in row] + [0.0] for row in rj.up_matrix(up)]
 
     def walk(i: int, parent: Mat) -> None:
         node = case["nodes"][i]
@@ -85,10 +103,7 @@ def import_case(case: dict[str, Any]) -> list[ImportedMesh]:
 
 
 def normalize(meshes: list[ImportedMesh]) -> dict[str, Any]:
-    box = rj.empty_box()
-    for m in meshes:
-        box = rj.union_box(box, rj.mesh_world_box(m.matrix_world, m.local_box, lambda m=m: m.flat))
-    frame: dict[str, Any] = rj.normalize_frame(*box)
+    frame: dict[str, Any] = rj.normalize_frame(*mesh_box(meshes))
     return frame
 
 
@@ -111,6 +126,8 @@ def test_normalize_vector(doc: dict[str, Any], case: dict[str, Any]) -> None:
     assert doc["rules"] == {"upAxis": "Z", "metersPerUnit": 1}, "render_job implements only the provisional rules"
     meshes = import_case(case)
     frame = normalize(meshes)
+    if "upAxisUsed" in exp:
+        assert used_up_axis(case) == exp["upAxisUsed"]
     for key in ("translation", "bboxMin", "bboxMax", "center"):
         assert frame[key] == pytest.approx(exp[key], abs=tol), key
     assert frame["radius"] == pytest.approx(exp["radius"], abs=tol)
@@ -200,6 +217,43 @@ def test_up_matrix_turns_the_chosen_glb_axis_up() -> None:
         imported = apply(C, [float(c) for c in a])  # Blender's importer: glTF -> Z up
         m = rj.up_matrix(up)
         assert [sum(m[i][k] * imported[k] for k in range(3)) for i in range(3)] == [0, 0, 1], up
+
+
+# World boxes (glTF frame, meters) of every real Onshape export on hand, from
+# shared/glb/tools/inspect_glb.py: the fixtures' Medium files, the Skadis board (S1), and Bill's
+# Walnut Box Test (2026-12-10), which rendered on its side under the old Z-up-only auto.
+REAL_EXPORTS: dict[str, tuple[list[float], list[float], str]] = {
+    "RK-01_medium_yup": ([0, 0, -0.04], [0.06, 0.03, 0], "+Y"),
+    "RK-01_medium_zup": ([0, 0, 0], [0.06, 0.04, 0.03], "+Z"),
+    "RK-03_medium_yup": ([0, 0, -0.06], [0.22, 0.05, 0], "+Y"),
+    "RK-03_medium_zup": ([0, 0, 0], [0.22, 0.06, 0.05], "+Z"),
+    "RK-04_asm_medium_yup": ([0, -0.0052, -0.15951], [0.224159, 0.03, 0], "+Y"),
+    "RK-04_asm_medium_zup": ([0, 0, -0.0052], [0.224159, 0.15951, 0.03], "+Z"),
+    "RK-04_ps_medium_yup": ([0, 0, -0.129998], [0.226596, 0.03, 0], "+Y"),
+    "RK-04_ps_medium_zup": ([0, 0, 0], [0.226596, 0.129998, 0.03], "+Z"),
+    "IKEA Skadis Board (Z up)": ([0, -0.005, 0], [0.36195, 0, 0.561975], "+Z"),
+    "Walnut Box Test (Y up)": ([0, 0, -0.1016], [0.1016, 0.130175, 0], "+Y"),
+    # RK-02 is built about the origin: nothing to detect, so both exports get the +Z fallback.
+    "RK-02_medium_yup": ([-0.02, -0.02, -0.0199414], [0.44, 0.02, 0.0199414], "+Z"),
+    "RK-02_medium_zup": ([-0.0199707, -0.0199414, -0.02], [0.44, 0.0199414, 0.02], "+Z"),
+}
+
+
+@pytest.mark.parametrize("name", REAL_EXPORTS)
+def test_auto_up_axis_on_real_exports(name: str) -> None:
+    lo, hi, want = REAL_EXPORTS[name]
+    assert rj.auto_up_axis(lo, hi) == want
+
+
+def test_auto_up_axis_reads_the_imported_box() -> None:
+    """resolve_up_axis takes the box Blender's importer leaves, (x, -z, y) of glTF's."""
+    lo, hi, _ = REAL_EXPORTS["Walnut Box Test (Y up)"]
+    imported = ([lo[0], -hi[2], lo[1]], [hi[0], -lo[2], hi[1]])
+    assert rj.gltf_box_from_imported(*imported) == (lo, hi)
+    assert rj.resolve_up_axis("auto", imported) == "+Y"
+    assert rj.resolve_up_axis("+Z", imported) == "+Z"
+    assert rj.resolve_up_axis("auto", None) == "+Z"
+    assert rj.auto_up_axis([0, 0, 0], [0, 0, 0]) == "+Z"
 
 
 def test_unknown_up_axis_is_an_error() -> None:

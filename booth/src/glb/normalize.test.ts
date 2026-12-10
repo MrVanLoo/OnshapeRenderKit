@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { boundingSphere, placeCamera, threeBoxToPreset, threeToPreset, type Vec3 } from '../framing/framing';
 import { focusCosine, resolveFocusDistance, DEFAULT_DOF } from '../framing/focus';
 import { normalize, PROVISIONAL_RULES } from './normalize';
-import { threeUpMatrix, UP_AXES, UP_MATRICES, type UpAxis } from './up-axis';
+import { autoUpAxis, threeUpMatrix, UP_AXES, UP_MATRICES, type UpAxis } from './up-axis';
 
 const VECTORS = join(dirname(fileURLToPath(import.meta.url)), '../../../shared/glb/vectors');
 
@@ -35,6 +35,7 @@ interface VectorCase {
     bboxMax: V3;
     center: V3;
     radius: number;
+    upAxisUsed?: Exclude<UpAxis, 'auto'>;
     naiveBboxMin?: V3;
     naiveBboxMax?: V3;
     vertices?: { node: string; index: number; at: V3 }[];
@@ -105,6 +106,8 @@ describe('normalizer vectors', () => {
           const result = normalize(root, PROVISIONAL_RULES, c.upAxis ?? 'auto');
           expect(result.provisional).toBe(true);
           expect(result.upAxis).toBe(c.upAxis ?? 'auto');
+          if (exp.upAxisUsed) expect(result.upAxisUsed).toBe(exp.upAxisUsed);
+          else if (c.upAxis && c.upAxis !== 'auto') expect(result.upAxisUsed).toBe(c.upAxis);
 
           const box = presetBox(result.box);
           close(box.min, exp.bboxMin, tol, 'bboxMin');
@@ -190,5 +193,33 @@ describe('up-axis override', () => {
     root.position.set(0, 0, 0);
     const box = presetBox(normalize(root, PROVISIONAL_RULES, '+Z').box);
     close(box.max, c.expected.bboxMax, doc.tolerance, 'bboxMax');
+  });
+});
+
+// The same real-export boxes as render-queue/tests/test_normalize_vectors.py REAL_EXPORTS (glTF
+// frame, meters): auto must pick the same axis in the booth and the queue (ADR 0008).
+const REAL_EXPORTS: Record<string, [V3, V3, '+Y' | '+Z']> = {
+  'RK-01_medium_yup': [[0, 0, -0.04], [0.06, 0.03, 0], '+Y'],
+  'RK-01_medium_zup': [[0, 0, 0], [0.06, 0.04, 0.03], '+Z'],
+  'RK-03_medium_yup': [[0, 0, -0.06], [0.22, 0.05, 0], '+Y'],
+  'RK-03_medium_zup': [[0, 0, 0], [0.22, 0.06, 0.05], '+Z'],
+  'RK-04_asm_medium_yup': [[0, -0.0052, -0.15951], [0.224159, 0.03, 0], '+Y'],
+  'RK-04_asm_medium_zup': [[0, 0, -0.0052], [0.224159, 0.15951, 0.03], '+Z'],
+  'RK-04_ps_medium_yup': [[0, 0, -0.129998], [0.226596, 0.03, 0], '+Y'],
+  'RK-04_ps_medium_zup': [[0, 0, 0], [0.226596, 0.129998, 0.03], '+Z'],
+  'IKEA Skadis Board (Z up)': [[0, -0.005, 0], [0.36195, 0, 0.561975], '+Z'],
+  'Walnut Box Test (Y up)': [[0, 0, -0.1016], [0.1016, 0.130175, 0], '+Y'],
+  'RK-02_medium_yup': [[-0.02, -0.02, -0.0199414], [0.44, 0.02, 0.0199414], '+Z'],
+  'RK-02_medium_zup': [[-0.0199707, -0.0199414, -0.02], [0.44, 0.0199414, 0.02], '+Z'],
+};
+
+describe('autoUpAxis on real Onshape exports', () => {
+  for (const [name, [lo, hi, want]] of Object.entries(REAL_EXPORTS)) {
+    it(name, () => {
+      expect(autoUpAxis(lo, hi)).toBe(want);
+    });
+  }
+  it('an empty or flat box keeps the +Z fallback', () => {
+    expect(autoUpAxis([0, 0, 0], [0, 0, 0])).toBe('+Z');
   });
 });

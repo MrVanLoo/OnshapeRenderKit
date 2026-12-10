@@ -38,7 +38,7 @@
         "name": { "type": "string", "minLength": 1 },
         "note": { "type": "string" },
         "upAxis": {
-          "description": "The student's up-axis override (.renderbooth.json model.upAxis): which GLB axis points up. Absent means auto, the rules' up axis. See shared/glb/README.md, 'Up-axis override'.",
+          "description": "The student's up-axis override (.renderbooth.json model.upAxis): which GLB axis points up. Absent means auto: Z up, or Y up when the model's box shows a 'Y axis up' export (ADR 0008). See shared/glb/README.md, 'Up-axis override'.",
           "enum": ["auto", "+Y", "+Z", "-Y", "-Z", "+X", "-X"]
         },
         "meshes": {
@@ -105,6 +105,10 @@
               "$ref": "#/$defs/vec3"
             },
             "radius": { "description": "Half the bbox diagonal: the framing radius.", "type": "number", "minimum": 0 },
+            "upAxisUsed": {
+              "description": "The turn the normalizer applied: the case's upAxis, or for auto the axis it picked from the model's box (ADR 0008). Optional; checked when present.",
+              "enum": ["+Y", "+Z", "-Y", "-Z", "+X", "-X"]
+            },
             "naiveBboxMin": {
               "description": "Rotated meshes only: the bbox of each mesh's local bbox corners moved to world space, in the normalized frame. Must differ from bboxMin/bboxMax.",
               "$ref": "#/$defs/vec3"

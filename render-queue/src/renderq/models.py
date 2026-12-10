@@ -36,8 +36,9 @@ BACKGROUNDS: tuple[str, ...] = ("sweep", "transparent")
 
 UpAxis = Literal["auto", "+Y", "+Z", "-Y", "-Z", "+X", "-X"]
 UP_AXES: tuple[str, ...] = ("auto", "+Y", "+Z", "-Y", "-Z", "+X", "-X")
-"""The student's up-axis override: which GLB axis points up ("auto" = the provisional rule, Z up,
-ADR 0004). blender/render_job.py turns the model with UP_MATRICES; shared/glb/vectors/up_axis.json."""
+"""The student's up-axis override: which GLB axis points up ("auto" = Z up, or Y up when the model's
+box shows Onshape's "Y axis up" export; ADR 0004, ADR 0008). blender/render_job.py turns the model
+with UP_MATRICES; shared/glb/vectors/up_axis.json."""
 
 
 def read_up_axis(v: Any) -> UpAxis:

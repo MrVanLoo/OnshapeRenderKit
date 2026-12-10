@@ -101,6 +101,8 @@ Precedence is flags, then the sidecar, then the presets:
   sidecar's `focusPoint` if it has one, else the model center. `--fstop 0` turns it off.
 - `--up-axis AXIS` replaces `model.upAxis`, for a GLB that loads lying flat or on its side
   (shared/glb/vectors/up_axis.json pins what each choice does, for the booth and the queue).
+  `auto` is Z up, or Y up when the model's box shows Onshape's "Y axis up" export (ADR 0008).
+  When it picks Y up, `run` prints a note, and `blender_info.json` records `normalize.upAxisUsed`.
 
 ### Transparent background
 
