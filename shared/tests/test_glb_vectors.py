@@ -45,13 +45,29 @@ class GlbVectorTests(unittest.TestCase):
         choices = set(load(SCHEMA)["$defs"]["case"]["properties"]["upAxis"]["enum"])
         doc = load(VECTORS / "up_axis.json")
         self.assertEqual({c.get("upAxis", "auto") for c in doc["cases"]}, choices)
-        # auto is the provisional rule, Z up (Onshape with "Y axis up" off): same input, same
-        # expected values as +Z.
+        # auto is Z up (Onshape with "Y axis up" off) unless the box shows a Y-up export (ADR
+        # 0008): every auto case says which it picked, and where a twin exists, matches it.
         by_up = {c["upAxis"]: c for c in doc["cases"] if c["name"].startswith("nested wedge")}
         self.assertEqual(set(by_up), choices - {"auto"})
+
+        def strip(e: dict[str, Any]) -> dict[str, Any]:
+            return {k: v for k, v in e.items() if k != "upAxisUsed"}
+
+        def same(a: dict[str, Any], b: dict[str, Any]) -> None:
+            self.assertEqual(strip(a["expected"]), strip(b["expected"]))
+
+        for c in doc["cases"]:
+            if c.get("upAxis", "auto") == "auto":
+                self.assertIn(c["expected"].get("upAxisUsed"), {"+Y", "+Z"}, c["name"])
         boards = {c["upAxis"]: c for c in doc["cases"] if c["name"].startswith("Skadis")}
         self.assertEqual(set(boards), {"+Y", "auto", "+Z"})
-        self.assertEqual(boards["auto"]["expected"], boards["+Z"]["expected"])
+        same(boards["auto"], boards["+Z"])
+        boxes = {c["upAxis"]: c for c in doc["cases"] if c["name"].startswith("walnut-box-like")}
+        self.assertEqual(set(boxes), {"auto", "+Y"})
+        self.assertEqual(boxes["auto"]["expected"]["upAxisUsed"], "+Y")
+        same(boxes["auto"], boxes["+Y"])
+        # Y up puts the pull on top: the 130 mm side is the height.
+        self.assertAlmostEqual(boxes["auto"]["expected"]["bboxMax"][2], 0.130175, places=6)
         # Z up stands the board up: its tallest side becomes the height. +Y lays it flat.
         self.assertAlmostEqual(boards["+Z"]["expected"]["bboxMax"][2], 0.561975, places=6)
         self.assertAlmostEqual(boards["+Y"]["expected"]["bboxMax"][2], 0.005, places=6)

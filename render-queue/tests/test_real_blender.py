@@ -330,6 +330,8 @@ def test_real_blender_normalizer_vectors(tmp_path: Path) -> None:
 
     for key, (tol, exp) in expected.items():
         info, verts = got[key]["info"], got[key]["vertices"]
+        if "upAxisUsed" in exp:
+            assert info["upAxisUsed"] == exp["upAxisUsed"], key
         for k in ("translation", "bboxMin", "bboxMax", "center"):
             assert info[k] == pytest.approx(exp[k], abs=tol), (key, k)
         assert info["radius"] == pytest.approx(exp["radius"], abs=tol), key

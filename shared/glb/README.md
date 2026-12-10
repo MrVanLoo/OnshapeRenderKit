@@ -125,11 +125,16 @@ Onshape's "Export models oriented Y axis up" option decides whether a part's up 
 on glTF +Y or +Z, and nothing in the file says which (S1's Skadis board, `docs/spikes/S1.md`). So
 the student can say which GLB axis points up: the booth's **Model → Up axis**, saved as
 `.renderbooth.json` `model.upAxis` (schema version 2), and job.json `upAxis` in the queue. The
-values are `auto` (the rules' up axis: Z up, ADR 0004), `+Y`, `+Z`, `-Y`, `-Z`, `+X`, `-X`.
+values are `auto`, `+Y`, `+Z`, `-Y`, `-Z`, `+X`, `-X`. `auto` is Z up (ADR 0004) unless the model's box,
+measured in glTF's own frame, shows the "Y axis up" option was on: the model lies entirely at
+z <= 0 touching z = 0, and sits mostly above y = 0, each within 1% of its largest extent. Then it
+is `+Y` (ADR 0008; `autoUpAxis` in the booth, `auto_up_axis` in `render_job.py`). Both report the
+axis they used (`upAxisUsed`), and the auto cases in `vectors/up_axis.json` pin it.
 The normalizer turns the chosen axis onto the presets frame's +Z **before** measuring the box, so
 centering, the floor, framing, and the ground shadow all follow. Every turn is a proper rotation
-(no mirroring); from glTF (x, y, z) to the presets frame: +Y (x, -z, y); auto and +Z (x, y, z);
--Y (x, z, -y); -Z (x, -y, -z); +X (-z, y, x); -X (z, y, -x). The booth's table is
+(no mirroring); from glTF (x, y, z) to the presets frame: +Y (x, -z, y); +Z (x, y, z);
+-Y (x, z, -y); -Z (x, -y, -z); +X (-z, y, x); -X (z, y, -x); auto is whichever of +Z and +Y it
+picked. The booth's table is
 `booth/src/glb/up-axis.ts` (in three's frame, P⁻¹·R·P), the queue's `render_job.UP_MATRICES`
 (applied to the imported Z-up scene's root objects). `vectors/up_axis.json` has a case for every
 value, including a Skadis-like board that stands up on auto and +Z and lies flat on +Y; its expected

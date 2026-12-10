@@ -91,6 +91,10 @@ bash scripts/where.sh                                                 # environm
 - **Auto up axis is Z up** (ADR 0004, 2026-11-27), from the Skadis export with "Y axis up" off.
   Students leave that option unchecked.
 
+- **Auto detects Y-up exports** (ADR 0008, 2026-12-10), after the Walnut Box Test rendered on its
+  back: a model lying entirely at glTF z <= 0 against z = 0, and mostly above y = 0, stands Y up,
+  with a note saying how to undo it. Known misread: a Z-up part extruded down from the Top plane.
+
 - Pin every palette color at the first Render Prep release (`gen.py --pin-all`, ADR 0001).
 - One Python test command, run from the repo root (`pytest.ini`).
 - Blender **5.2 LTS** (ADR 0003). 5.2.5 is installed at `/Applications/Blender5.2 LTS.app`.

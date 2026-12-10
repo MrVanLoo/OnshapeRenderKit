@@ -1,6 +1,6 @@
 {
   "kind": "normalize",
-  "description": "The student's up-axis override: the booth's 'Up axis' control, .renderbooth.json model.upAxis, job.json upAxis. Each case's upAxis names the GLB axis that points up; the normalizer turns that axis onto the presets frame's +Z before the provisional centering and floor rule. auto is the provisional rule, Z up (what Onshape writes with 'Export models oriented Y axis up' off, S1), so it equals +Z. Every turn is a proper rotation (no mirroring), from glTF (x, y, z) to the presets frame: +Y (x, -z, y); auto and +Z (x, y, z); -Y (x, z, -y); -Z (x, -y, -z); +X (-z, y, x); -X (z, y, -x).",
+  "description": "The student's up-axis override: the booth's 'Up axis' control, .renderbooth.json model.upAxis, job.json upAxis. Each case's upAxis names the GLB axis that points up; the normalizer turns that axis onto the presets frame's +Z before the provisional centering and floor rule. auto is Z up (what Onshape writes with 'Export models oriented Y axis up' off, S1), unless the model's box shows that option was on: entirely at glTF z <= 0 with a face on z = 0, and mostly above glTF y = 0, each within 1% of the largest extent. Then auto is +Y (ADR 0008). An auto case's expected.upAxisUsed says which it picked. Every turn is a proper rotation (no mirroring), from glTF (x, y, z) to the presets frame: +Y (x, -z, y); +Z (x, y, z), auto being whichever of +Z and +Y it picked; -Y (x, z, -y); -Z (x, -y, -z); +X (-z, y, x); -X (z, y, -x).",
   "rules": {
     "upAxis": "Z",
     "metersPerUnit": 1
@@ -104,7 +104,7 @@
     },
     {
       "name": "Skadis-like board, up axis auto: stands up (auto is Z up)",
-      "note": "Auto is Z up, which is what Onshape writes with 'Export models oriented Y axis up' off, so the 562 mm side stands up with no override. Same expected values as the +Z case.",
+      "note": "Auto is Z up here (the board stands on z = 0, so it doesn't look like a Y-up export), which is what Onshape writes with 'Export models oriented Y axis up' off, so the 562 mm side stands up with no override. Same expected values as the +Z case.",
       "upAxis": "auto",
       "meshes": [
         {
@@ -163,6 +163,7 @@
         0
       ],
       "expected": {
+        "upAxisUsed": "+Z",
         "translation": [
           -0.180975,
           0.0025,
@@ -1039,6 +1040,636 @@
               -0.141421356,
               -0.1,
               0.070710678
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "walnut-box-like Y-up export, up axis auto: stands Y up (detected)",
+      "note": "Bill's Walnut Box Test (2026-12-10), exported with 'Y axis up' on: built from the origin into Onshape +Y, so it lies entirely at glTF z <= 0 with its back on z = 0, and sits on glTF y = 0. Auto picks +Y (ADR 0008), so the pull ends up on top. Same expected values as its +Y twin.",
+      "upAxis": "auto",
+      "meshes": [
+        {
+          "name": "Box",
+          "positions": [
+            [
+              0,
+              0,
+              -0.1016
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0.1016,
+              -0.1016
+            ],
+            [
+              0,
+              0.1016,
+              0
+            ],
+            [
+              0.1016,
+              0,
+              -0.1016
+            ],
+            [
+              0.1016,
+              0,
+              0
+            ],
+            [
+              0.1016,
+              0.1016,
+              -0.1016
+            ],
+            [
+              0.1016,
+              0.1016,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "Pull",
+          "positions": [
+            [
+              0.0408,
+              0.1016,
+              -0.0608
+            ],
+            [
+              0.0408,
+              0.1016,
+              -0.0408
+            ],
+            [
+              0.0408,
+              0.130175,
+              -0.0608
+            ],
+            [
+              0.0408,
+              0.130175,
+              -0.0408
+            ],
+            [
+              0.0608,
+              0.1016,
+              -0.0608
+            ],
+            [
+              0.0608,
+              0.1016,
+              -0.0408
+            ],
+            [
+              0.0608,
+              0.130175,
+              -0.0608
+            ],
+            [
+              0.0608,
+              0.130175,
+              -0.0408
+            ]
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Box",
+          "mesh": 0
+        },
+        {
+          "name": "Pull",
+          "mesh": 1
+        }
+      ],
+      "scene": [
+        0,
+        1
+      ],
+      "expected": {
+        "upAxisUsed": "+Y",
+        "translation": [
+          -0.0508,
+          -0.0508,
+          0.0
+        ],
+        "bboxMin": [
+          -0.0508,
+          -0.0508,
+          0.0
+        ],
+        "bboxMax": [
+          0.0508,
+          0.0508,
+          0.130175
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.0650875
+        ],
+        "radius": 0.096941542,
+        "vertices": [
+          {
+            "node": "Pull",
+            "index": 7,
+            "at": [
+              0.01,
+              -0.01,
+              0.130175
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "walnut-box-like Y-up export, up axis +Y",
+      "note": "The +Y twin of the case above.",
+      "upAxis": "+Y",
+      "meshes": [
+        {
+          "name": "Box",
+          "positions": [
+            [
+              0,
+              0,
+              -0.1016
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0.1016,
+              -0.1016
+            ],
+            [
+              0,
+              0.1016,
+              0
+            ],
+            [
+              0.1016,
+              0,
+              -0.1016
+            ],
+            [
+              0.1016,
+              0,
+              0
+            ],
+            [
+              0.1016,
+              0.1016,
+              -0.1016
+            ],
+            [
+              0.1016,
+              0.1016,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "Pull",
+          "positions": [
+            [
+              0.0408,
+              0.1016,
+              -0.0608
+            ],
+            [
+              0.0408,
+              0.1016,
+              -0.0408
+            ],
+            [
+              0.0408,
+              0.130175,
+              -0.0608
+            ],
+            [
+              0.0408,
+              0.130175,
+              -0.0408
+            ],
+            [
+              0.0608,
+              0.1016,
+              -0.0608
+            ],
+            [
+              0.0608,
+              0.1016,
+              -0.0408
+            ],
+            [
+              0.0608,
+              0.130175,
+              -0.0608
+            ],
+            [
+              0.0608,
+              0.130175,
+              -0.0408
+            ]
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Box",
+          "mesh": 0
+        },
+        {
+          "name": "Pull",
+          "mesh": 1
+        }
+      ],
+      "scene": [
+        0,
+        1
+      ],
+      "expected": {
+        "upAxisUsed": "+Y",
+        "translation": [
+          -0.0508,
+          -0.0508,
+          0.0
+        ],
+        "bboxMin": [
+          -0.0508,
+          -0.0508,
+          0.0
+        ],
+        "bboxMax": [
+          0.0508,
+          0.0508,
+          0.130175
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.0650875
+        ],
+        "radius": 0.096941542,
+        "vertices": [
+          {
+            "node": "Pull",
+            "index": 7,
+            "at": [
+              0.01,
+              -0.01,
+              0.130175
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "RK-04 assembly-like Y-up export, screw below the floor, up axis auto: stands Y up (detected)",
+      "note": "Like RK-04_asm_medium_yup.glb: screws reach 5.2 mm below Onshape's Top plane, so the model doesn't start at y = 0, but it is mostly above it. Auto still picks +Y.",
+      "upAxis": "auto",
+      "meshes": [
+        {
+          "name": "Base",
+          "positions": [
+            [
+              0,
+              0,
+              -0.15951
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0.03,
+              -0.15951
+            ],
+            [
+              0,
+              0.03,
+              0
+            ],
+            [
+              0.224159,
+              0,
+              -0.15951
+            ],
+            [
+              0.224159,
+              0,
+              0
+            ],
+            [
+              0.224159,
+              0.03,
+              -0.15951
+            ],
+            [
+              0.224159,
+              0.03,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "Screw",
+          "positions": [
+            [
+              0.015,
+              -0.0052,
+              -0.025
+            ],
+            [
+              0.015,
+              -0.0052,
+              -0.015
+            ],
+            [
+              0.015,
+              0.02,
+              -0.025
+            ],
+            [
+              0.015,
+              0.02,
+              -0.015
+            ],
+            [
+              0.025,
+              -0.0052,
+              -0.025
+            ],
+            [
+              0.025,
+              -0.0052,
+              -0.015
+            ],
+            [
+              0.025,
+              0.02,
+              -0.025
+            ],
+            [
+              0.025,
+              0.02,
+              -0.015
+            ]
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Base",
+          "mesh": 0
+        },
+        {
+          "name": "Screw",
+          "mesh": 1
+        }
+      ],
+      "scene": [
+        0,
+        1
+      ],
+      "expected": {
+        "upAxisUsed": "+Y",
+        "translation": [
+          -0.1120795,
+          -0.079755,
+          0.0052
+        ],
+        "bboxMin": [
+          -0.1120795,
+          -0.079755,
+          0.0
+        ],
+        "bboxMax": [
+          0.1120795,
+          0.079755,
+          0.0352
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.0176
+        ],
+        "radius": 0.138681053,
+        "vertices": [
+          {
+            "node": "Screw",
+            "index": 0,
+            "at": [
+              -0.0970795,
+              -0.054755,
+              0.0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "centered model, up axis auto: stays Z up (nothing to detect)",
+      "note": "Like RK-02, built about the origin: no face on z = 0, so auto keeps its +Z fallback whichever way it was exported.",
+      "upAxis": "auto",
+      "meshes": [
+        {
+          "name": "Swatches",
+          "positions": [
+            [
+              -0.02,
+              -0.02,
+              -0.02
+            ],
+            [
+              -0.02,
+              -0.02,
+              0.02
+            ],
+            [
+              -0.02,
+              0.02,
+              -0.02
+            ],
+            [
+              -0.02,
+              0.02,
+              0.02
+            ],
+            [
+              0.44,
+              -0.02,
+              -0.02
+            ],
+            [
+              0.44,
+              -0.02,
+              0.02
+            ],
+            [
+              0.44,
+              0.02,
+              -0.02
+            ],
+            [
+              0.44,
+              0.02,
+              0.02
+            ]
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Swatches",
+          "mesh": 0
+        }
+      ],
+      "scene": [
+        0
+      ],
+      "expected": {
+        "upAxisUsed": "+Z",
+        "translation": [
+          -0.21,
+          0.0,
+          0.02
+        ],
+        "bboxMin": [
+          -0.23,
+          -0.02,
+          0.0
+        ],
+        "bboxMax": [
+          0.23,
+          0.02,
+          0.04
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.02
+        ],
+        "radius": 0.231732605,
+        "vertices": [
+          {
+            "node": "Swatches",
+            "index": 7,
+            "at": [
+              0.23,
+              0.02,
+              0.04
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Z-up model built entirely below the Top plane, up axis auto: read as Y up (known misread)",
+      "note": "A part drawn into Onshape +Y and extruded down from the Top plane, exported Z up, looks just like a Y-up export. Auto stands it Y up, and the student picks Up axis -> Z up. Pinned so a rule change that fixes or worsens this shows up here (ADR 0008).",
+      "upAxis": "auto",
+      "meshes": [
+        {
+          "name": "Shade",
+          "positions": [
+            [
+              0,
+              0,
+              -0.03
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0.13,
+              -0.03
+            ],
+            [
+              0,
+              0.13,
+              0
+            ],
+            [
+              0.1,
+              0,
+              -0.03
+            ],
+            [
+              0.1,
+              0,
+              0
+            ],
+            [
+              0.1,
+              0.13,
+              -0.03
+            ],
+            [
+              0.1,
+              0.13,
+              0
+            ]
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Shade",
+          "mesh": 0
+        }
+      ],
+      "scene": [
+        0
+      ],
+      "expected": {
+        "upAxisUsed": "+Y",
+        "translation": [
+          -0.05,
+          -0.015,
+          0.0
+        ],
+        "bboxMin": [
+          -0.05,
+          -0.015,
+          0.0
+        ],
+        "bboxMax": [
+          0.05,
+          0.015,
+          0.13
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.065
+        ],
+        "radius": 0.08336666,
+        "vertices": [
+          {
+            "node": "Shade",
+            "index": 0,
+            "at": [
+              -0.05,
+              0.015,
+              0.0
             ]
           }
         ]
