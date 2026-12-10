@@ -365,12 +365,13 @@ def _param(v: str | int | bool) -> str:
     return str(v)
 
 
-def plan_link_job(doc: DocRef, *, deliver: bool = False) -> list[PlannedCall]:
+def plan_link_job(doc: DocRef, *, deliver: bool = False, named_views: bool = False) -> list[PlannedCall]:
     """Placeholder call plan for one link job until spike S4 picks the export method.
 
     Assumes the synchronous glTF export (307 + download) and one FeatureScript evaluation, plus
-    one call to pin the workspace to a microversion so later calls cache. Onshape delivery (S6)
-    adds two uploads.
+    one call to pin the workspace to a microversion so later calls cache. A Render Request that
+    names Onshape named views adds one GET (renderq.onshape.namedviews), never cached. Onshape
+    delivery (S6) adds two uploads.
     """
     kind = "partstudios"
     calls = [
@@ -380,6 +381,8 @@ def plan_link_job(doc: DocRef, *, deliver: bool = False) -> list[PlannedCall]:
     ]
     if doc.immutable:
         calls = calls[1:]  # already immutable: no pin needed
+    if named_views:
+        calls.append(PlannedCall("GET", f"/api/{kind}/d/{{did}}/e/{{eid}}/namedViews", 1, "named views"))
     if deliver:
         calls.append(PlannedCall("POST", "/api/blobelements/d/{did}/w/{wid}", 2, "deliver hero + contact sheet"))
     return calls

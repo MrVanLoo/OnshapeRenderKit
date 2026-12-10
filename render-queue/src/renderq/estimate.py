@@ -62,7 +62,7 @@ def estimate_job(
         pixels = plan.turntable["width"] * plan.turntable["height"] / (ref.width * ref.height)
         samples = plan.turntable["samples"] / ref.turntable.samples
         tt_secs = frames * cfg.turntable_frame_seconds * pixels * samples
-    n = len(plan.view_ids)
+    n = plan.view_count
     return JobEstimate(job_id, n, per * n, frames, tt_secs, cfg.scene_seconds)
 
 

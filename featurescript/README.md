@@ -105,6 +105,10 @@ Mapped to the Component A acceptance criteria in docs/plan.md.
 Also check, beyond the criteria:
 
 - A second Render Request in the same Part Studio fails with "This Part Studio already has a Render Request".
+- Render Request's **Named views** list: the + button adds a row, each row is titled with the name typed,
+  an empty row or the same name twice fails on that row, and a request with only named views (all
+  view boxes off) regenerates. The stored map's `namedViews` holds the names, trimmed. Steps:
+  `docs/handoff/named-views-in-render-request.md`.
 - A later Render Material on the same part wins: color, material, and tag all follow the later feature.
 - Switching family between PLA, PETG, and TPU keeps the chosen print color.
 - Light shows Color and Brightness; Acrylic and Polycarbonate look see-through (alpha 0.5).

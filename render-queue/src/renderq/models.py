@@ -219,6 +219,16 @@ class LinkRef(BaseModel):
     """Part Studio or assembly: deferred to the Phase 5b fetch."""
 
 
+class NamedViewAngles(BaseModel):
+    """An Onshape named view the Render Request asked for, as the queue's fetch read it
+    (renderq.onshape.namedviews). Stored as angles so rendering never calls Onshape again."""
+
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    azimuth_deg: float
+    elevation_deg: float
+
+
 class JobSpec(BaseModel):
     """Everything a job needs, decided at intake. Stored as JSON in the queue."""
 
@@ -231,6 +241,8 @@ class JobSpec(BaseModel):
     student: str
     class_name: str = "unsorted"
     views: list[str]
+    named_views: list[NamedViewAngles] = Field(default_factory=list)
+    """Link jobs: Onshape named views from the Render Request, rendered after `views`."""
     environment: str
     output: str
     quality: str

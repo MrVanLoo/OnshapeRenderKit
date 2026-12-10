@@ -315,6 +315,7 @@ If a later Render Material feature touches the same part, the later one wins. Th
 
 - **Target.** Either this Part Studio, or an assembly named in a string field.
 - **Views.** One boolean per view preset, plus one for a turntable.
+- **Named views.** A list of up to six Onshape named views, typed by name. FeatureScript can't read named views, so the map only carries the names; the queue reads the element's named views with one more GET (`/api/partstudios|assemblies/d/{did}/e/{eid}/namedViews`) and renders each as a camera angle. See `render-queue/src/renderq/onshape/namedviews.py`.
 - **Environment, output, and background.** Enums. Background is the sweep or transparent.
 - **Request number.** An integer the student bumps to ask for a re-render.
 - **Note.** A string.
