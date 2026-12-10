@@ -171,16 +171,20 @@ test('a saved .renderbooth.json reapplies overrides to the re-exported RK-04 aft
 
   let w = await open(page);
   await loadStandin(page, 'RK-04-standin');
-  await row(page, 'Arm <1>').getByLabel('Material family for Arm <1>').selectOption('brass');
-  await row(page, 'Standoff <2>').getByLabel('Material family for Standoff <2>').selectOption('steel');
-  await expect(row(page, 'Arm <1>').getByTestId('part-step')).toHaveText('your override');
+  // Bill's assembly export names every instance of a part the same ("Standoff" x4), so the four
+  // standoff rows share one key and one override covers all of them.
+  await expect(row(page, 'Standoff')).toHaveCount(4);
+  await row(page, 'Arm').getByLabel('Material family for Arm').selectOption('brass');
+  await row(page, 'Standoff').first().getByLabel('Material family for Standoff').selectOption('steel');
+  await expect(row(page, 'Arm').getByTestId('part-step')).toHaveText('your override');
+  for (const r of await row(page, 'Standoff').all()) await expect(r.getByTestId('part-step')).toHaveText('your override');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save setup' }).click();
   const saved = await download;
   expect(saved.suggestedFilename()).toMatch(/\.renderbooth\.json$/);
   const setupText = readFileSync(await saved.path(), 'utf8');
   const setup = JSON.parse(setupText) as { overrides: Record<string, { family: string }> };
-  expect(Object.keys(setup.overrides).sort()).toEqual(['Arm <1>', 'Standoff <2>']);
+  expect(Object.keys(setup.overrides).sort()).toEqual(['Arm', 'Standoff']);
   await expectNoNetwork(page, w);
 
   // A fresh page, as on another day: drop the setup file and the re-exported GLB together.
@@ -193,11 +197,13 @@ test('a saved .renderbooth.json reapplies overrides to the re-exported RK-04 aft
   await expect(page.getByTestId('part-row')).toHaveCount(resized.parts.length);
   await expect(page.getByText('Reapplied 2 part and 0 color overrides.')).toBeVisible();
   await expect(page.getByText(/No part matches/)).toHaveCount(0);
-  await expect(row(page, 'Arm <1>').getByTestId('part-step')).toHaveText('your override');
-  await expect(row(page, 'Arm <1>').getByTestId('part-material')).toHaveText(new RegExp(`^${familyLabel('brass')}`));
-  await expect(row(page, 'Standoff <2>').getByTestId('part-step')).toHaveText('your override');
-  await expect(row(page, 'Standoff <2>').getByTestId('part-material')).toHaveText(new RegExp(`^${familyLabel('steel')}`));
-  await expect(row(page, 'Standoff <1>').getByTestId('part-step')).not.toHaveText('your override');
+  await expect(row(page, 'Arm').getByTestId('part-step')).toHaveText('your override');
+  await expect(row(page, 'Arm').getByTestId('part-material')).toHaveText(new RegExp(`^${familyLabel('brass')}`));
+  for (const r of await row(page, 'Standoff').all()) {
+    await expect(r.getByTestId('part-step')).toHaveText('your override');
+    await expect(r.getByTestId('part-material')).toHaveText(new RegExp(`^${familyLabel('steel')}`));
+  }
+  await expect(row(page, 'Pin').getByTestId('part-step')).not.toHaveText('your override');
   await expectNoNetwork(page, w);
 });
 

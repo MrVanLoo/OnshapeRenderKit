@@ -98,6 +98,24 @@ Then assemble in the RK-04 Pivot arm document:
 6. Make a sub-assembly named Arm. Insert the arm and the hub, and fasten the hub on the arm's top face, concentric with the arm's hole.
 7. Insert the Arm sub-assembly. Add a revolute mate between the arm's hole and the pin, with the arm's bottom face on the base's top face. Set the angle to 30° from +X.
 
+### RK-04 as built (2026-12-09)
+
+Bill's RK-04 differs from the steps above, and the exports and checks follow what was built
+(`shared/glb/tools/inspect_glb.py` `FIXTURE_DIMS`, `synth.rk04`):
+
+- **The arm sits at about 50° from +X, not 30°.** The Part Studio has it at 30°; the assembly's
+  revolute mate turns it a further 20°, so its far end reaches about X 204, Y 157.
+- **No Arm sub-assembly.** Arm and hub are top-level instances, so RK-04 doesn't test nesting.
+- **The standoff copies use a Replicate feature**, not a linear pattern.
+- **The screw is Standard Content `PH Countersunk flat head screw M5x0.8 x 25`**, not a socket head
+  cap screw. Its head sits 5.2 mm below the base, so the assembly runs from Z −5.2 to 30.
+- **The standoff is in the same document** (the "Fixtures" document holds RK-01 to RK-04), so RK-04
+  doesn't test a linked document.
+
+RK-03 and RK-04's parts were made by the dev feature `featurescript/dev/FixtureBuilders.fs`
+("RK-03 Face appearances", "RK-04 Pivot arm parts", "RK-04 Standoff"), which sets the colors
+below, face appearances included.
+
 | Part | Phase 0 color |
 | --- | --- |
 | Base plate | 30, 30, 32 |

@@ -14,7 +14,7 @@ built and merged. See [PROGRESS.md](PROGRESS.md) for the full status.
 - [ ] 5. [Run spike S3: which appearance wins](#5-run-spike-s3-which-appearance-wins)
 
 **Fixtures and the spikes they unblock**
-- [ ] 6. [Build fixtures RK-03 to RK-06 and export their GLBs](#6-build-fixtures-rk-01-to-rk-06-and-export-their-glbs) (RK-01 and RK-02 done 2026-11-28)
+- [ ] 6. [Build fixtures RK-05 and RK-06 and export their GLBs](#6-build-fixtures-rk-01-to-rk-06-and-export-their-glbs) (RK-01 and RK-02 done 2026-11-28; RK-03 and RK-04 2026-12-09)
 - [ ] 7. [Approve the live S4 and S5 runs](#7-approve-the-live-s4-and-s5-runs) (after items 3 and 6; S2 now confirms the palette approach)
 - [ ] 8. [Rerun spike S9 on RK-05](#8-rerun-spike-s9-on-rk-05)
 - [ ] 9. [Run spike S10 with a test student](#9-run-spike-s10-with-a-test-student)
@@ -137,10 +137,12 @@ approval, then reopen the ruleset; it starts enforcing on its own.
   the color encoding (raw sRGB, [ADR 0005](../adr/0005-color-encoding-raw-srgb.md)), confirmed
   the up axis both ways ([ADR 0004](../adr/0004-auto-up-axis-z.md)), and found Onshape's default
   part color (157, 207, 237).
-- **Left: RK-03 to RK-06.** Build RK-03 and RK-04 from
-  [docs/fixture-drawings.md](../fixture-drawings.md); RK-03 A's top face is **32, 82, 192**.
-  RK-05 is a copy of a robot with at least 300 parts, and RK-06 is an untagged, student-style
-  model in default colors. For RK-04, export both the Part Studio and the assembly.
+- **Done 2026-12-09: RK-03 and RK-04**, built and exported (18 files, S1 "What RK-03 and RK-04
+  show"). RK-04 is as built, not as drawn (fixture-drawings.md, "RK-04 as built"). Still to do
+  for them: save a version named `fixture-v1` in the Fixtures document. Their parts came from
+  the "Fixture builders" Feature Studio (`featurescript/dev/FixtureBuilders.fs`).
+- **Left: RK-05 and RK-06.** RK-05 is a copy of a robot with at least 300 parts, and RK-06 is an
+  untagged, student-style model in default colors. They can go in the Fixtures document too.
 - Export each at Coarse, Medium and Fine, with "Export models oriented Y axis up" unchecked
   (`_zup`) and checked (`_yup`), named like `RK-03_medium_zup.glb` (RK-04:
   `RK-04_asm_medium_zup.glb` and `RK-04_ps_medium_zup.glb`). Leave them in Downloads; Claude
