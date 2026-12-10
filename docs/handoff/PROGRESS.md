@@ -169,7 +169,7 @@ The full human-only checklist, with links, is in [HUMAN-TODO.md](HUMAN-TODO.md).
 - **Assets:** the workshop HDRI swap to `university_workshop`; wood picks chosen by eye.
 - **Queue:** purge keeps the ledger; doctor treats a missing key or HDRI as a warning.
 - **Still open from the plan:** Onshape delivery (S6), purge retention days, student-facing names,
-  and the billvanloo.com booth URL.
+  and the billvanloo.com booth URL (done 2026-12-10: https://billvanloo.com/util/renderkit/booth/).
 
 ## Earlier decisions made without Bill (review please)
 
