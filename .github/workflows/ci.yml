@@ -282,7 +282,9 @@ jobs:
           uv run --project render-queue python render-queue/ci/blender_smoke.py prepare \
             --blender "${{ steps.pin.outputs.dir }}/blender" \
             --hdri assets-cache/booth/hdri_studio_soft.hdr --out "$out"
-          uv run --project render-queue renderq add-glb "$out/smoke.glb" --class CI --student "Synthetic Student"
+          # --env studio_soft: the HDRI fetched above. The default, studio_white (ADR 0009), uses the
+          # dark studio HDRI, and the real-Blender test covers its white background.
+          uv run --project render-queue renderq add-glb "$out/smoke.glb" --class CI --student "Synthetic Student" --env studio_soft
           uv run --project render-queue renderq run --preset ci --yes
           uv run --project render-queue renderq status --all
           uv run --project render-queue python render-queue/ci/blender_smoke.py check --out "$out"

@@ -14,7 +14,7 @@ import typer
 from renderq.config import Config, Paths, load_config
 from renderq.doctor import FAIL, run_doctor
 from renderq.estimate import RunEstimate, estimate_job, fmt_duration, needs_confirm
-from renderq.models import BACKGROUNDS, UP_AXES, JobSpec, JobStatus, LinkRef, Sidecar, read_up_axis
+from renderq.models import BACKGROUNDS, CLEAR_BACKGROUNDS, UP_AXES, JobSpec, JobStatus, LinkRef, Sidecar, read_up_axis
 from renderq.onshape import make_client, make_ledger
 from renderq.onshape.client import plan_link_job
 from renderq.onshape.keys import ApiKeys, delete_keys, store_keys
@@ -107,12 +107,15 @@ def spec_for_glb(
         raise ValueError(f"unknown up axis {up_axis!r}; choose from {', '.join(UP_AXES)}")
     if fstop is not None and not (0 <= fstop < float("inf")):
         raise ValueError(f"--fstop must be a positive number (0 turns depth of field off), got {fstop}")
-    sc_background = sc_env.background if sc_env and sc_env.background else "sweep"
+    env_id = env or (sc_env.id if sc_env and sc_env.id else presets.default_environment)
+    # A sidecar without a background takes the environment preset's (studio_white: white).
+    preset_bg = presets.environment(env_id).background if env_id in presets.environments else "sweep"
+    sc_background = sc_env.background if sc_env and sc_env.background else preset_bg
     bg = background or sc_background
     # job.json keeps one `shadowCatcher` key: the ground shadow for a transparent job, the sweep
     # catcher otherwise. The sidecar keeps them apart (`groundShadow`, `shadowCatcher`).
     shadow: bool | None
-    if bg == "transparent":
+    if bg in CLEAR_BACKGROUNDS:
         shadow = ground_shadow if ground_shadow is not None else (sc_env.keep_ground_shadow() if sc_env else True)
     else:
         shadow = sc_env.sweep_shadow_catcher() if sc_env else None
@@ -126,13 +129,15 @@ def spec_for_glb(
         student=student or glb.stem,
         class_name=class_name or "unsorted",
         views=views or DEFAULT_VIEWS,
-        environment=env or (sc_env.id if sc_env and sc_env.id else presets.default_environment),
+        environment=env_id,
         output=output or (sc_out.id if sc_out and sc_out.id else presets.default_output),
         quality=quality or (sc_out.quality if sc_out and sc_out.quality else "good"),
         turntable=turntable,
         overrides=sc.overrides,
         camera=sc.camera.model_copy(update={"dof": None}) if sc.camera else None,
         env_rotation_deg=sc_env.rotation_deg if sc_env else None,
+        env_intensity_ev=sc_env.intensity_ev if sc_env else None,
+        key_light=sc_env.key_light if sc_env else None,
         backdrop_enabled=sc_env.backdrop.enabled if sc_env and sc_env.backdrop else None,
         backdrop_rgb=sc_env.backdrop.rgb if sc_env and sc_env.backdrop else None,
         shadow_catcher=shadow,

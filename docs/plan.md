@@ -224,10 +224,10 @@ Both renderers read the same preset files, so a booth draft and a queue final ar
 
 | File | Holds | v1 contents |
 | --- | --- | --- |
-| `environments.json` | HDRI asset id, rotation, exposure, backdrop color and roughness, shadow catcher on or off | `studio_soft` (white sweep), `studio_dark`, `workshop`, `outdoor_overcast`, `studio_night` (dim, so Light parts read) |
+| `environments.json` | HDRI asset id, rotation, exposure, backdrop color and roughness, shadow catcher on or off | `studio_white` (the default: white background, key light from the upper right, like Onshape; ADR 0009), `studio_soft` (white sweep), `studio_dark`, `workshop`, `outdoor_overcast`, `studio_night` (dim, so Light parts read) |
 | `views.json` | Azimuth, elevation, focal length, framing margin | `hero` (35° az, 20° el), `front`, `right`, `top`, `iso`, `back_three_quarter` |
 | `outputs.json` | Aspect and pixel size | `slide_16x9` 1920×1080, `portfolio_4x5` 1600×2000, `square` 1600×1600, `poster` 3840×2160 (queue only), `turntable` (set after S9) |
-| `look.json` | Tone mapping, exposure, white balance | AgX tone mapping in both renderers, since both three.js and Blender ship it |
+| `look.json` | Tone mapping, exposure, white balance | Khronos PBR Neutral in both renderers (ADR 0009): it keeps base colors as students picked them. AgX washed saturated colors toward white |
 
 Framing is specified as math, not left to each renderer. Fit the model's bounding sphere to the frame at the view's focal length, then add the margin. The model sits on the floor at z = 0, centered on x and y.
 
@@ -316,7 +316,7 @@ If a later Render Material feature touches the same part, the later one wins. Th
 - **Target.** Either this Part Studio, or an assembly named in a string field.
 - **Views.** One boolean per view preset, plus one for a turntable.
 - **Named views.** A list of up to six Onshape named views, typed by name. FeatureScript can't read named views, so the map only carries the names; the queue reads the element's named views with one more GET (`/api/partstudios|assemblies/d/{did}/e/{eid}/namedViews`) and renders each as a camera angle. See `render-queue/src/renderq/onshape/namedviews.py`.
-- **Environment, output, and background.** Enums. Background is the sweep or transparent.
+- **Environment, output, and background.** Enums. Background is white (the default, ADR 0009), the sweep, or transparent.
 - **Request number.** An integer the student bumps to ask for a re-render.
 - **Note.** A string.
 
@@ -364,7 +364,7 @@ The booth is a static single-page app that path traces on the student's own GPU.
 1. **Load.** Drag in a GLB or use the file picker. The booth shows part and triangle counts, and warns above 2 million triangles with advice to re-export at Coarse or Medium resolution. If the GPU then can't render the model, the booth says so, with the same advice, instead of showing a blank preview.
 2. **Normalize.** Apply `shared/glb/GLB.md`: fix the up axis, convert units, put the model on the floor, and center it. Because the export's up axis depends on Onshape's "Y axis up" option, Auto reads the GLB as Z up, which is what Onshape writes with "Y axis up" off (ADR 0004), or as Y up when the model's box shows that option was on (ADR 0008), and the student can override it (Model → Up axis: Auto, Z up, Y up, X up, or upside down), saved in the setup file as `model.upAxis` and applied the same way by the queue (`shared/glb/vectors/up_axis.json`).
 3. **Parts and materials.** The booth lists parts by GLB node name, with each part's resolved material and the resolver step that chose it, for example "palette match" or "fallback". A student can override any part with the same family and tint lists the FeatureScript uses, or apply one material to every part of a given color. Overrides are keyed by part, using the node name, or a hash of bounding box and triangle count when names are missing.
-4. **Scene.** Pick an environment preset, rotate the environment, toggle the backdrop sweep and its color, and toggle the shadow catcher.
+4. **Scene.** Pick an environment preset, toggle the backdrop sweep and its color, and toggle the shadow catcher. **Lighting:** set the environment light in stops, turn the environment, and set a key light's strength, direction (relative to the camera) and height; the queue renders the same lighting (ADR 0009).
 5. **Camera.** View preset buttons, orbit, focal length, framing margin, and optional depth of field focused by clicking a point.
 6. **Render.** Quality presets are Draft at 64 samples, Good at 256, and Final at 1024. Pick an output preset, watch a progress bar with samples and time left, then save the PNG.
 7. **Save the setup.** Export a `.renderbooth.json` holding overrides, camera, environment, and output. After a design change, the student re-exports the GLB, loads it with this file, and the booth reapplies everything by part key. Students can keep this file in their Onshape document by uploading it through the UI, at no API cost. The booth names the file after the loaded GLB (`Rivera-Gearbox.glb` → `Rivera-Gearbox.renderbooth.json`), so the queue pairs the two without the student renaming anything.
@@ -412,7 +412,7 @@ Performance targets on an M4 Air, to be confirmed or revised in S8 (measured on 
 
 - **Orchestrator.** Python 3.12+ managed with uv. Typer for the CLI, httpx for HTTP, pydantic for job and preset models, stdlib `sqlite3` for the queue and API ledger, `keyring` to keep Onshape keys in the macOS Keychain, and Pillow for contact sheets.
 - **Blender.** The current LTS release, 5.2 LTS (ADR 0003), installed in `/Applications` under any `Blender*.app` name, with the version pinned in config. The queue finds the install that matches the pin. Scripts in `render-queue/blender/` import only `bpy` and the standard library. The queue calls `blender -b --factory-startup --python-exit-code 1 -P blender/render_job.py -- <job.json>`.
-- **Render settings.** Cycles on the Metal GPU, OpenImageDenoise, and the AgX view transform.
+- **Render settings.** Cycles on the Metal GPU, OpenImageDenoise, and the Khronos PBR Neutral view transform (ADR 0009).
 - **ffmpeg.** From Homebrew, to encode turntable MP4s. `renderq doctor` checks that it is installed.
 
 ### Intake

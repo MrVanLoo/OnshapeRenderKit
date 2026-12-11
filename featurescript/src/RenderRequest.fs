@@ -27,6 +27,8 @@ export enum RenderTarget
 /** shared/presets/environments.json, in file order. */
 export enum RenderEnvironment
 {
+    annotation { "Name" : "Studio, white (like Onshape)" }
+    STUDIO_WHITE,
     annotation { "Name" : "Studio, soft white sweep" }
     STUDIO_SOFT,
     annotation { "Name" : "Studio, dark sweep" }
@@ -57,10 +59,13 @@ export enum RenderBackground
     annotation { "Name" : "Sweep" }
     SWEEP,
     annotation { "Name" : "Transparent" }
-    TRANSPARENT
+    TRANSPARENT,
+    annotation { "Name" : "White" }
+    WHITE
 }
 
 const ENVIRONMENT_IDS = {
+        RenderEnvironment.STUDIO_WHITE : "studio_white",
         RenderEnvironment.STUDIO_SOFT : "studio_soft",
         RenderEnvironment.STUDIO_DARK : "studio_dark",
         RenderEnvironment.WORKSHOP : "workshop",
@@ -77,7 +82,8 @@ const OUTPUT_IDS = {
 
 const BACKGROUND_IDS = {
         RenderBackground.SWEEP : "sweep",
-        RenderBackground.TRANSPARENT : "transparent"
+        RenderBackground.TRANSPARENT : "transparent",
+        RenderBackground.WHITE : "white"
     };
 
 /** View preset id (shared/presets/views.json) to the boolean parameter that asks for it, in file order. */
@@ -226,9 +232,9 @@ export const renderRequest = defineFeature(function(context is Context, id is Id
         "target" : RenderTarget.PART_STUDIO,
         "viewHero" : true, "viewFront" : false, "viewRight" : false, "viewTop" : false,
         "viewIso" : false, "viewBackThreeQuarter" : false, "namedViews" : [], "turntable" : false,
-        "environment" : RenderEnvironment.STUDIO_SOFT,
+        "environment" : RenderEnvironment.STUDIO_WHITE,
         "output" : RenderOutput.SLIDE_16X9,
-        "background" : RenderBackground.SWEEP,
+        "background" : RenderBackground.WHITE,
         "requestNumber" : 1,
         "note" : ""
     });

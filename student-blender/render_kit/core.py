@@ -21,7 +21,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-BACKGROUNDS = ("sweep", "transparent")
+BACKGROUNDS = ("sweep", "transparent", "white")
+CLEAR_BACKGROUNDS = ("transparent", "white")
 DEFAULT_FSTOP = 2.8  # renderq.models.DEFAULT_FSTOP, the booth's DEFAULT_DOF.fStop
 DEFAULT_QUALITY = "good"  # renderq.cli.spec_for_glb's fallback
 UP_AXES = ("auto", "+Y", "+Z", "-Y", "-Z", "+X", "-X")  # renderq.models.UP_AXES
@@ -38,6 +39,7 @@ class SetupError(ValueError):
 class Presets:
     environments: dict[str, dict[str, Any]]
     default_environment: str
+    lighting: dict[str, Any]
     views: dict[str, dict[str, Any]]
     default_view: str
     outputs: dict[str, dict[str, Any]]
@@ -55,6 +57,7 @@ class Presets:
         return cls(
             environments={e["id"]: e for e in envs["environments"]},
             default_environment=envs["default"],
+            lighting=envs["lighting"],
             views={v["id"]: v for v in views["views"]},
             default_view=views["default"],
             outputs={o["id"]: o for o in outs["outputs"]},
@@ -150,11 +153,16 @@ class Setup:
     camera: Camera | None = None
     env_id: str | None = None
     env_rotation_deg: float | None = None
+    env_intensity_ev: float | None = None
+    """environment.intensityEv: the environment light in stops. None = 0."""
+    key_light: dict[str, Any] = field(default_factory=dict)
+    """environment.keyLight's valid fields; missing ones take the preset's."""
     backdrop_enabled: bool | None = None
     backdrop_rgb: tuple[int, int, int] | None = None
     sweep_shadow_catcher: bool | None = None
     ground_shadow: bool = True
-    background: str = "sweep"
+    background: str | None = None
+    """environment.background; None takes the environment preset's (renderq's add-glb)."""
     dof_fstop: float | None = None
     dof_focus_point: tuple[float, float, float] | None = None
     output_id: str | None = None
@@ -236,6 +244,13 @@ def read_setup(data: Any) -> Setup:
     if env is not None:
         setup.env_id = _opt_str(env.get("id"), "environment id")
         setup.env_rotation_deg = _opt_float(env.get("rotationDeg"), "environment rotationDeg")
+        # Like renderq's SidecarEnvironment: a lighting value of the wrong type is ignored.
+        ev = env.get("intensityEv")
+        setup.env_intensity_ev = float(ev) if _is_num(ev) else None
+        key = env.get("keyLight") if isinstance(env.get("keyLight"), dict) else {}
+        setup.key_light = {k: key[k] for k in ("strength", "azimuthDeg", "elevationDeg") if _is_num(key.get(k))}
+        if isinstance(key.get("enabled"), bool):
+            setup.key_light["enabled"] = key["enabled"]
         backdrop = _obj(env.get("backdrop"), "environment backdrop")
         if backdrop is not None:
             setup.backdrop_enabled = _opt_bool(backdrop.get("enabled"), "backdrop enabled")
@@ -247,7 +262,7 @@ def read_setup(data: Any) -> Setup:
         shadow_catcher = _opt_bool(env.get("shadowCatcher"), "environment shadowCatcher")
         ground = env.get("groundShadow") if isinstance(env.get("groundShadow"), bool) else None
         background = env.get("background") if env.get("background") in BACKGROUNDS else None
-        setup.background = background or "sweep"
+        setup.background = background
         # SidecarEnvironment.keep_ground_shadow / sweep_shadow_catcher: an older file saved
         # transparent (no groundShadow) used shadowCatcher as the ground shadow.
         legacy_transparent = ground is None and background == "transparent"
@@ -312,11 +327,13 @@ class Plan:
     width: int | None
     height: int | None
     device: str
+    background: str = "sweep"
+    """The setup's background, else the environment preset's."""
 
     @property
     def shadow_catcher(self) -> bool | None:
-        # job.json keeps one key: the ground shadow when transparent, else the sweep catcher.
-        if self.setup.background == "transparent":
+        # job.json keeps one key: the ground shadow when transparent or white, else the sweep catcher.
+        if self.background in CLEAR_BACKGROUNDS:
             return self.setup.ground_shadow
         return self.setup.sweep_shadow_catcher
 
@@ -337,7 +354,8 @@ def plan_job(setup: Setup, presets: Presets, choices: Choices) -> Plan:
         presets.view(v)
     if setup.camera and setup.camera.view:
         presets.view(setup.camera.view)
-    presets.environment(plan.environment)
+    env = presets.environment(plan.environment)
+    plan.background = setup.background or str(env.get("background", "sweep"))
     if not _is_still_output(presets.output(plan.output)):
         raise SetupError(f"output {plan.output!r} is not a still output")
     presets.quality_samples(plan.quality)
@@ -404,6 +422,25 @@ def wood_textures(assets: AssetStore, resolved: dict[str, Any]) -> dict[str, Any
     return out
 
 
+def lighting(setup: Setup, presets: Presets, env: dict[str, Any]) -> tuple[float, dict[str, Any]]:
+    """renderq.scene.lighting without pydantic: the environment light in stops and the key light,
+    clamped to the booth's slider ranges."""
+    lim = presets.lighting
+
+    def clamp(r: dict[str, Any], v: float) -> float:
+        return min(float(r["max"]), max(float(r["min"]), float(v)))
+
+    k = {**env["keyLight"], **setup.key_light}
+    key = {
+        "enabled": bool(k["enabled"]),
+        "strength": clamp(lim["keyLight"]["strength"], k["strength"]),
+        "azimuthDeg": float(k["azimuthDeg"]) % 360.0,
+        "elevationDeg": clamp(lim["keyLight"]["elevationDeg"], k["elevationDeg"]),
+    }
+    ev = clamp(lim["intensityEv"], setup.env_intensity_ev if setup.env_intensity_ev is not None else 0.0)
+    return ev, key
+
+
 def build_job(
     plan: Plan,
     presets: Presets,
@@ -421,6 +458,7 @@ def build_job(
     hdri = hdri if hdri is not None and hdri.exists() else None
     setup = plan.setup
     look = presets.look
+    intensity_ev, key_light = lighting(setup, presets, env)
     return {
         "schemaVersion": 1,
         "glb": str(glb_path),
@@ -441,13 +479,16 @@ def build_job(
             "hdriPath": str(hdri) if hdri else None,
             "rotationDeg": float(setup.env_rotation_deg if setup.env_rotation_deg is not None else env["rotationDeg"]),
             "exposureEv": float(env["exposureEv"]),
+            "intensityEv": intensity_ev,
+            "keyLight": key_light,
             "backdrop": {
                 "enabled": setup.backdrop_enabled if setup.backdrop_enabled is not None else env["backdrop"]["enabled"],
                 "rgb": [int(c) for c in (setup.backdrop_rgb or env["backdrop"]["rgb"])],
                 "roughness": float(env["backdrop"]["roughness"]),
             },
             "shadowCatcher": plan.shadow_catcher if plan.shadow_catcher is not None else env["shadowCatcher"],
-            "background": setup.background,
+            "background": plan.background,
+            "shadowOpacity": float(env.get("shadowOpacity", 1.0)),
         },
         "dof": (
             None

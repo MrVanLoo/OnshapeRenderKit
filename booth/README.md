@@ -348,6 +348,28 @@ fail, the student sees why instead of a blank preview (`src/render/failure.ts`):
 `?gpulimits=default` keeps WebGPU's default limits, to reproduce the failure; the e2e test "a
 model too big for the GPU says so" uses it (Chrome with WebGPU only, so not in CI).
 
+## Lighting
+
+Scene panel, **Lighting** (ADR 0009, `src/scene/lighting.ts`):
+
+- **Fill light** (the environment's light), −2 to +2 stops: `environmentIntensity` and `backgroundIntensity` are
+  `2^(preset exposureEv + intensityEv)`.
+- **Turn environment**: the HDRI's rotation (`rotationDeg`), as before.
+- **Background → White, like Onshape** (the default, from `studio_white`): the tracer renders like
+  Transparent; Save PNG runs the transparent composite, then `flattenOnWhite` lays it over white with
+  the ground shadow at the preset's `shadowOpacity`. The preview shows the gray floor that catches
+  the shadow over a white canvas.
+- **Key light**: a `DirectionalLight` the path tracer samples (`Booth.applyKeyLight`), with
+  strength, direction and height. The direction is relative to the camera, so the booth re-aims it
+  (`tracer.updateLights()`) whenever the camera's azimuth changes.
+
+Tone mapping is Khronos PBR Neutral (`NeutralToneMapping`, from `look.json`), as in Blender. The
+default `studio_white` uses the dark studio HDRI at −5 stops plus a key light from the upper right,
+and matches Onshape's shaded colors (ADR 0009 has the measurements); the setup file saves
+`environment.intensityEv` and `environment.keyLight`, and the queue renders them the same way
+(`shared/presets/PRESETS.md`, Lighting). The Render panel's **Turning it in** note tells students
+that the setup file plus the GLB is what the render queue uses.
+
 ## Transparent background
 
 Scene > Background: **Sweep or environment** (the default) or **Transparent (PNG)**. Transparent

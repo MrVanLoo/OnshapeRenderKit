@@ -3,7 +3,6 @@
 // interface only, so features like PNG saving and the transparent-background composite work the
 // same way on both.
 import {
-  AgXToneMapping,
   DoubleSide,
   Mesh,
   MeshBasicMaterial,
@@ -16,7 +15,7 @@ import {
   type Scene,
 } from 'three';
 import { WebGLPathTracer } from 'three-gpu-pathtracer';
-import { LOOK } from '../presets/presets';
+import { LOOK, lookToneMapping } from '../presets/presets';
 
 export type RendererKind = 'webgpu' | 'webgl';
 
@@ -43,6 +42,8 @@ export interface TracerBackend {
   setSceneAsync?(scene: Scene, camera: Camera, onProgress: (fraction: number) => void): Promise<void>;
   updateMaterials(): void;
   updateEnvironment(): void;
+  /** Re-reads the scene's lights (the key light) after one was added, removed or changed. */
+  updateLights(): void;
   updateCamera(): void;
   reset(): void;
   /** Accumulates one round of samples (unless paused) and presents the image to the canvas. */
@@ -90,7 +91,7 @@ export class WebGLBackend implements TracerBackend {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(1);
-    this.renderer.toneMapping = AgXToneMapping; // look.json: AgX in both renderers
+    this.renderer.toneMapping = lookToneMapping(); // look.json, the same in both renderers
     this.renderer.toneMappingExposure = 2 ** LOOK.exposureEv;
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.tracer = new WebGLPathTracer(this.renderer);
@@ -124,6 +125,10 @@ export class WebGLBackend implements TracerBackend {
 
   updateEnvironment(): void {
     this.tracer.updateEnvironment();
+  }
+
+  updateLights(): void {
+    this.tracer.updateLights();
   }
 
   updateCamera(): void {

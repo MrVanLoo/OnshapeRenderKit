@@ -898,7 +898,7 @@ def build_ground(env: dict[str, Any], radius: float) -> tuple[Any | None, Any | 
     mode hides the sweep and shows the catcher only with "keep the ground shadow" on
     (set_background). A transparent job builds both, since its turntable renders on the sweep.
     """
-    transparent = env.get("background") == "transparent"
+    transparent = env.get("background") in CLEAR_MODES
     sweep = build_sweep(env, radius) if env["backdrop"]["enabled"] else None
     catcher = None
     if env.get("shadowCatcher") and (transparent or sweep is None):
@@ -908,14 +908,50 @@ def build_ground(env: dict[str, Any], radius: float) -> tuple[Any | None, Any | 
         catcher = bpy.data.objects.new("RK_ShadowCatcher", mesh)
         bpy.context.scene.collection.objects.link(catcher)
         catcher.is_shadow_catcher = True
+        # The floor's color still bounces light onto the model, as the booth's ground plane does.
+        mat, bsdf = new_node_material("RK_Ground")
+        lin = tuple(srgb8_to_linear(c) for c in env["backdrop"]["rgb"])
+        set_input(bsdf, "Base Color", (*lin, 1.0))
+        set_input(bsdf, "Roughness", float(env["backdrop"]["roughness"]))
+        catcher.data.materials.append(mat)
     return sweep, catcher
+
+
+CLEAR_MODES = ("transparent", "white")
+"""Backgrounds rendered with a transparent film. White is then laid over white (flatten_on_white)."""
+
+
+def flatten_on_white(path: str, shadow_opacity: float) -> None:
+    """White background: lay a transparent render over white, with the ground shadow (the shadow
+    catcher's black, partly transparent pixels) at `shadow_opacity`. Matches flattenOnWhite() in
+    booth/src/render/transparent.ts."""
+    import numpy as np  # bundled with Blender
+
+    img = bpy.data.images.load(path, check_existing=False)
+    try:
+        img.colorspace_settings.name = "Non-Color"  # the PNG's own bytes, no conversion
+        w, h = img.size
+        px = np.empty(w * h * 4, dtype=np.float32)
+        img.pixels.foreach_get(px)
+        px = px.reshape(-1, 4)
+        rgb, a = px[:, :3], px[:, 3:4]
+        shadow = (a < 1.0) & (rgb.max(axis=1, keepdims=True) < 8.0 / 255.0)
+        a = np.where(shadow, a * float(shadow_opacity), a)
+        px[:, :3] = rgb * a + (1.0 - a)
+        px[:, 3] = 1.0
+        img.pixels.foreach_set(px.ravel())
+        img.filepath_raw = path
+        img.file_format = "PNG"
+        img.save()
+    finally:
+        bpy.data.images.remove(img)
 
 
 def set_background(mode: str, sweep: Any | None, catcher: Any | None) -> None:
     """Transparent: film transparent, no sweep, the catcher (if any) keeps the ground shadow; the
     HDRI still lights the model and shows in reflections. Sweep: the sweep, or the catcher over
     the HDRI when there is no sweep."""
-    transparent = mode == "transparent"
+    transparent = mode in CLEAR_MODES
     scene = bpy.context.scene
     scene.render.film_transparent = transparent
     scene.render.image_settings.color_mode = "RGBA" if transparent else "RGB"
@@ -951,6 +987,12 @@ def build_sweep(env: dict[str, Any], radius: float) -> Any:
     lin = tuple(srgb8_to_linear(c) for c in backdrop["rgb"])
     set_input(bsdf, "Base Color", (*lin, 1.0))
     set_input(bsdf, "Roughness", float(backdrop["roughness"]))
+    # A lit backdrop: the sweep glows in its own color, like a separately lit studio wall, so it
+    # reads white without the scene's light washing over the model.
+    glow = float(backdrop.get("emission", 0.0))
+    if glow > 0.0:
+        set_input(bsdf, "Emission Color", (*lin, 1.0))
+        set_input(bsdf, "Emission Strength", glow)
     obj.data.materials.append(mat)
     return obj
 
@@ -965,7 +1007,7 @@ def build_world(env: dict[str, Any]) -> str:
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputWorld")
     bg = nt.nodes.new("ShaderNodeBackground")
-    bg.inputs["Strength"].default_value = 2.0 ** float(env["exposureEv"])
+    bg.inputs["Strength"].default_value = 2.0 ** (float(env["exposureEv"]) + float(env.get("intensityEv", 0.0)))
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
     path = env.get("hdriPath")
     if path and os.path.exists(path):
@@ -983,9 +1025,52 @@ def build_world(env: dict[str, Any]) -> str:
     return "gray"
 
 
+def light_direction(azimuth_deg: float, elevation_deg: float) -> tuple[float, float, float]:
+    """Unit vector from the model toward the light, the camera's convention (PRESETS.md)."""
+    az, el = math.radians(azimuth_deg), math.radians(elevation_deg)
+    return (math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el))
+
+
+def build_key_light(env: dict[str, Any]) -> Any | None:
+    """The key light: a sun with no angle, so its shadows are as sharp as the booth's directional
+    light. aim_key_light() points it for each view. None when it's off."""
+    key = env.get("keyLight")
+    if not key or not key.get("enabled") or float(key.get("strength", 0)) <= 0:
+        return None
+    data = bpy.data.lights.new("RK_Key", type="SUN")
+    data.energy = float(key["strength"])
+    data.angle = 0.0
+    obj = bpy.data.objects.new("RK_Key", data)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+def key_light_azimuth(key: dict[str, Any], camera_azimuth_deg: float) -> float:
+    """The key light's azimuth is relative to the camera (0 = from the camera, 90 = its right),
+    so every view, and the sweep behind the model, is lit the same way. A turntable turns the
+    model under it. Matches keyLightWorldAzimuth() in booth/src/scene/lighting.ts."""
+    return (camera_azimuth_deg + float(key["azimuthDeg"])) % 360.0
+
+
+def aim_key_light(obj: Any | None, env: dict[str, Any], camera_azimuth_deg: float) -> list[float] | None:
+    if obj is None:
+        return None
+    from mathutils import Vector  # Blender only
+
+    key = env["keyLight"]
+    d = light_direction(key_light_azimuth(key, camera_azimuth_deg), float(key["elevationDeg"]))
+    # A sun shines down its local -Z axis: point -Z from the light toward the model.
+    obj.rotation_euler = (-Vector(d)).to_track_quat("-Z", "Y").to_euler()
+    return [round(c, 6) for c in d]
+
+
+VIEW_TRANSFORMS = {"agx": "AgX", "pbr_neutral": "Khronos PBR Neutral", "standard": "Standard"}
+
+
 def setup_look(look: dict[str, Any]) -> str:
     vs = bpy.context.scene.view_settings
-    transform = "AgX" if look.get("toneMapping", "agx").lower() == "agx" else "Standard"
+    # look.json toneMapping -> Blender view transform. three.js: AgXToneMapping, NeutralToneMapping.
+    transform = VIEW_TRANSFORMS.get(str(look.get("toneMapping", "agx")).lower(), "Standard")
     try:
         vs.view_transform = transform
     except TypeError:
@@ -1131,6 +1216,8 @@ def main(job_path: str) -> int:
     t = time.monotonic()
     backdrop, catcher = build_ground(job["environment"], norm["radius"])
     info["world"] = build_world(job["environment"])
+    key_light = build_key_light(job["environment"])
+    info["keyLight"] = {"strength": key_light.data.energy, "directions": {}} if key_light is not None else None
     info["viewTransform"] = setup_look(job["look"])
     info["device"] = setup_cycles(job["render"])
     timings["build"] = round(time.monotonic() - t, 2)
@@ -1165,9 +1252,14 @@ def main(job_path: str) -> int:
         if backdrop is not None:
             backdrop.rotation_euler = (0.0, 0.0, math.radians(view["azimuthDeg"]))
         place_camera(cam, norm["center"], norm["radius"], view, w, h)
+        aimed = aim_key_light(key_light, job["environment"], float(view["azimuthDeg"]))
+        if aimed is not None:
+            info["keyLight"]["directions"][view["id"]] = aimed
         set_dof(cam, dof["fStop"] if dof else None, focus.get(view["id"]))
         tmp = path + ".part.png"
         secs = render_to(tmp)
+        if mode == "white":
+            flatten_on_white(tmp, float(job["environment"].get("shadowOpacity", 1.0)))
         os.replace(tmp, path)
         info["views"][view["id"]] = round(secs, 2)
         mark("view-done", view["id"], f"{secs:.1f}")
@@ -1187,7 +1279,7 @@ def main(job_path: str) -> int:
         )
         scene.render.use_persistent_data = True
         tt_mode = tt.get("background", "sweep")
-        if mode == "transparent" and tt_mode != "transparent":
+        if mode == "transparent" and tt_mode not in CLEAR_MODES:
             print("renderq: stills are transparent, but the turntable renders on the sweep (an MP4 has no alpha)")
         set_background(tt_mode, backdrop, catcher)
         set_dof(cam, None, None)  # stills only
@@ -1195,6 +1287,7 @@ def main(job_path: str) -> int:
         if backdrop is not None:
             backdrop.rotation_euler = (0.0, 0.0, math.radians(view["azimuthDeg"]))
         place_camera(cam, norm["center"], norm["radius"], view, int(tt["width"]), int(tt["height"]))
+        aim_key_light(key_light, job["environment"], float(view["azimuthDeg"]))
         frame_secs: list[float] = []
         for i, angle in enumerate(turntable_angles(int(tt["frames"]))):
             path = os.path.join(frames_dir, f"frame_{i:04d}.png")
@@ -1203,6 +1296,8 @@ def main(job_path: str) -> int:
             root.rotation_euler = (0.0, 0.0, math.radians(angle))
             tmp = path + ".part.png"
             secs = render_to(tmp)
+            if tt_mode == "white":
+                flatten_on_white(tmp, float(job["environment"].get("shadowOpacity", 1.0)))
             os.replace(tmp, path)
             frame_secs.append(round(secs, 2))
             mark("frame-done", i, f"{secs:.1f}")

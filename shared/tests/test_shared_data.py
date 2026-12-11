@@ -43,7 +43,7 @@ class PresetTests(unittest.TestCase):
         ids = self.ids(self.env["environments"])
         self.assertIn(self.env["default"], ids)
         self.assertEqual(
-            set(ids), {"studio_soft", "studio_dark", "workshop", "outdoor_overcast", "studio_night"}
+            set(ids), {"studio_white", "studio_soft", "studio_dark", "workshop", "outdoor_overcast", "studio_night"}
         )
         for e in self.env["environments"]:
             self.assertIn(e["hdri"], self.assets, e["id"])
@@ -73,7 +73,7 @@ class PresetTests(unittest.TestCase):
         self.assertEqual([q["samples"] for q in self.outputs["quality"]], [64, 256, 1024])
 
     def test_look(self) -> None:
-        self.assertEqual(self.look["toneMapping"], "agx")
+        self.assertEqual(self.look["toneMapping"], "pbr_neutral")  # ADR 0009
 
     def test_textures_exist_for_families(self) -> None:
         with (ROOT / "shared" / "materials" / "materials.json").open(encoding="utf-8") as f:

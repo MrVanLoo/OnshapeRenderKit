@@ -7,11 +7,13 @@ import { hexRgb, rgbHex, type MaterialChoice } from '../materials/library';
 import { DEFAULT_FLAGS, materialSpec, type MaterialFlags, type MaterialSpec } from '../materials/physical';
 import { loadGlb, type LoadedModel } from '../model/load';
 import { TRIANGLE_WARNING, effectiveChoice, type Overrides, type PartInfo } from '../model/parts';
-import { ENVIRONMENTS, OUTPUTS, QUALITIES, VIEWS, output as outputPreset, quality as qualityPreset } from '../presets/presets';
+import { ENVIRONMENTS, LIGHTING, OUTPUTS, QUALITIES, VIEWS, output as outputPreset, quality as qualityPreset } from '../presets/presets';
 import type { RendererKind } from '../render/backend';
 import { Booth, NeedsFreshCanvas, type BoothStatus } from '../render/booth';
 import { RateWindow, estimateRenderSeconds, formatEstimate, formatSeconds, predictedRate, progress } from '../render/progress';
 import { hdriAvailable, type EnvEncoding } from '../scene/environment';
+import { keyLightSide } from '../scene/lighting';
+import { isClearBackground } from '../render/transparent';
 import { defaultCamera, defaultEnvironment, defaultSceneState, parse, reapplyReport, serialize, setupFileName, type CameraState, type EnvironmentState, type OutputState } from '../setup/renderbooth';
 import { AUTO_Y_UP_NOTE, UP_AXES, UP_AXIS_LABELS, isUpAxis, type UpAxis } from '../glb/up-axis';
 import { PartList } from './PartList';
@@ -400,10 +402,16 @@ export function App(): JSX.Element {
     download(new Blob([text], { type: 'application/json' }), setupFileName(glbName, stamp()));
   };
 
-  // A new environment preset keeps the background choice and the ground shadow (transparent mode's
-  // toggle); the sweep's shadow catcher comes from the preset.
-  const envPresetFor = (id: string): EnvironmentState => ({ ...defaultEnvironment(id), background: env.background, groundShadow: env.groundShadow });
-  const transparent = env.background === 'transparent';
+  // A new environment preset keeps a transparent background (a choice for slides) and the ground
+  // shadow toggle; otherwise it takes the preset's own background (studio_white: white). The
+  // sweep's shadow catcher comes from the preset.
+  const envPresetFor = (id: string): EnvironmentState => {
+    const d = defaultEnvironment(id);
+    return { ...d, background: env.background === 'transparent' ? 'transparent' : d.background, groundShadow: env.groundShadow };
+  };
+  // Transparent and white both render with no environment behind the model.
+  const transparent = isClearBackground(env.background);
+  const white = env.background === 'white';
 
   return (
     <div
@@ -436,7 +444,7 @@ export function App(): JSX.Element {
             }}
           />
         </label>
-        <button type="button" onClick={saveSetup} disabled={!model}>
+        <button type="button" onClick={saveSetup} disabled={!model} title="Saves your materials, camera, lighting and scene as a .renderbooth.json named after your GLB. Turn it in with the GLB.">
           Save setup
         </button>
         <span class="muted">v{BOOTH_VERSION} · nothing leaves this computer</span>
@@ -480,7 +488,7 @@ export function App(): JSX.Element {
               role="img"
               aria-label="Render preview. Drag or use the arrow keys to orbit; plus and minus zoom."
               onKeyDown={onCanvasKey}
-              class={`${transparent ? 'checker' : ''}${camera.dof.enabled ? ' focus-pick' : ''}`}
+              class={`${white ? 'white-bg' : transparent ? 'checker' : ''}${camera.dof.enabled ? ' focus-pick' : ''}`}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
@@ -578,6 +586,20 @@ export function App(): JSX.Element {
                   Save PNG
                 </button>
               </div>
+              <details class="handoff" data-testid="handoff">
+                <summary>Turning it in: how your final render is made</summary>
+                <ol class="small">
+                  <li>
+                    Click <strong>Save setup</strong>. It saves <code>{glbName ? setupFileName(glbName, '') : 'Lastname-Project.renderbooth.json'}</code>, named after your GLB, with your materials, camera, lighting and scene.
+                  </li>
+                  <li>
+                    Turn in <strong>both</strong> files: the <code>.glb</code> and the <code>.renderbooth.json</code>. Don't rename either one: matching names are how the render queue pairs them.
+                  </li>
+                  <li>
+                    Your teacher's render queue renders them in Blender with the same settings, for a sharper, more realistic final still, a contact sheet and a turntable video. The PNG you save here is your own preview.
+                  </li>
+                </ol>
+              </details>
             </fieldset>
 
             <fieldset>
@@ -661,10 +683,6 @@ export function App(): JSX.Element {
                 {envEncoding === 'ultrahdr' ? 'Ultra HDR environment' : envEncoding === 'hdr' ? 'Radiance HDR environment' : 'Neutral environment'}
               </p>
               <label>
-                Rotate environment {env.rotationDeg}°
-                <input type="range" min={0} max={359} step={1} aria-valuetext={`${env.rotationDeg} degrees`} value={env.rotationDeg} onInput={(e) => setEnv({ ...env, rotationDeg: Number(e.currentTarget.value) })} />
-              </label>
-              <label>
                 Background
                 <select
                   data-testid="background"
@@ -673,15 +691,22 @@ export function App(): JSX.Element {
                     setEnv(
                       // Each mode keeps its own shadow setting (shadowCatcher for the sweep,
                       // groundShadow for transparent), so switching back and forth loses nothing.
-                      { ...env, background: e.currentTarget.value === 'transparent' ? 'transparent' : 'sweep' },
+                      { ...env, background: e.currentTarget.value === 'transparent' ? 'transparent' : e.currentTarget.value === 'white' ? 'white' : 'sweep' },
                     )
                   }
                 >
+                  <option value="white">White, like Onshape</option>
                   <option value="sweep">Sweep or environment</option>
                   <option value="transparent">Transparent (PNG)</option>
                 </select>
               </label>
-              {transparent && (
+              {white && (
+                <p class="note small" data-testid="white-note">
+                  The saved PNG puts your model on pure white, like Onshape, with a soft shadow.
+                  {env.groundShadow ? ' The preview shows the gray floor that catches the shadow; the PNG keeps only the shadow.' : ' No ground: the model floats, with no shadow.'}
+                </p>
+              )}
+              {transparent && !white && (
                 <p class="note small" data-testid="transparent-note">
                   The saved PNG has a see-through background, for slides and posters. The environment still lights the model.
                   {env.groundShadow
@@ -723,6 +748,73 @@ export function App(): JSX.Element {
                 {transparent ? 'Keep the ground shadow' : 'Shadow catcher'}
               </label>
             </fieldset>
+
+            <fieldset data-testid="lighting">
+              <legend>Lighting</legend>
+              <label>
+                Fill light {formatEv(env.intensityEv)}
+                <input
+                  type="range"
+                  data-testid="env-light"
+                  min={LIGHTING.intensityEv.min}
+                  max={LIGHTING.intensityEv.max}
+                  step={LIGHTING.intensityEv.step ?? 0.25}
+                  aria-valuetext={`${formatEv(env.intensityEv)}`}
+                  value={env.intensityEv}
+                  onInput={(e) => setEnv({ ...env, intensityEv: Number(e.currentTarget.value) })}
+                />
+              </label>
+              <label>
+                Turn environment {env.rotationDeg}°
+                <input type="range" min={0} max={359} step={1} aria-valuetext={`${env.rotationDeg} degrees`} value={env.rotationDeg} onInput={(e) => setEnv({ ...env, rotationDeg: Number(e.currentTarget.value) })} />
+              </label>
+              <label class="check">
+                <input type="checkbox" data-testid="key-light" checked={env.keyLight.enabled} onChange={(e) => setEnv({ ...env, keyLight: { ...env.keyLight, enabled: e.currentTarget.checked } })} />
+                Key light
+              </label>
+              <label>
+                Key strength {env.keyLight.strength.toFixed(2).replace(/\.?0+$/, '')}
+                <input
+                  type="range"
+                  data-testid="key-strength"
+                  min={LIGHTING.keyLight.strength.min}
+                  max={LIGHTING.keyLight.strength.max}
+                  step={LIGHTING.keyLight.strength.step ?? 0.25}
+                  disabled={!env.keyLight.enabled}
+                  value={env.keyLight.strength}
+                  onInput={(e) => setEnv({ ...env, keyLight: { ...env.keyLight, strength: Number(e.currentTarget.value) } })}
+                />
+              </label>
+              <label>
+                Key direction {env.keyLight.azimuthDeg}° (from {keyLightSide(env.keyLight.azimuthDeg)})
+                <input
+                  type="range"
+                  data-testid="key-direction"
+                  min={0}
+                  max={359}
+                  step={1}
+                  disabled={!env.keyLight.enabled}
+                  aria-valuetext={`${env.keyLight.azimuthDeg} degrees, from ${keyLightSide(env.keyLight.azimuthDeg)}`}
+                  value={env.keyLight.azimuthDeg}
+                  onInput={(e) => setEnv({ ...env, keyLight: { ...env.keyLight, azimuthDeg: Number(e.currentTarget.value) } })}
+                />
+              </label>
+              <label>
+                Key height {env.keyLight.elevationDeg}°
+                <input
+                  type="range"
+                  data-testid="key-height"
+                  min={LIGHTING.keyLight.elevationDeg.min}
+                  max={LIGHTING.keyLight.elevationDeg.max}
+                  step={1}
+                  disabled={!env.keyLight.enabled}
+                  aria-valuetext={`${env.keyLight.elevationDeg} degrees above the floor`}
+                  value={env.keyLight.elevationDeg}
+                  onInput={(e) => setEnv({ ...env, keyLight: { ...env.keyLight, elevationDeg: Number(e.currentTarget.value) } })}
+                />
+              </label>
+              <p class="muted small">Fill light is the soft light from all around. Looks washed out? Turn the fill light down and the key light up: the key light shades each side of the model differently.</p>
+            </fieldset>
           </aside>
         </div>
 
@@ -735,6 +827,13 @@ export function App(): JSX.Element {
       </main>
     </div>
   );
+}
+
+/** Stops, signed, in quarters: "0", "+0.5", "−1.25". */
+function formatEv(ev: number): string {
+  if (ev === 0) return '0 stops';
+  const s = `${Math.abs(ev)}`;
+  return `${ev > 0 ? '+' : '−'}${s} ${Math.abs(ev) === 1 ? 'stop' : 'stops'}`;
 }
 
 function formatDepth(m: number): string {

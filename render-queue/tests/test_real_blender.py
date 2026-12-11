@@ -111,7 +111,13 @@ def test_real_blender_render(renderkit_home: Path, tmp_path: Path) -> None:
 
     resolved = json.loads((paths.job_dir(job.id) / "resolve" / "resolved.json").read_text())
     assert {x["label"] for x in legend(resolved, info["materialCounts"])} == used
-    assert info["viewTransform"] == "AgX"
+    assert info["viewTransform"] == "Khronos PBR Neutral"  # look.json pbr_neutral (ADR 0009)
+    # The environment's key light (ADR 0009): a sun, aimed for each view relative to its camera.
+    key = json.loads((paths.job_dir(job.id) / "scene" / "job.json").read_text())["environment"]["keyLight"]
+    assert info["keyLight"]["strength"] == pytest.approx(key["strength"])
+    assert info["keyLight"]["directions"], info["keyLight"]
+    for d in info["keyLight"]["directions"].values():
+        assert d[2] == pytest.approx(math.sin(math.radians(key["elevationDeg"])), abs=1e-5)
     if sys.platform == "darwin":
         assert info["device"]["device"] == "METAL", info["device"]
     if FFMPEG:
@@ -222,6 +228,62 @@ def test_real_blender_transparent_still_and_opaque_turntable(
         assert sheet.mode == "RGB"
     log = "".join(p.read_text() for p in (paths.job_dir(job.id) / "logs").glob("blender-*.log"))
     assert "turntable renders on the sweep" in log
+
+
+def test_real_blender_white_background(renderkit_home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """studio_white (ADR 0009): stills and turntable frames come out opaque, on pure white, with a
+    gray ground shadow at the preset's shadowOpacity."""
+    from glbgen import Cube, palette_linear, write_glb
+
+    import renderq.pipeline as pipeline_mod
+
+    paths, config, presets, queue = _setup(renderkit_home, tmp_path)
+    glb = write_glb(tmp_path / "block.glb", [Cube("Block", (0.0, 0.05, 0.0), 0.1, palette_linear("al_anodized.red"))])
+    env = presets.environment("studio_white")
+    assert env.background == "white"
+    spec = JobSpec(
+        source=str(glb),
+        student="Synthetic Student",
+        class_name="Tests",
+        views=["hero"],
+        environment="studio_white",
+        output="slide_16x9",
+        quality="draft",
+        turntable=True,
+        background="white",
+        shadow_catcher=True,
+        width=160,
+        height=90,
+        samples=16,
+        turntable_frames=2,
+    )
+    frames: list[tuple[str, Any]] = []
+
+    def fake_encode(ffmpeg: str, frames_dir: Path, out_path: Path, **kw: Any) -> Path:
+        for f in sorted(frames_dir.glob("frame_*.png")):
+            with Image.open(f) as im:
+                frames.append((im.mode, im.convert("RGB").getpixel((0, 0))))
+        out_path.write_bytes(b"mp4")
+        return out_path
+
+    monkeypatch.setattr(pipeline_mod, "encode_turntable", fake_encode)
+    job = queue.add(spec)
+    outbox = Pipeline(paths, config, presets, queue, echo=lambda _: None).run_job(job)
+
+    with Image.open(outbox / "hero.png") as im:
+        rgb = im.convert("RGB")
+        w, h = rgb.size
+        assert rgb.getpixel((0, 0)) == (255, 255, 255)  # pure white, like Onshape
+        assert im.mode == "RGB" or im.getchannel("A").getextrema() == (255, 255)
+        # The ground shadow: gray, never black (shadowOpacity 0.5), below the block.
+        col = [rgb.getpixel((x, y)) for y in range(h // 2, h) for x in range(w)]
+        grays = [p[0] for p in col if p[0] == p[1] == p[2] and 0 < p[0] < 250]
+        assert grays, "no ground shadow"
+        assert min(grays) >= int(255 * (1 - env.shadow_opacity)) - 2
+    assert frames and all(px == (255, 255, 255) for _, px in frames)  # turntable on white too
+    prov = json.loads((outbox / "provenance.json").read_text())
+    assert prov["background"]["mode"] == "white" and prov["background"]["turntable"] == "white"
+    assert prov["background"]["shadowOpacity"] == env.shadow_opacity
 
 
 def test_real_blender_depth_of_field(renderkit_home: Path, tmp_path: Path) -> None:

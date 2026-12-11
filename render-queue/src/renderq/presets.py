@@ -20,12 +20,49 @@ class Backdrop(_Model):
     roughness: float
 
 
+class KeyLight(_Model):
+    """A sun (Blender) / directional light (booth) on top of the environment. `strength` is its
+    irradiance in the renderers' units (Blender sun Strength, three.js light intensity). It shines
+    from `azimuthDeg` relative to the camera (0 = from the camera, 90 = the camera's right) and
+    `elevationDeg` above the floor (PRESETS.md, Lighting)."""
+
+    enabled: bool
+    strength: float
+    azimuth_deg: float = Field(alias="azimuthDeg")
+    elevation_deg: float = Field(alias="elevationDeg")
+
+
+class Range(_Model):
+    min: float
+    max: float
+
+    def clamp(self, v: float) -> float:
+        return min(self.max, max(self.min, v))
+
+
+class KeyLightLimits(_Model):
+    strength: Range
+    elevation_deg: Range = Field(alias="elevationDeg")
+
+
+class LightingLimits(_Model):
+    """The slider ranges the booth offers; the queue clamps sidecar values to them."""
+
+    intensity_ev: Range = Field(alias="intensityEv")
+    key_light: KeyLightLimits = Field(alias="keyLight")
+
+
 class Environment(_Model):
     id: str
     label: str
     hdri: str
     rotation_deg: float = Field(alias="rotationDeg")
     exposure_ev: float = Field(alias="exposureEv")
+    key_light: KeyLight = Field(alias="keyLight")
+    background: str = "sweep"
+    """The background a new setup starts with: sweep, transparent or white."""
+    shadow_opacity: float = Field(default=1.0, alias="shadowOpacity")
+    """White background: how dark the ground shadow is laid over white (0 to 1)."""
     backdrop: Backdrop
     shadow_catcher: bool = Field(alias="shadowCatcher")
 
@@ -79,6 +116,7 @@ class Look(_Model):
 class Presets(_Model):
     environments: dict[str, Environment]
     default_environment: str
+    lighting: LightingLimits
     views: dict[str, View]
     default_view: str
     outputs: dict[str, Output]
@@ -130,6 +168,7 @@ def load_presets(shared_dir: Path) -> Presets:
     return Presets(
         environments={e["id"]: Environment.model_validate(e) for e in envs["environments"]},
         default_environment=envs["default"],
+        lighting=LightingLimits.model_validate(envs["lighting"]),
         views={v["id"]: View.model_validate(v) for v in views["views"]},
         default_view=views["default"],
         outputs={o["id"]: Output.model_validate(o) for o in outs["outputs"]},

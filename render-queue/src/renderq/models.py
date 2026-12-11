@@ -31,8 +31,13 @@ class MaterialOverride(BaseModel):
     level: str | None = None
 
 
-Background = Literal["sweep", "transparent"]
-BACKGROUNDS: tuple[str, ...] = ("sweep", "transparent")
+Background = Literal["sweep", "transparent", "white"]
+"""sweep: the sweep or the HDRI behind the model. transparent: an RGBA PNG, optionally with the
+ground shadow. white: rendered like transparent, then laid over white with the ground shadow at
+the environment's `shadowOpacity` (like Onshape's white background; ADR 0009)."""
+BACKGROUNDS: tuple[str, ...] = ("sweep", "transparent", "white")
+CLEAR_BACKGROUNDS: tuple[str, ...] = ("transparent", "white")
+"""Backgrounds rendered with a transparent film, where `shadowCatcher` means the ground shadow."""
 
 UpAxis = Literal["auto", "+Y", "+Z", "-Y", "-Z", "+X", "-X"]
 UP_AXES: tuple[str, ...] = ("auto", "+Y", "+Z", "-Y", "-Z", "+X", "-X")
@@ -123,10 +128,34 @@ class SidecarBackdrop(BaseModel):
     rgb: tuple[int, int, int] | None = None
 
 
+class SidecarKeyLight(BaseModel):
+    """`environment.keyLight`. Missing fields take the environment preset's values."""
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+    enabled: bool | None = None
+    strength: float | None = None
+    azimuth_deg: float | None = Field(default=None, alias="azimuthDeg")
+    elevation_deg: float | None = Field(default=None, alias="elevationDeg")
+
+    @field_validator("strength", "azimuth_deg", "elevation_deg", mode="before")
+    @classmethod
+    def _finite(cls, v: Any) -> float | None:
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+
+    @field_validator("enabled", mode="before")
+    @classmethod
+    def _bool(cls, v: Any) -> bool | None:
+        return v if isinstance(v, bool) else None
+
+
 class SidecarEnvironment(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
     id: str | None = None
     rotation_deg: float | None = Field(default=None, alias="rotationDeg")
+    intensity_ev: float | None = Field(default=None, alias="intensityEv")
+    """Environment light in stops on top of the preset's exposure. Absent in older files: 0."""
+    key_light: SidecarKeyLight | None = Field(default=None, alias="keyLight")
+    """Absent in older files: the preset's key light."""
     backdrop: SidecarBackdrop | None = None
     shadow_catcher: bool | None = Field(default=None, alias="shadowCatcher")
     """Sweep mode: the catcher floor when the backdrop is off (the preset's value unless changed).
@@ -146,6 +175,16 @@ class SidecarEnvironment(BaseModel):
     @classmethod
     def _ground_shadow(cls, v: Any) -> bool | None:
         return v if isinstance(v, bool) else None
+
+    @field_validator("intensity_ev", mode="before")
+    @classmethod
+    def _intensity(cls, v: Any) -> float | None:
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+
+    @field_validator("key_light", mode="before")
+    @classmethod
+    def _key_light(cls, v: Any) -> Any:
+        return v if isinstance(v, dict) else None
 
     @property
     def _legacy_transparent(self) -> bool:
@@ -251,6 +290,10 @@ class JobSpec(BaseModel):
     camera: SidecarCamera | None = None
     """Sidecar camera: applied to the first view (usually hero)."""
     env_rotation_deg: float | None = None
+    env_intensity_ev: float | None = None
+    """Sidecar environment.intensityEv; None = 0."""
+    key_light: SidecarKeyLight | None = None
+    """Sidecar environment.keyLight; missing fields take the preset's."""
     backdrop_enabled: bool | None = None
     backdrop_rgb: tuple[int, int, int] | None = None
     shadow_catcher: bool | None = None

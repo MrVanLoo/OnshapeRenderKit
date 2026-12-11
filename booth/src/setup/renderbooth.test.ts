@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { Rgb } from '../generated/materials';
 import type { Box3Like } from '../framing/framing';
+import { environment as envPreset } from '../presets/presets';
 import { effectiveChoice, fnv1a, geometryHash, partKey, type Overrides, type PartInfo } from '../model/parts';
 import { resolve, toSrgb8 } from '../resolver/resolve';
 import { defaultEnvironment, defaultSceneState, parse, reapplyReport, serialize, setupFileName, type SceneState } from './renderbooth';
@@ -92,7 +93,7 @@ describe('.renderbooth.json', () => {
       margin: 0.2,
       dof: { enabled: true, fStop: 2.8, focusDistanceM: 0.42, focusPoint: [0.01, -0.02, 0.03] },
     },
-    environment: { id: 'studio_dark', rotationDeg: 90, backdrop: { enabled: false, rgb: [1, 2, 3] }, shadowCatcher: true, groundShadow: false, background: 'transparent' },
+    environment: { id: 'studio_dark', rotationDeg: 90, intensityEv: -1.25, keyLight: { enabled: false, strength: 4.5, azimuthDeg: 200, elevationDeg: 30 }, backdrop: { enabled: false, rgb: [1, 2, 3] }, shadowCatcher: true, groundShadow: false, background: 'transparent' },
     output: { id: 'square', quality: 'final' },
     model: { upAxis: '+Z' },
   };
@@ -178,7 +179,7 @@ describe('.renderbooth.json', () => {
 
   it('fills missing environment fields from the preset', () => {
     const r = parse(JSON.stringify({ format: 'renderbooth', schemaVersion: 1, environment: { id: 'workshop' } }));
-    expect(r.state.environment).toEqual({ id: 'workshop', rotationDeg: 0, backdrop: { enabled: false, rgb: [128, 128, 128] }, shadowCatcher: true, groundShadow: true, background: 'sweep' });
+    expect(r.state.environment).toEqual({ id: 'workshop', rotationDeg: 0, intensityEv: 0, keyLight: envPreset('workshop').keyLight, backdrop: { enabled: false, rgb: [128, 128, 128] }, shadowCatcher: true, groundShadow: true, background: 'sweep' });
   });
 
   it('writes groundShadow and shadowCatcher as separate fields', () => {

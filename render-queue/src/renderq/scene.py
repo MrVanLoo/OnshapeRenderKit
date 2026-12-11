@@ -73,6 +73,27 @@ def resolve_views(
     return out
 
 
+def lighting(spec: JobSpec, presets: Presets) -> tuple[float, dict[str, Any]]:
+    """The environment light in stops (sidecar intensityEv, clamped) and the key light: the
+    preset's, with the sidecar's fields on top, clamped to the booth's slider ranges.
+    Matches resolveLighting() in booth/src/scene/lighting.ts (shared/presets/vectors/lighting.json)."""
+    env = presets.environment(spec.environment)
+    lim = presets.lighting
+    ev = lim.intensity_ev.clamp(spec.env_intensity_ev if spec.env_intensity_ev is not None else 0.0)
+    k, sk = env.key_light, spec.key_light
+    enabled = sk.enabled if sk and sk.enabled is not None else k.enabled
+    strength = sk.strength if sk and sk.strength is not None else k.strength
+    azimuth = sk.azimuth_deg if sk and sk.azimuth_deg is not None else k.azimuth_deg
+    elevation = sk.elevation_deg if sk and sk.elevation_deg is not None else k.elevation_deg
+    key = {
+        "enabled": enabled,
+        "strength": lim.key_light.strength.clamp(strength),
+        "azimuthDeg": azimuth % 360.0,
+        "elevationDeg": lim.key_light.elevation_deg.clamp(elevation),
+    }
+    return ev, key
+
+
 def hdri_path(config: Config, presets: Presets, env_id: str) -> Path | None:
     env = presets.environment(env_id)
     manifest = load_manifest(Path(config.shared_dir))
@@ -182,8 +203,9 @@ def render_plan(spec: JobSpec, presets: Presets, run_preset: str | None = None) 
             "denoise": tt.turntable.denoise,
             "view": None,
             # An H.264 yuv420p MP4 has no alpha, and a spinning model drifts through a fixed
-            # focal plane, so turntables always use the sweep and no depth of field.
-            "background": "sweep",
+            # focal plane, so turntables use the sweep (or white, which has no alpha once laid
+            # over white) and no depth of field.
+            "background": "white" if spec.background == "white" else "sweep",
             "dof": False,
         }
     if run_preset == "tiny":
@@ -219,6 +241,7 @@ def build_blender_job(
         turntable["view"] = views[0] if views else _view_dict(presets.view(presets.default_view))
 
     env = presets.environment(spec.environment)
+    intensity_ev, key_light = lighting(spec, presets)
     hdri = hdri_path(config, presets, spec.environment)
     render_dir = job_dir / "render"
     return {
@@ -242,6 +265,9 @@ def build_blender_job(
             "hdriPath": str(hdri) if hdri else None,
             "rotationDeg": spec.env_rotation_deg if spec.env_rotation_deg is not None else env.rotation_deg,
             "exposureEv": env.exposure_ev,
+            # The student's environment light, in stops on top of exposureEv.
+            "intensityEv": intensity_ev,
+            "keyLight": key_light,
             "backdrop": {
                 "enabled": spec.backdrop_enabled if spec.backdrop_enabled is not None else env.backdrop.enabled,
                 "rgb": list(spec.backdrop_rgb or env.backdrop.rgb),
@@ -249,6 +275,7 @@ def build_blender_job(
             },
             "shadowCatcher": spec.shadow_catcher if spec.shadow_catcher is not None else env.shadow_catcher,
             "background": spec.background,
+            "shadowOpacity": env.shadow_opacity,
         },
         "dof": (
             None

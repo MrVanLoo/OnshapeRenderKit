@@ -1,13 +1,33 @@
 {
   "schemaVersion": 1,
-  "default": "studio_soft",
+  "default": "studio_white",
+  "lighting": {
+    "intensityEv": { "min": -2, "max": 2, "step": 0.25 },
+    "keyLight": {
+      "strength": { "min": 0, "max": 10, "step": 0.25 },
+      "elevationDeg": { "min": 5, "max": 85 }
+    }
+  },
   "environments": [
+    {
+      "id": "studio_white",
+      "label": "Studio, white (like Onshape)",
+      "hdri": "hdri_studio_dark",
+      "rotationDeg": 0,
+      "exposureEv": -5.0,
+      "keyLight": { "enabled": true, "strength": 3.2, "azimuthDeg": 75, "elevationDeg": 50 },
+      "backdrop": { "enabled": false, "rgb": [160, 160, 160], "roughness": 0.9 },
+      "shadowCatcher": true,
+      "background": "white",
+      "shadowOpacity": 0.5
+    },
     {
       "id": "studio_soft",
       "label": "Studio, soft white sweep",
       "hdri": "hdri_studio_soft",
       "rotationDeg": 0,
-      "exposureEv": 0.0,
+      "exposureEv": -2.5,
+      "keyLight": { "enabled": true, "strength": 3.0, "azimuthDeg": 315, "elevationDeg": 35 },
       "backdrop": { "enabled": true, "rgb": [240, 240, 240], "roughness": 0.9 },
       "shadowCatcher": false
     },
@@ -16,7 +36,8 @@
       "label": "Studio, dark sweep",
       "hdri": "hdri_studio_dark",
       "rotationDeg": 0,
-      "exposureEv": 0.0,
+      "exposureEv": -2.0,
+      "keyLight": { "enabled": true, "strength": 3.0, "azimuthDeg": 315, "elevationDeg": 35 },
       "backdrop": { "enabled": true, "rgb": [28, 28, 30], "roughness": 0.6 },
       "shadowCatcher": false
     },
@@ -26,6 +47,7 @@
       "hdri": "hdri_workshop",
       "rotationDeg": 0,
       "exposureEv": 0.0,
+      "keyLight": { "enabled": false, "strength": 2.0, "azimuthDeg": 315, "elevationDeg": 35 },
       "backdrop": { "enabled": false, "rgb": [128, 128, 128], "roughness": 0.8 },
       "shadowCatcher": true
     },
@@ -35,6 +57,7 @@
       "hdri": "hdri_outdoor_overcast",
       "rotationDeg": 0,
       "exposureEv": 0.0,
+      "keyLight": { "enabled": false, "strength": 2.0, "azimuthDeg": 315, "elevationDeg": 35 },
       "backdrop": { "enabled": false, "rgb": [128, 128, 128], "roughness": 0.8 },
       "shadowCatcher": true
     },
@@ -44,6 +67,7 @@
       "hdri": "hdri_studio_dark",
       "rotationDeg": 0,
       "exposureEv": -4.0,
+      "keyLight": { "enabled": false, "strength": 0.5, "azimuthDeg": 315, "elevationDeg": 35 },
       "backdrop": { "enabled": true, "rgb": [20, 20, 22], "roughness": 0.6 },
       "shadowCatcher": false
     }

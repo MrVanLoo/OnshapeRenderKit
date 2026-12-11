@@ -101,3 +101,13 @@ td.override { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* "Turning it in": how the setup file reaches the render queue. */
+.handoff { margin-top: 0.5rem; }
+.handoff summary { cursor: pointer; }
+.handoff ol { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+.handoff li { margin-bottom: 0.3rem; }
+.handoff code { word-break: break-all; }
+
+/* White background (ADR 0009): the see-through preview over white, as the saved PNG will be. */
+canvas.white-bg { background: #fff; }

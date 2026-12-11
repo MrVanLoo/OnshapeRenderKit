@@ -87,10 +87,21 @@ applies it to every part with the same color. **Reset** undoes it.
 
 ### Scene
 
-- **Environment:** the lighting. Try *Studio, soft white sweep* first. Use *Studio, night* if
-  your model has Light parts.
-- **Rotate environment** moves the lights and reflections around.
+- **Environment:** the lighting. *Studio, white (like Onshape)* is the default: your colors as
+  Onshape shows them, on white, with a soft shadow. Use *Studio, night* if your model has Light
+  parts.
+- **Background:** *White, like Onshape*, a *Sweep*, or *Transparent (PNG)* for slides.
 - **Backdrop sweep** is the curved floor behind your model. You can change its color.
+
+### Lighting
+
+- **Fill light** makes the soft light from all around brighter or darker.
+- **Turn environment** moves the reflections around.
+- **Key light** is one strong light, like a lamp. It gives each side of your model a different
+  shade and casts a crisp shadow. Change its **strength**, its **direction** (seen from the camera:
+  front left, the right, behind…) and its **height**.
+- Colors look pale or washed out? Turn **Fill light** down and **Key strength** up, or go
+  back to *Studio, white (like Onshape)*.
 
 ### Camera
 
@@ -120,7 +131,9 @@ model doesn't float. The checkerboard shows where the PNG will be see-through.
 ### Save your setup file
 
 Click **Save setup**. The file is named after your GLB: `Rivera-Gearbox.glb` gives you
-`Rivera-Gearbox.renderbooth.json`. It remembers your materials, camera, and scene. Don't rename
+`Rivera-Gearbox.renderbooth.json`. It remembers your materials, camera, lighting, and scene.
+Mr. Van Loo's render queue uses it to make your final render in Blender, with the same settings.
+The booth explains this too, under **Render**: *Turning it in*. Don't rename
 either file. Matching names are how Mr. Van Loo's renderer finds your settings.
 
 ### Changed your design? Reapply your setup

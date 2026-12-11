@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "toneMapping": "agx",
+  "toneMapping": "pbr_neutral",
   "agxLook": "none",
   "exposureEv": 0.0,
   "whiteBalanceK": 6500,
-  "notes": "AgX in both renderers: three.js AgXToneMapping and Blender's AgX view transform. Spike S9 and the Phase 4 look-parity check may adjust exposure per renderer."
+  "notes": "Khronos PBR Neutral in both renderers: three.js NeutralToneMapping and Blender's 'Khronos PBR Neutral' view transform. It shows a base color as itself under white light, so renders keep the colors students picked in Onshape (ADR 0009). AgX washed saturated colors toward white."
 }
